@@ -5,7 +5,13 @@ namespace Banderas.Domain.Interfaces;
 
 public interface IBanderasRepository
 {
-    Task<Flag?> GetByNameAsync(
+    Task<Flag?> GetByNameReadOnlyAsync(
+        string name,
+        EnvironmentType environment,
+        CancellationToken ct = default
+    );
+
+    Task<Flag?> GetByNameForUpdateAsync(
         string name,
         EnvironmentType environment,
         CancellationToken ct = default

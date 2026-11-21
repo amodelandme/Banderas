@@ -172,7 +172,13 @@ public sealed class BanderasServiceAnalysisTests
             CancellationToken ct = default
         ) => Task.FromResult<IReadOnlyList<Flag>>(Flags);
 
-        public Task<Flag?> GetByNameAsync(
+        public Task<Flag?> GetByNameReadOnlyAsync(
+            string name,
+            EnvironmentType environment,
+            CancellationToken ct = default
+        ) => throw new NotSupportedException();
+
+        public Task<Flag?> GetByNameForUpdateAsync(
             string name,
             EnvironmentType environment,
             CancellationToken ct = default
