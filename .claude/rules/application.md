@@ -1,0 +1,36 @@
+---
+paths:
+  - "Banderas.Application/**"
+---
+
+# Application rules (`Banderas.Application`)
+
+## Service boundary
+
+- `IBanderasService` speaks only in DTOs. `Flag` is constructed, mutated and mapped inside `BanderasService` and never leaves it.
+- Only `BanderasService` calls `ToResponse()`.
+- `EnvironmentRules.RequireValid()` is the canonical `EnvironmentType.None` guard. Every service method that takes an `EnvironmentType` calls it.
+- Sanitize again in the service before evaluating or persisting, even though validators already checked the cleaned value. Rebuild `FeatureEvaluationContext` from sanitized values so hashing and role lookups stay consistent.
+- Check `Flag.IsEnabled` before calling `FeatureEvaluator`. The evaluator doesn't check it (KI-002).
+
+## Strategies
+
+A new strategy needs exactly three things:
+
+1. an `IRolloutStrategy` implementation;
+2. an `IStrategyConfigValidator` implementation;
+3. DI registration for both in `AddApplication()`.
+
+Nothing in `FeatureEvaluator`, `Flag`, `StrategyConfigFactory` or the EF converter changes. Strategies are stateless and fail closed: null, malformed or out-of-range config returns `false`.
+
+## Validation
+
+- FluentValidation v12 has no `.Transform()`. Validate cleaned values inside `Must()` lambdas.
+- Don't use the `FluentValidation.AspNetCore` auto-validation package (deprecated).
+- Shared rule sets: `StrategyConfigRules` (delegates to `StrategyConfigFactory`) and `VariationMenuRules`. Reuse them rather than duplicating checks.
+- `StrategyConfig` is validated for length and structure only, never sanitized.
+
+## DTOs
+
+- DTOs are `sealed record`s.
+- To evolve a positional record DTO, add init-only properties with body-level defaults. Don't add positional parameters. Collection defaults like `[]` and existing call sites keep working.

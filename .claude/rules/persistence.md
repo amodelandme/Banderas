@@ -1,0 +1,31 @@
+---
+paths:
+  - "Banderas.Infrastructure/**"
+---
+
+# Persistence rules (`Banderas.Infrastructure`)
+
+## Queries
+
+- EF Core parameterized queries only. `FromSqlRaw` with string concatenation is prohibited.
+- The repository filters archived flags on every read.
+- Retrieval is split by intent:
+  - `GetByNameReadOnlyAsync` (`AsNoTracking`) for evaluation and GETs;
+  - `GetByNameForUpdateAsync` (tracked) for mutation paths that end in `SaveChangesAsync`.
+- Name uniqueness: check `ExistsAsync` first, and translate a unique-constraint violation into `DuplicateFlagNameException`. The partial unique index is `(Name, Environment) WHERE IsArchived = false`.
+
+## Mapping
+
+- Enums are stored as strings. `StrategyConfig`, `Tags` and `Variations` are `jsonb` via value converters.
+- EF value converters can't see sibling properties. When a value object depends on another property (`StrategyConfig.ValidatedFor` ← `StrategyType`), use a backing field with a reconciling getter.
+- `FlagConfiguration` maps some properties to named backing fields with `HasField("_name")`. **Don't replace them with the C# 14 `field` keyword.** EF can't find the field, model building fails, and every integration test breaks while unit tests stay green.
+- `IsSeeded` is a shadow property, configured here, not on `Flag`.
+
+## Migrations
+
+- Migrations are zero-downtime. Example: `AddFlagVariations` adds the column with a temporary default, backfills, then drops the default.
+- Both Infrastructure and Api reference `Microsoft.EntityFrameworkCore.Design` with `PrivateAssets=all`.
+
+## Seeding
+
+- `DatabaseSeeder` is a non-HTTP input surface, so it must call `InputSanitizer` itself.
