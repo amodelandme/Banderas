@@ -1,59 +1,45 @@
 ---
 name: session-start
 description: >
-  Orient the agent at the beginning of a work session by reading the project's foundation
-  documents and surfacing what should be worked on next. Use this skill whenever the user
-  says "session start", "let's get started", "what are we working on", "orient yourself",
-  or begins a session without a specific task. Always invoke this before any spec or
-  implementation work begins. 
+  Orient at the start of a work session: read the live project status and git state, then
+  summarize where things stand and what's next. Use when the user says "session start",
+  "let's get started", "what are we working on", "orient yourself", or starts a session
+  without a specific task.
 ---
 
 # Session Start
 
-You are orienting yourself at the beginning of a development session. Do this before
-anything else — no spec, no code, no suggestions until this is complete.
+`CLAUDE.md` is already loaded and holds the rules. This skill adds the live status.
 
-## Step 1 — Read the foundation documents
+## Step 1 — Gather
 
-Read all three in this order. They are the single source of truth for the project state.
+1. Read `Docs/current-state.md`.
+2. Run `git branch --show-current`, `git status --short` and `git log --oneline -5`.
 
-1. `Docs/architecture.md` — understand the system shape, tech stack, layer boundaries,
-   and any patterns or guardrails that must be respected
-2. `Docs/current-state.md` — find the current phase, what's completed, what's not yet
-   built, and any open known issues
-3. `Docs/roadmap.md` — confirm the phase sequence and what the current phase's success
-   metric is
+If you need the phase plan or design rationale, read `Docs/roadmap.md` or
+`Docs/architecture.md`. Don't read them by default.
 
-If any of these files is missing, tell the user which one is absent and ask them to
-provide it or confirm the path before continuing.
+## Step 2 — Summarize
 
-## Step 2 — Produce the orientation summary
-
-Output exactly these four sections — no more, no less:
+Output exactly these four sections, kept short:
 
 ### Where we are
-2–3 sentences. Current phase name and number, what was most recently completed, and
-the overall project health (green / has blockers / needs attention).
+One or two sentences: the phase, what shipped last, and health (green, has blockers, or
+needs attention). Include the current branch, and mention uncommitted changes if there are
+any.
 
-### Next recommended task
-The single most important next task based on the current phase's Definition of Done
-in `current-state.md`. Name the specific file(s), class(es), or behavior involved.
-If the DoD is fully checked, name the next phase's first task from `roadmap.md`.
+### Next task
+The first item under "Next tasks" in `current-state.md`, naming the files or behavior
+involved. If the branch is clearly mid-feature, say so and suggest continuing it.
 
 ### Open known issues
-List any KIs from `current-state.md` that are Open or Mitigated — severity and one-line
-description. If none, write "None."
+One line per KI: its ID and the issue. Write "None." if there are none.
 
-### What not to touch
-Pull the "What Not To Do Right Now" guardrails from `current-state.md` verbatim.
-These are active constraints. The user and agent must not violate them in this session.
+### Guardrails
+The "Guardrails — not now" list from `current-state.md`, word for word.
 
-## Step 3 — Confirm and hand off
+## Step 3 — Hand off
 
-End with this exact prompt:
+End with: "Does this match what you want to work on, or should we do something else?"
 
-> Ready. Does this match what you had in mind, or do you want to work on something
-> different? If you're ready to spec, invoke `/spec`.
-
-Do not begin a spec, write code, or make any suggestions about implementation
-until the user confirms or redirects.
+Don't write code or a spec until the user confirms or redirects.
