@@ -351,7 +351,7 @@ The exception hierarchy follows the **Open/Closed Principle** — new exception 
 
 ## 🧪 Testing
 
-### Test Suite — 404 Tests
+### Test Suite — 410 Tests
 
 Unit tests live in `Banderas.Tests/` and cover pure logic: strategies, evaluator behavior, validators, domain value objects, service orchestration, logging, prompt sanitization, AI analysis orchestration, `Flag` archived-terminal invariants, `StrategyConfig` value object, config validators, metadata normalization, and `StrategyConfigFactory`.
 
@@ -360,8 +360,8 @@ Integration tests live in `Banderas.Tests.Integration/` and run the HTTP stack a
 | Suite | Count | Coverage |
 |-------|------:|----------|
 | Unit | 303 | Domain, strategies, evaluator, validators, services, logging, prompt sanitization, AI analysis, metadata, StrategyConfig VO, Variation VO |
-| Integration | 101 | API endpoints, ProblemDetails responses, archived-flag paths, concurrency, seed data, AI health, startup resilience, contract tests, variations + migration backfill |
-| **Total** | **404** | |
+| Integration | 107 | API endpoints, ProblemDetails responses, archived-flag paths, concurrency, seed data, AI health, startup resilience, contract tests, variations + migration backfill, repository tracking |
+| **Total** | **410** | |
 
 ### A Bug Story Worth Telling
 

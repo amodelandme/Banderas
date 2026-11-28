@@ -158,6 +158,9 @@ putting it in the service means any future non-HTTP caller gets it automatically
 
 - **Repository:** `BanderasRepository` over EF Core + Npgsql. Reads filter out archived
   flags. Only parameterized queries are allowed.
+  - Retrieval is split by intent. `GetByNameReadOnlyAsync` (`AsNoTracking`) serves
+    evaluation and GETs. `GetByNameForUpdateAsync` returns a tracked entity for mutation
+    paths that end in `SaveChangesAsync`.
 - **Column mapping:**
   - enums are stored as strings;
   - `StrategyConfig`, `Tags` and `Variations` are `jsonb` columns, using value converters;
