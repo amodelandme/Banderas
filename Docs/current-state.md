@@ -1,7 +1,7 @@
 # Current State — Banderas
 
 > Live status. Update at the end of every PR. History lives in git and `Docs/Decisions/`;
-> rules live in `CLAUDE.md`; the long-range plan lives in `Docs/roadmap.md`.
+> rules live in `CLAUDE.md` and `.claude/rules/`; the long-range plan lives in `Docs/roadmap.md`.
 
 ---
 
