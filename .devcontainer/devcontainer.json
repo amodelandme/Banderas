@@ -37,7 +37,8 @@
   // Both must match to avoid file permission issues
   "remoteUser": "vscode",
   "containerUser": "vscode",
-  "postCreateCommand": "dotnet restore Banderas.sln && dotnet tool restore",
+  // code-shim: puts `code` on PATH for non-terminal processes (Claude Code's shell)
+  "postCreateCommand": "sudo ln -sf ${containerWorkspaceFolder}/.devcontainer/code-shim.sh /usr/local/bin/code && dotnet restore Banderas.sln && dotnet tool restore",
   // Symlink toolkit into the workspace, set up git safe.directory, join Postgres network
   // Symlink toolkit into workspace, bridge ~/dev/pi-toolkit for settings.json, git + network setup
   "postStartCommand": "git config --global --add safe.directory ${containerWorkspaceFolder}",

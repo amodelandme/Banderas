@@ -3,7 +3,7 @@ namespace Banderas.Application.DTOs;
 /// <summary>
 /// The result of an AI-generated health analysis across all active feature flags.
 /// </summary>
-public record FlagHealthAnalysisResponse
+public sealed record FlagHealthAnalysisResponse
 {
     /// <summary>One-sentence natural language headline.</summary>
     public required string Summary { get; init; }

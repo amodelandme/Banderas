@@ -1,6 +1,6 @@
 namespace Banderas.Application.DTOs;
 
-public record FlagHealthRequest
+public sealed record FlagHealthRequest
 {
     /// <summary>
     /// Number of days without an update before a flag is considered stale.
