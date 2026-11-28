@@ -16,7 +16,19 @@ public sealed class BanderasRepository : IBanderasRepository
         _context = context;
     }
 
-    public async Task<Flag?> GetByNameAsync(
+    public async Task<Flag?> GetByNameReadOnlyAsync(
+        string name,
+        EnvironmentType environment,
+        CancellationToken ct = default
+    )
+    {
+        return await _context
+            .Flags.Where(f => f.Name == name && f.Environment == environment && !f.IsArchived)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(ct);
+    }
+
+    public async Task<Flag?> GetByNameForUpdateAsync(
         string name,
         EnvironmentType environment,
         CancellationToken ct = default

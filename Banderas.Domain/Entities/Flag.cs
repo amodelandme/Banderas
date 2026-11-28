@@ -15,25 +15,27 @@ public class Flag
     public RolloutStrategy StrategyType { get; private set; }
     public string? Description { get; private set; }
     public IReadOnlyList<string> Tags { get; private set; } = [];
+    private StrategyConfig _strategyConfig = null!;
+    private IReadOnlyList<Variation> _variations = [];
 
     public IReadOnlyList<Variation> Variations
     {
-        get => field;
-        private set => field = value;
-    } = [];
+        get => _variations;
+        private set => _variations = value;
+    }
 
     public StrategyConfig StrategyConfig
     {
         get
         {
-            if (field.ValidatedFor != StrategyType)
+            if (_strategyConfig.ValidatedFor != StrategyType)
             {
-                field = new StrategyConfig(StrategyType, field.RawJson);
+                _strategyConfig = new StrategyConfig(StrategyType, _strategyConfig.RawJson);
             }
-            return field;
+            return _strategyConfig;
         }
-        private set => field = value;
-    } = null!;
+        private set => _strategyConfig = value;
+    }
 
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; private set; } = DateTime.UtcNow;

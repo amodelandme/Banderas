@@ -55,7 +55,7 @@ public sealed class BanderasService : IBanderasService
         EnvironmentRules.RequireValid(environment);
 
         Flag flag =
-            await _repository.GetByNameAsync(name, environment, ct)
+            await _repository.GetByNameReadOnlyAsync(name, environment, ct)
             ?? throw new FlagNotFoundException(name);
 
         return flag.ToResponse();
@@ -76,7 +76,11 @@ public sealed class BanderasService : IBanderasService
             environment: context.Environment
         );
 
-        Flag? flag = await _repository.GetByNameAsync(flagName, sanitizedContext.Environment, ct);
+        Flag? flag = await _repository.GetByNameReadOnlyAsync(
+            flagName,
+            sanitizedContext.Environment,
+            ct
+        );
 
         if (flag is null)
         {
@@ -187,7 +191,7 @@ public sealed class BanderasService : IBanderasService
         EnvironmentRules.RequireValid(environment);
 
         Flag flag =
-            await _repository.GetByNameAsync(name, environment, ct)
+            await _repository.GetByNameForUpdateAsync(name, environment, ct)
             ?? throw new FlagNotFoundException(name);
 
         // Atomic rollout reconfiguration — sets UpdatedAt exactly once
@@ -260,7 +264,7 @@ public sealed class BanderasService : IBanderasService
         EnvironmentRules.RequireValid(environment);
 
         Flag flag =
-            await _repository.GetByNameAsync(name, environment, ct)
+            await _repository.GetByNameForUpdateAsync(name, environment, ct)
             ?? throw new FlagNotFoundException(name);
 
         flag.Archive();

@@ -168,7 +168,13 @@ public sealed class BanderasServiceLoggingTests
     {
         public Flag? FlagToReturn { get; set; }
 
-        public Task<Flag?> GetByNameAsync(
+        public Task<Flag?> GetByNameReadOnlyAsync(
+            string name,
+            EnvironmentType environment,
+            CancellationToken ct = default
+        ) => Task.FromResult(FlagToReturn);
+
+        public Task<Flag?> GetByNameForUpdateAsync(
             string name,
             EnvironmentType environment,
             CancellationToken ct = default

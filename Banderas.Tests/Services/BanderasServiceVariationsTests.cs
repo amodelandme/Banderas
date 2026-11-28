@@ -208,7 +208,13 @@ public sealed class BanderasServiceVariationsTests
         public IReadOnlyList<Flag> AllFlags { get; set; } = [];
         public int SaveChangesCallCount { get; private set; }
 
-        public Task<Flag?> GetByNameAsync(
+        public Task<Flag?> GetByNameReadOnlyAsync(
+            string name,
+            EnvironmentType environment,
+            CancellationToken ct = default
+        ) => Task.FromResult(ExistingFlag);
+
+        public Task<Flag?> GetByNameForUpdateAsync(
             string name,
             EnvironmentType environment,
             CancellationToken ct = default
