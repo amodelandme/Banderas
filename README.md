@@ -63,7 +63,7 @@ Natural language flag health analysis, stale flag detection, rollout risk reason
 Self-hostable by design. Managed hosting and enterprise features are the intended business model — not infrastructure lock-in.
 
 **🧪 Production-quality engineering**
-278 tests cover strategies, the registry dispatch engine, validators, service behavior, prompt sanitization, AI analysis orchestration, domain invariants, metadata normalization, and HTTP integration paths. CI runs format gating, zero-warnings builds, unit tests, integration tests, and an optional AI reviewer for Clean Architecture compliance.
+400+ tests cover strategies, the registry dispatch engine, validators, service behavior, prompt sanitization, AI analysis orchestration, domain invariants, metadata normalization, and HTTP integration paths. CI runs format gating, zero-warnings builds, unit tests, integration tests, and an optional AI reviewer for Clean Architecture compliance.
 
 ---
 
@@ -189,12 +189,14 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 | **Flag description + tags** | `Flag.Description` (nullable varchar 500) and `Flag.Tags` (jsonb) — operator-authored metadata; AI health prompts include sanitized values |
 | **`IsSeeded` removed from domain** | Provenance tracking moved to EF Core shadow property — domain entity no longer carries infrastructure concerns |
 | **API response contract tests** | `ContractTests.cs` pins JSON wire shape for all 4 success response types and all error response shapes via `ReadRawJsonAsync` + field-name assertions |
+| **Flag variations** | `Variation` value object (`Boolean` / `String` / `Number` / `Json`) — each flag carries a validated variation menu; zero-downtime migration backfills `[off, on]` |
 
 ### 🔜 Coming Soon
 
 | Phase | Feature |
 |-------|---------|
-| **2** | Multivariate flag support (`Variation` value object) or `Flag` → `FlagDefinition` / `FlagEnvironmentConfig` aggregate split |
+| **2** | `Flag` → `FlagDefinition` / `FlagEnvironmentConfig` aggregate split |
+| **5** | Variation-key evaluation (multivariate results) |
 | **3** | JWT authentication and RBAC |
 | **5** | User targeting, time-based activation, gradual rollout |
 | **6** | Redis caching layer |
@@ -349,7 +351,7 @@ The exception hierarchy follows the **Open/Closed Principle** — new exception 
 
 ## 🧪 Testing
 
-### Test Suite — 278/278 Passing
+### Test Suite — 410 Tests
 
 Unit tests live in `Banderas.Tests/` and cover pure logic: strategies, evaluator behavior, validators, domain value objects, service orchestration, logging, prompt sanitization, AI analysis orchestration, `Flag` archived-terminal invariants, `StrategyConfig` value object, config validators, metadata normalization, and `StrategyConfigFactory`.
 
@@ -357,9 +359,9 @@ Integration tests live in `Banderas.Tests.Integration/` and run the HTTP stack a
 
 | Suite | Count | Coverage |
 |-------|------:|----------|
-| Unit | 203 | Domain, strategies, evaluator, validators, services, logging, prompt sanitization, AI analysis, metadata, StrategyConfig VO |
-| Integration | 75 | API endpoints, ProblemDetails responses, archived-flag paths, concurrency, seed data, AI health, startup resilience, contract tests |
-| **Total** | **278** | |
+| Unit | 303 | Domain, strategies, evaluator, validators, services, logging, prompt sanitization, AI analysis, metadata, StrategyConfig VO, Variation VO |
+| Integration | 107 | API endpoints, ProblemDetails responses, archived-flag paths, concurrency, seed data, AI health, startup resilience, contract tests, variations + migration backfill, repository tracking |
+| **Total** | **410** | |
 
 ### A Bug Story Worth Telling
 
@@ -418,6 +420,7 @@ Three documents serve as the persistent memory across sessions:
 | Document | Purpose |
 |----------|---------|
 | `Docs/architecture.md` | Structural source of truth — layer boundaries, design decisions |
+| `CLAUDE.md` | Agent rules — commands, layer boundaries, conventions, gotchas |
 | `Docs/current-state.md` | Where things stand right now — updated after every PR |
 | `Docs/roadmap.md` | Phase-gated plan — where things are going |
 
