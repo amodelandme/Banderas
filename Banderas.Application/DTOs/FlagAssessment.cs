@@ -3,7 +3,7 @@ namespace Banderas.Application.DTOs;
 /// <summary>
 /// Health assessment for a single feature flag.
 /// </summary>
-public record FlagAssessment
+public sealed record FlagAssessment
 {
     /// <summary>The name of the assessed feature flag.</summary>
     public required string Name { get; init; }

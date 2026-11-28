@@ -150,7 +150,7 @@ public sealed class BanderasService : IBanderasService
         EnvironmentRules.RequireValid(request.Environment);
 
         // NotEmpty in the validator guarantees non-null, non-whitespace — ! is safe here.
-        string name = Validators.InputSanitizer.Clean(request.Name)!;
+        string name = InputSanitizer.Clean(request.Name)!;
 
         if (await _repository.ExistsAsync(name, request.Environment, ct))
         {
