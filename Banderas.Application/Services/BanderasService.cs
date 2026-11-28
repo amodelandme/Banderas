@@ -76,7 +76,11 @@ public sealed class BanderasService : IBanderasService
             environment: context.Environment
         );
 
-        Flag? flag = await _repository.GetByNameReadOnlyAsync(flagName, sanitizedContext.Environment, ct);
+        Flag? flag = await _repository.GetByNameReadOnlyAsync(
+            flagName,
+            sanitizedContext.Environment,
+            ct
+        );
 
         if (flag is null)
         {

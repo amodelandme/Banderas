@@ -220,8 +220,6 @@ public sealed class BanderasServiceVariationsTests
             CancellationToken ct = default
         ) => Task.FromResult(ExistingFlag);
 
-
-
         public Task<bool> ExistsAsync(
             string name,
             EnvironmentType environment,
