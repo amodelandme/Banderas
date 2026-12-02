@@ -2,7 +2,7 @@
   "name": "Banderas",
   "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
-    // Node is required at runtime by Pi
+    // Node: LikeC4 diagrams (npx likec4 start Docs/c4)
     "ghcr.io/devcontainers/features/node:1": {
       "version": "lts"
     },
@@ -28,7 +28,9 @@
     }
   },
   "mounts": [
-    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
+    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind",
+    // Persist gh auth across rebuilds; per-container volume, outside the repo
+    "source=banderas-gh-config-${devcontainerId},target=/home/vscode/.config/gh,type=volume"
   ],
   "containerEnv": {
     "ASPNETCORE_ENVIRONMENT": "Development"
@@ -36,10 +38,11 @@
   // Both must match to avoid file permission issues
   "remoteUser": "vscode",
   "containerUser": "vscode",
+  // python3: the base image ships only python3-minimal (no stdlib, so `import json` fails)
+  // gh volume: a new named volume is root-owned until chowned
   // code-shim: puts `code` on PATH for non-terminal processes (Claude Code's shell)
-  "postCreateCommand": "sudo ln -sf ${containerWorkspaceFolder}/.devcontainer/code-shim.sh /usr/local/bin/code && dotnet restore Banderas.sln && dotnet tool restore",
-  // Symlink toolkit into the workspace, set up git safe.directory, join Postgres network
-  // Symlink toolkit into workspace, bridge ~/dev/pi-toolkit for settings.json, git + network setup
+  "postCreateCommand": "sudo apt-get update -qq && sudo apt-get install -y -qq python3 && sudo chown vscode:vscode /home/vscode/.config/gh && sudo ln -sf ${containerWorkspaceFolder}/.devcontainer/code-shim.sh /usr/local/bin/code && dotnet restore Banderas.sln && dotnet tool restore",
+  // Mark the bind-mounted workspace safe for git (owned by a different uid)
   "postStartCommand": "git config --global --add safe.directory ${containerWorkspaceFolder}",
   "customizations": {
     "vscode": {

@@ -383,48 +383,40 @@ dotnet test Banderas.sln
 
 ## 🤖 AI-Assisted Development Workflow
 
-This project uses a **two-agent AI development workflow** as a deliberate engineering practice — not just as a productivity hack:
+AI-assisted development is a deliberate engineering practice here, not just a productivity hack. A human orchestrator (Jose, product owner) drives Claude Code through a fixed set of engineering skills, and every step leaves a trail in GitHub issues:
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                     HUMAN ORCHESTRATOR                          │
-│                    (Jose — Product Owner)                       │
-└──────────────┬──────────────────────────────┬───────────────────┘
-               │                              │
-┌──────────────▼──────────┐    ┌──────────────▼──────────────────┐
-│   ARCHITECT AGENT        │    │   ENGINEERING AGENT             │
-│   Claude.ai (Project)    │    │   Claude Code (VS Code)         │
-│                          │    │                                 │
-│  Reads living docs →     │    │  Reads living docs →            │
-│  Reasons through design  │    │  Reads spec →                   │
-│  Writes spec issue       │    │  Implements feature             │
-│  Flags interview moments │    │  Notes on the issue / PR        │
-└─────────────────────────┘    └─────────────────────────────────┘
-                                              │
-                                ┌─────────────▼───────────────────┐
-                                │   AI PR REVIEWER (GitHub CI)    │
-                                │   Claude API — PR #35           │
-                                │                                 │
-                                │  Reviews every labeled PR for:  │
-                                │  • Clean Architecture           │
-                                │  • FluentValidation v12 rules   │
-                                │  • Project conventions          │
-                                │  Posts structured comments      │
-                                └─────────────────────────────────┘
+ idea
+  │  /grill-with-docs      interview the idea; settled terms → GLOSSARY.md, hard decisions → ADRs
+  ▼
+ /to-spec                  spec published as a GitHub issue (frozen once work starts)
+  ▼
+ /to-tickets               sub-issue tickets with native "blocked by" links
+  ▼
+ /implement                per ticket: test-first (/tdd), then /code-review on two axes:
+  │                          Standards (CLAUDE.md + .claude/rules) and Spec (the issue)
+  ▼
+ PR → CI                   format + zero-warning build + unit + integration tests,
+  │                          repo hygiene, optional AI PR reviewer (Claude API, PR #35)
+  ▼
+ /retro                    improve the agent's environment: checks, rules, pointers
 ```
+
+Incoming issues go through `/triage` (`needs-triage` → `ready-for-agent` / `ready-for-human`) before `/implement`.
 
 ### Living Documentation
 
-Three documents serve as the persistent memory across sessions:
+These documents are the persistent memory across sessions:
 
 | Document | Purpose |
 |----------|---------|
-| `Docs/architecture.md` | Structural source of truth — layer boundaries, design decisions |
-| `CLAUDE.md` | Agent rules — commands, layer boundaries, conventions, gotchas |
-| `Docs/current-state.md` | Where things stand right now — updated after every PR |
-| `Docs/roadmap.md` | Phase-gated plan — where things are going |
+| `Docs/architecture.md` | Structural source of truth: layer boundaries, design decisions |
+| `CLAUDE.md` + `.claude/rules/` | Agent rules: commands, layer boundaries, conventions, gotchas |
+| `Docs/agents/` | Engineering-skill config: issue tracker, triage labels, domain docs |
+| `Docs/current-state.md` | Phase, next tasks, known issues, guardrails |
+| `Docs/roadmap.md` | Phase-gated plan: where things are going |
 
-Specs are written *before* implementation as GitHub issues and split into sub-issue tickets. Implementation notes go on the issue and the PR. `Docs/Decisions/` holds specs from features built before this change, plus numbered ADRs.
+Feature specs, tickets and implementation notes live in GitHub issues. `Docs/Decisions/` holds the specs of features built before that change, plus numbered ADRs.
 
 ---
 

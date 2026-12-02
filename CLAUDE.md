@@ -52,7 +52,7 @@ Dependency direction is Api → Application → Domain ← Infrastructure. Reque
 
 | File | Update when |
 |---|---|
-| `Docs/current-state.md` — phase, next tasks, known issues, guardrails | End of every PR |
+| `Docs/current-state.md` — phase, next tasks, known issues, guardrails | Any of those four change |
 | `Docs/roadmap.md` — vision and phase plan | A phase completes or the plan changes |
 | `Docs/architecture.md` — layers, decisions, tradeoffs | An architectural decision changes |
 | GitHub issues — spec issue + sub-issue tickets | Each feature. The spec issue body is frozen once work starts (changes go in comments); check its code samples against the real DTO/entity property names. Implementation notes go in a comment on the spec issue |

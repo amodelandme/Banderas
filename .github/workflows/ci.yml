@@ -8,6 +8,7 @@ on:
       - 'refactor/**'
       - 'docs/**'
       - 'test/**'
+      - 'chore/**'
 
   pull_request:
     branches:
@@ -44,6 +45,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Repo hygiene
+        # 1. Docs live in Docs/. A lowercase docs/ beside it collides on case-insensitive
+        #    filesystems (macOS, Windows); agent skills default to docs/, so guard it here.
+        # 2. A file that is both tracked and matched by .gitignore means the ignore rule is
+        #    silently doing nothing (e.g. .claude/settings.local.json). Untrack it with
+        #    `git rm --cached <file>`.
+        run: |
+          if [ -e docs ]; then
+            echo "::error::Found docs/ — use Docs/ (capital D)."
+            exit 1
+          fi
+          ignored_but_tracked="$(git ls-files -ci --exclude-standard)"
+          if [ -n "$ignored_but_tracked" ]; then
+            echo "::error::Tracked files matched by .gitignore — run 'git rm --cached' on them:"
+            echo "$ignored_but_tracked"
+            exit 1
+          fi
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
