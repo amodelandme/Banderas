@@ -397,8 +397,8 @@ This project uses a **two-agent AI development workflow** as a deliberate engine
 │                          │    │                                 │
 │  Reads living docs →     │    │  Reads living docs →            │
 │  Reasons through design  │    │  Reads spec →                   │
-│  Writes spec.md          │    │  Implements feature             │
-│  Flags interview moments │    │  Writes implementation notes    │
+│  Writes spec issue       │    │  Implements feature             │
+│  Flags interview moments │    │  Notes on the issue / PR        │
 └─────────────────────────┘    └─────────────────────────────────┘
                                               │
                                 ┌─────────────▼───────────────────┐
@@ -424,7 +424,7 @@ Three documents serve as the persistent memory across sessions:
 | `Docs/current-state.md` | Where things stand right now — updated after every PR |
 | `Docs/roadmap.md` | Phase-gated plan — where things are going |
 
-Specs are written *before* implementation and committed to `Docs/Decisions/` as historical artifacts. They are never updated post-implementation.
+Specs are written *before* implementation as GitHub issues and split into sub-issue tickets. Implementation notes go on the issue and the PR. `Docs/Decisions/` holds specs from features built before this change, plus numbered ADRs.
 
 ---
 
