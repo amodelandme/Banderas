@@ -55,6 +55,23 @@ Dependency direction is Api → Application → Domain ← Infrastructure. Reque
 | `Docs/current-state.md` — phase, next tasks, known issues, guardrails | End of every PR |
 | `Docs/roadmap.md` — vision and phase plan | A phase completes or the plan changes |
 | `Docs/architecture.md` — layers, decisions, tradeoffs | An architectural decision changes |
-| `Docs/Decisions/<feature>/spec.md` + `implementation-notes.md` | Each feature. `spec.md` is written before work and never edited after; check its code samples against the real DTO/entity property names |
+| GitHub issues — spec issue + sub-issue tickets | Each feature. The spec issue body is frozen once work starts (changes go in comments); check its code samples against the real DTO/entity property names. Implementation notes go in a comment on the spec issue |
+| `Docs/Decisions/<feature>/` — archive of pre-GitHub-issues feature docs | Never. Read-only; don't add new feature folders |
+| `Docs/Decisions/adr/` — numbered ADRs | A hard-to-reverse cross-cutting decision is made |
+| `Docs/agents/*.md` — agent-skill config | The tracker, labels or doc layout change |
 | `Docs/Security/adr-input-security-model-v1.1.md` — threat model | Changing the security boundary |
 | `Docs/c4/` — LikeC4 diagrams (`npx likec4 start Docs/c4`) | Structure changes |
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `amodelandme/Banderas`, via `gh`. Feature specs and implementation notes live in issues, not in the repo. See `Docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `Docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md`, numbered ADRs in `Docs/Decisions/adr/`. See `Docs/agents/domain.md`.
