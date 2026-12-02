@@ -27,7 +27,6 @@
       "onAutoForward": "notify"
     }
   },
-  // Mount Pi auth/config and the toolkit into the container
   "mounts": [
     "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
   ],
@@ -53,7 +52,8 @@
         "streetsidesoftware.code-spell-checker",
         "csharpier.csharpier-vscode",
         "likec4.likec4-vscode",
-        "bracketpaircolordlw.bracket-pair-color-dlw"
+        "bracketpaircolordlw.bracket-pair-color-dlw",
+        "anthropic.claude-code"
       ],
       "settings": {
         "editor.formatOnSave": true,
