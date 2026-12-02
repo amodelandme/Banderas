@@ -1,21 +1,15 @@
 # Current State — Banderas
 
-> Live status. Update at the end of every PR. History lives in git, GitHub issues and `Docs/Decisions/` (archive and ADRs);
-> rules live in `CLAUDE.md` and `.claude/rules/`; the long-range plan lives in `Docs/roadmap.md`.
+> Update this file in any PR that changes the phase, next tasks, known issues or guardrails.
+> What shipped: `git log` and merged PRs. Test results: CI. Feature history: GitHub issues
+> and `Docs/Decisions/` (archive and ADRs). Rules: `CLAUDE.md` and `.claude/rules/`. Plan:
+> `Docs/roadmap.md`.
 
 ---
 
 ## Status
 
 **Phase 2 — Testing & Reliability** (in progress). Phases 0, 1 and 1.5 are complete.
-
-**Last shipped:** #68 test helpers. The integration tests now build `Flag`s through the
-shared `FlagBuilder` (compiled in as a linked file), and repository tests use
-`RepositoryScope`, which owns its DI scope. Before that, tooling (PRs #70–75): the
-agent-skill config in `Docs/agents/`, and feature docs moving to GitHub issues. Before
-that, PR #69: read-only vs tracked repository retrieval (closes KI-009).
-
-**Tests (2026-12-02, #68 branch):** 303 unit + 107 integration = 410 passing.
 
 ---
 

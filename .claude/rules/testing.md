@@ -11,6 +11,9 @@ paths:
 - Unit tests: xUnit, no DI needed for strategies and validators (they're pure).
 - Integration tests are tagged `Category=Integration`, run on Testcontainers Postgres, and use `UseEnvironment("Testing")`.
 - `BanderasApiFactory` registers `StubAiFlagAnalyzer`. Never call live Azure from tests.
+- Build `Flag`s with `FlagBuilder.Build(...)`, passing the values the test depends on. The integration project compiles the unit project's `FlagBuilder` as a linked file.
+- In integration tests, get the DbContext and repository from `using var scope = new RepositoryScope(_factory.Services)`, and seed with `scope.SeedAsync(flag)`.
+- Shared test helpers use only public Domain APIs: `Banderas.Domain` grants `InternalsVisibleTo` to `Banderas.Tests` but not `Banderas.Tests.Integration`.
 
 ## Test the observable contract, not the mechanism
 
