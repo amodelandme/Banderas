@@ -1,8 +1,8 @@
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
-using Banderas.Domain.ValueObjects;
 using Banderas.Infrastructure.Persistence;
 using Banderas.Infrastructure.Seeding;
+using Banderas.Tests.Helpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -64,17 +64,10 @@ public sealed class SeedDataStartupTests
                 scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
 
             // Insert a manual flag in a slot not occupied by the seed manifest.
-            var manualFlag = new Flag(
-                "manual-only",
-                EnvironmentType.Production,
-                isEnabled: true,
-                RolloutStrategy.None,
-                strategyConfig: StrategyConfig.Create(RolloutStrategy.None, "{}"),
-                variations:
-                [
-                    new("off", VariationKind.Boolean, "false"),
-                    new("on", VariationKind.Boolean, "true"),
-                ]
+            Flag manualFlag = FlagBuilder.Build(
+                name: "manual-only",
+                environment: EnvironmentType.Production,
+                isEnabled: true
             );
             await dbContext.Flags.AddAsync(manualFlag);
             await dbContext.SaveChangesAsync();

@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Shared with the unit test project so both build Flags the same way (#68). -->
+    <Compile Include="..\Banderas.Tests\Helpers\FlagBuilder.cs" Link="Helpers\FlagBuilder.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="8.0.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

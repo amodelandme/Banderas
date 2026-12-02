@@ -1,12 +1,9 @@
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
-using Banderas.Domain.Interfaces;
-using Banderas.Domain.ValueObjects;
-using Banderas.Infrastructure.Persistence;
+using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace Banderas.Tests.Integration.Repositories;
 
@@ -20,86 +17,56 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
     public async Task GetByNameReadOnly_ReturnsUntrackedFlagAsync()
     {
         // Arrange
-        using IServiceScope scope = _factory.Services.CreateScope();
-        BanderasDbContext dbContext = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository =
-            scope.ServiceProvider.GetRequiredService<IBanderasRepository>();
-        var flag = new Flag(
-            "read-only-repository-test",
-            EnvironmentType.Development,
-            isEnabled: false,
-            RolloutStrategy.None,
-            strategyConfig: StrategyConfig.Create(RolloutStrategy.None, "{}"),
-            variations:
-            [
-                new("off", VariationKind.Boolean, "false"),
-                new("on", VariationKind.Boolean, "true"),
-            ]
+        using var scope = new RepositoryScope(_factory.Services);
+        Flag flag = FlagBuilder.Build(
+            name: "read-only-repository-test",
+            environment: EnvironmentType.Development,
+            isEnabled: false
         );
-        dbContext.Flags.Add(flag);
-        await dbContext.SaveChangesAsync();
-        dbContext.ChangeTracker.Clear();
+        await scope.SeedAsync(flag);
 
         // Act
-        Flag? result = await repository.GetByNameReadOnlyAsync(flag.Name, flag.Environment);
+        Flag? result = await scope.Repository.GetByNameReadOnlyAsync(flag.Name, flag.Environment);
 
         // Assert
         result.Should().NotBeNull();
         result!.Name.Should().Be(flag.Name);
         result.Environment.Should().Be(flag.Environment);
-        dbContext.ChangeTracker.Entries<Flag>().Should().BeEmpty();
+        scope.DbContext.ChangeTracker.Entries<Flag>().Should().BeEmpty();
     }
 
     [Fact]
     public async Task GetByNameForUpdateAsync_ReturnsModifiedTrackedFlagAsync()
     {
-        //Arange
-        using IServiceScope scope1 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext1 =
-            scope1.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository1 =
-            scope1.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        var config = StrategyConfig.Create(RolloutStrategy.None, "{}");
-
-        var flag = new Flag(
-            "modify-flag-repository-test",
-            EnvironmentType.Development,
-            isEnabled: true,
-            RolloutStrategy.None,
-            strategyConfig: config,
-            variations:
-            [
-                new("off", VariationKind.Boolean, "false"),
-                new("on", VariationKind.Boolean, "true"),
-            ]
+        // Arrange
+        using var writeScope = new RepositoryScope(_factory.Services);
+        Flag flag = FlagBuilder.Build(
+            name: "modify-flag-repository-test",
+            environment: EnvironmentType.Development,
+            isEnabled: true
         );
+        await writeScope.SeedAsync(flag);
 
-        dbContext1.Add(flag);
-        await dbContext1.SaveChangesAsync();
-        dbContext1.ChangeTracker.Clear();
-
-        //Act
-        Flag? flagToModify = await repository1.GetByNameForUpdateAsync(
+        // Act
+        Flag? flagToModify = await writeScope.Repository.GetByNameForUpdateAsync(
             flag.Name,
             EnvironmentType.Development
         );
 
-        flagToModify!.Should().NotBeNull("the flag was persisted during Arrange");
-        dbContext1.Entry(flagToModify!).State.Should().Be(EntityState.Unchanged);
+        flagToModify.Should().NotBeNull("the flag was persisted during Arrange");
+        writeScope.DbContext.Entry(flagToModify!).State.Should().Be(EntityState.Unchanged);
 
-        flagToModify.Reconfigure(isEnabled: false, RolloutStrategy.None, strategyConfig: config);
+        flagToModify!.Reconfigure(
+            isEnabled: false,
+            RolloutStrategy.None,
+            strategyConfig: flagToModify.StrategyConfig
+        );
 
-        await dbContext1.SaveChangesAsync();
+        await writeScope.DbContext.SaveChangesAsync();
 
-        //Assert
-        using IServiceScope scope2 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext2 =
-            scope2.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository2 =
-            scope2.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        Flag? result = await repository2.GetByNameForUpdateAsync(
+        // Assert
+        using var readScope = new RepositoryScope(_factory.Services);
+        Flag? result = await readScope.Repository.GetByNameForUpdateAsync(
             flag.Name,
             EnvironmentType.Development
         );
@@ -112,47 +79,27 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
     [Fact]
     public async Task GetByNameForUpdateAsync_ArchivedFlag_PersistsToDatabaseAsync()
     {
-        using IServiceScope scope1 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext1 =
-            scope1.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository1 =
-            scope1.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        var config = StrategyConfig.Create(RolloutStrategy.None, "{}");
-
-        var flag = new Flag(
-            "flag-archive-persistence-test",
-            EnvironmentType.Development,
-            isEnabled: true,
-            RolloutStrategy.None,
-            strategyConfig: config,
-            variations:
-            [
-                new("off", VariationKind.Boolean, "false"),
-                new("on", VariationKind.Boolean, "true"),
-            ]
+        using var writeScope = new RepositoryScope(_factory.Services);
+        Flag flag = FlagBuilder.Build(
+            name: "flag-archive-persistence-test",
+            environment: EnvironmentType.Development
         );
 
         flag.IsArchived.Should().BeFalse();
 
-        dbContext1.Add(flag);
-        await dbContext1.SaveChangesAsync();
-        dbContext1.ChangeTracker.Clear();
+        await writeScope.SeedAsync(flag);
 
-        Flag? retrievedFlag = await repository1.GetByNameForUpdateAsync(
+        Flag? retrievedFlag = await writeScope.Repository.GetByNameForUpdateAsync(
             flag.Name,
             EnvironmentType.Development
         );
         retrievedFlag.Should().NotBeNull();
 
         retrievedFlag!.Archive();
-        await dbContext1.SaveChangesAsync();
+        await writeScope.DbContext.SaveChangesAsync();
 
-        using IServiceScope scope2 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext2 =
-            scope2.ServiceProvider.GetRequiredService<BanderasDbContext>();
-
-        Flag? result = await dbContext2.Flags.FirstOrDefaultAsync(f =>
+        using var readScope = new RepositoryScope(_factory.Services);
+        Flag? result = await readScope.DbContext.Flags.FirstOrDefaultAsync(f =>
             f.Name == retrievedFlag.Name && f.Environment == retrievedFlag.Environment
         );
 
@@ -164,32 +111,14 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
     [Fact]
     public async Task GetByNameReadOnlyAsync_MismatchedEnvironment_ReturnsNullAsync()
     {
-        using IServiceScope scope1 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext1 =
-            scope1.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository1 =
-            scope1.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        var config = StrategyConfig.Create(RolloutStrategy.None, "{}");
-
-        var flag = new Flag(
-            "flag-environment-mismatch-test",
-            EnvironmentType.Production,
-            isEnabled: true,
-            RolloutStrategy.None,
-            strategyConfig: config,
-            variations:
-            [
-                new("off", VariationKind.Boolean, "false"),
-                new("on", VariationKind.Boolean, "true"),
-            ]
+        using var scope = new RepositoryScope(_factory.Services);
+        Flag flag = FlagBuilder.Build(
+            name: "flag-environment-mismatch-test",
+            environment: EnvironmentType.Production
         );
+        await scope.SeedAsync(flag);
 
-        dbContext1.Add(flag);
-        await dbContext1.SaveChangesAsync();
-        dbContext1.ChangeTracker.Clear();
-
-        Flag? mismatchedEnvironmentFlag = await repository1.GetByNameReadOnlyAsync(
+        Flag? mismatchedEnvironmentFlag = await scope.Repository.GetByNameReadOnlyAsync(
             flag.Name,
             EnvironmentType.Development
         );
@@ -200,32 +129,14 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
     [Fact]
     public async Task GetByNameReadOnlyAsync_MismatchedName_ReturnsNullAsync()
     {
-        using IServiceScope scope1 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext1 =
-            scope1.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository1 =
-            scope1.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        var config = StrategyConfig.Create(RolloutStrategy.None, "{}");
-
-        var flag = new Flag(
-            "flag-name-mismatch-test",
-            EnvironmentType.Development,
-            isEnabled: true,
-            RolloutStrategy.None,
-            strategyConfig: config,
-            variations:
-            [
-                new("off", VariationKind.Boolean, "false"),
-                new("on", VariationKind.Boolean, "true"),
-            ]
+        using var scope = new RepositoryScope(_factory.Services);
+        Flag flag = FlagBuilder.Build(
+            name: "flag-name-mismatch-test",
+            environment: EnvironmentType.Development
         );
+        await scope.SeedAsync(flag);
 
-        dbContext1.Add(flag);
-        await dbContext1.SaveChangesAsync();
-        dbContext1.ChangeTracker.Clear();
-
-        Flag? mismatchedNameFlag = await repository1.GetByNameReadOnlyAsync(
+        Flag? mismatchedNameFlag = await scope.Repository.GetByNameReadOnlyAsync(
             "DifferentName",
             EnvironmentType.Development
         );
@@ -236,57 +147,35 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
     [Fact]
     public async Task GetByNameReadOnlyAsync_ArchivedFlag_ReturnsNullAsync()
     {
-        using IServiceScope scope1 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext1 =
-            scope1.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository1 =
-            scope1.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        var config = StrategyConfig.Create(RolloutStrategy.None, "{}");
-
-        var flag = new Flag(
-            "flag-archive-filter-test",
-            EnvironmentType.Development,
-            isEnabled: true,
-            RolloutStrategy.None,
-            strategyConfig: config,
-            variations:
-            [
-                new("off", VariationKind.Boolean, "false"),
-                new("on", VariationKind.Boolean, "true"),
-            ]
+        using var writeScope = new RepositoryScope(_factory.Services);
+        Flag flag = FlagBuilder.Build(
+            name: "flag-archive-filter-test",
+            environment: EnvironmentType.Development
         );
 
         flag.IsArchived.Should().BeFalse();
 
-        dbContext1.Add(flag);
-        await dbContext1.SaveChangesAsync();
-        dbContext1.ChangeTracker.Clear();
+        await writeScope.SeedAsync(flag);
 
-        Flag? retrievedFlag = await repository1.GetByNameForUpdateAsync(
+        Flag? retrievedFlag = await writeScope.Repository.GetByNameForUpdateAsync(
             flag.Name,
             EnvironmentType.Development
         );
         retrievedFlag.Should().NotBeNull();
 
         retrievedFlag!.Archive();
-        await dbContext1.SaveChangesAsync();
-        dbContext1.ChangeTracker.Clear();
+        await writeScope.DbContext.SaveChangesAsync();
+        writeScope.DbContext.ChangeTracker.Clear();
 
-        using IServiceScope scope2 = _factory.Services.CreateScope();
-        BanderasDbContext dbContext2 =
-            scope2.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        IBanderasRepository repository2 =
-            scope2.ServiceProvider.GetRequiredService<IBanderasRepository>();
-
-        Flag? flagToCheck = await dbContext2.Flags.FirstOrDefaultAsync(f =>
+        using var readScope = new RepositoryScope(_factory.Services);
+        Flag? flagToCheck = await readScope.DbContext.Flags.FirstOrDefaultAsync(f =>
             f.Name == retrievedFlag.Name && f.Environment == retrievedFlag.Environment
         );
 
         flagToCheck.Should().NotBeNull();
         flagToCheck.IsArchived.Should().BeTrue();
 
-        Flag? result = await repository2.GetByNameReadOnlyAsync(
+        Flag? result = await readScope.Repository.GetByNameReadOnlyAsync(
             flagToCheck.Name,
             EnvironmentType.Development
         );
