@@ -22,7 +22,9 @@ internal static class FlagBuilder
         IReadOnlyList<Variation>? variations = null
     )
     {
-        var config = new StrategyConfig(strategy, strategyConfig ?? "{}");
+        // Public factory, not the internal ctor: this file is also compiled into the
+        // integration test project, which has no InternalsVisibleTo on Banderas.Domain.
+        StrategyConfig config = StrategyConfig.Create(strategy, strategyConfig ?? "{}");
         return new Flag(
             name,
             environment,

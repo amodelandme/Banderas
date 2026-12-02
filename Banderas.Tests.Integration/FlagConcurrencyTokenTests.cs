@@ -2,8 +2,8 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.Interfaces;
-using Banderas.Domain.ValueObjects;
 using Banderas.Infrastructure.Persistence;
+using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
 using FluentAssertions;
 using FluentAssertions.Specialized;
@@ -34,17 +34,10 @@ public sealed class FlagConcurrencyTokenTests : IntegrationTestBase
         {
             BanderasDbContext db =
                 seedScope.ServiceProvider.GetRequiredService<BanderasDbContext>();
-            Flag seed = new Flag(
-                "concurrency-token-test",
-                EnvironmentType.Development,
-                isEnabled: false,
-                RolloutStrategy.None,
-                strategyConfig: StrategyConfig.Create(RolloutStrategy.None, "{}"),
-                variations:
-                [
-                    new("off", VariationKind.Boolean, "false"),
-                    new("on", VariationKind.Boolean, "true"),
-                ]
+            Flag seed = FlagBuilder.Build(
+                name: "concurrency-token-test",
+                environment: EnvironmentType.Development,
+                isEnabled: false
             );
             db.Flags.Add(seed);
             await db.SaveChangesAsync();
