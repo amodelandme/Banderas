@@ -9,13 +9,13 @@
 
 **Phase 2 — Testing & Reliability** (in progress). Phases 0, 1 and 1.5 are complete.
 
-**Last shipped:** PR #69. It separates read-only and tracked repository retrieval
-(`GetByNameReadOnlyAsync` / `GetByNameForUpdateAsync`), adds `FlagRepositoryTests`, and
-restores the explicit EF Core backing fields (closes KI-009). Before that: the Flag
-Variations definition layer (`Docs/Decisions/flag-variations/`).
+**Last shipped:** #68 test helpers. The integration tests now build `Flag`s through the
+shared `FlagBuilder` (compiled in as a linked file), and repository tests use
+`RepositoryScope`, which owns its DI scope. Before that, tooling (PRs #70–75): the
+agent-skill config in `Docs/agents/`, and feature docs moving to GitHub issues. Before
+that, PR #69: read-only vs tracked repository retrieval (closes KI-009).
 
-**Tests (2026-11-28, `dev` @ 270d21b):** 303 unit + 107 integration = 410 passing. CI is
-green.
+**Tests (2026-12-02, #68 branch):** 303 unit + 107 integration = 410 passing.
 
 ---
 

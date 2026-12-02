@@ -173,7 +173,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
         );
 
         flagToCheck.Should().NotBeNull();
-        flagToCheck!.IsArchived.Should().BeTrue();
+        flagToCheck.IsArchived.Should().BeTrue();
 
         Flag? result = await readScope.Repository.GetByNameReadOnlyAsync(
             flagToCheck.Name,
