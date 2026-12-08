@@ -37,12 +37,12 @@ Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --pr
 Dependency direction is Api → Application → Domain ← Infrastructure. Request path: Controller → `IBanderasService` → `FeatureEvaluator` → `IRolloutStrategy`, with `IBanderasRepository` for persistence. Reasons: `Docs/architecture.md`.
 
 - **DTO boundary.** `Flag` never appears in an `IBanderasService` signature. `FeatureEvaluationContext` is the one ratified exception.
-- **Fail closed.** Bad or missing strategy config evaluates to `false`.
+- **Fail closed.** Bad or missing strategy config evaluates to `false`. (From Phase 2, ADR-0005: it gives reason Error and the caller's default value.)
 - **Sanitization.** Only through `InputSanitizer.Clean()` / `CleanCollection()`, never inline. Non-HTTP input surfaces (seeds, CLI, jobs) call it themselves. AI-bound text also goes through `IPromptSanitizer`. Never sanitize `StrategyConfig` JSON.
-- **Naming.** `Flag.Name` is both display label and programmatic key. No separate `Key` until Phase 7.
+- **Naming.** Until Phase 2 adds an immutable `Key` (ADR-0001), `Flag.Name` is both display label and programmatic key, so don't add a rename endpoint.
 - **Regex.** Prefer `[GeneratedRegex]` over `new Regex(...)`.
 - **`var`.** Only when the type is apparent from a `new` expression. Factory and validator calls get explicit types (IDE0008, fails CI).
-- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no auth, caching, UI or advanced strategies yet).
+- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no auth, targeting, SDK endpoints, Redis or UI yet).
 
 ## Gotcha
 

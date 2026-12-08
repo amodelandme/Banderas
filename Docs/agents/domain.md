@@ -45,7 +45,7 @@ When your output names a domain concept (in an issue title, a refactor proposal,
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
-One standing rule: `Flag.Name` is both the display label and the programmatic key. There is no separate `Key` concept until Phase 7.
+One standing rule: until Phase 2 adds the immutable **Flag Key** (ADR-0001), `Flag.Name` is both the display label and the programmatic key.
 
 ## Flag ADR conflicts
 

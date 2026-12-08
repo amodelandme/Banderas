@@ -1,0 +1,106 @@
+# Banderas
+
+Banderas is a feature flag service: teams define flags, and applications ask whether a feature is on for a given user.
+
+## Language
+
+### Scope
+
+**Project**:
+The container for one application's **Flags** and **Environments**. Every installation starts with one default Project.
+_Avoid_: App, workspace, tenant, organization
+
+**Environment**:
+A deployment target within a **Project**, such as Development, Staging or Production-EU, where each **Flag** has its own settings. An Environment may be marked as production.
+_Avoid_: Stage, tier
+
+### Flags
+
+**Flag**:
+A named switch that decides whether, and for whom, a feature is turned on.
+_Avoid_: Toggle, feature toggle, switch
+
+**Flag Key**:
+The permanent identifier of a **Flag**, fixed when the flag is created and unique within its **Project**, and never reused, even after the flag is archived. Code looks flags up by it, and rollouts use it to decide which users are in.
+_Avoid_: Flag ID (that is the database identity), slug
+
+**Flag Name**:
+The display label of a **Flag**, which can be changed at any time without changing who sees the feature.
+_Avoid_: Title, label
+
+**Variation**:
+One of the possible results a **Flag** can give, identified by a key and carrying a value (boolean, number, string or JSON).
+_Avoid_: Option, variant, treatment
+
+**Archived Flag**:
+A **Flag** retired permanently, in every **Environment**. It can't be changed or restored, and its **Flag Key** stays taken.
+_Avoid_: Deleted flag, disabled flag (a flag turned off in one Environment is not archived)
+
+**Stale Flag**:
+A **Flag** that has stopped doing useful work, for example no longer evaluated, or serving one **Variation** to everyone, but whose code paths remain.
+_Avoid_: Dead flag, zombie flag, unused flag
+
+**Off Variation**:
+The **Variation** a **Flag** serves in an **Environment** where it is turned off.
+_Avoid_: Disabled value, fallback
+
+### Evaluation
+
+**Evaluation**:
+Deciding which result a **Flag** gives for one user in one **Environment**.
+_Avoid_: Check, lookup, resolution
+
+**Ruleset**:
+Everything needed to evaluate every **Flag** in one **Environment**, with a version number that increases on every change.
+_Avoid_: Config dump, snapshot, payload
+
+**Local Evaluation**:
+**Evaluation** performed inside the application, against a **Ruleset** it has downloaded.
+_Avoid_: Client-side evaluation (ambiguous with browsers)
+
+**Remote Evaluation**:
+**Evaluation** performed by the Banderas server, for clients that must never see a **Ruleset**, such as browsers and mobile apps.
+_Avoid_: Server-side evaluation
+
+**Evaluation Summary**:
+A periodic count, sent by an application, of how often each **Flag** gave each result during **Local Evaluation**.
+_Avoid_: Telemetry, analytics events
+
+**Evaluation Detail**:
+The full outcome of an **Evaluation**: the **Variation** served, its value, and the **Reason**.
+_Avoid_: Evaluation result, response
+
+**Reason**:
+Why an **Evaluation** gave the result it did, such as Disabled, Split, Targeting Match, Default or Error.
+_Avoid_: Cause, explanation
+
+**Default Value**:
+The value the calling code supplies when it asks for a **Flag**, served when an **Evaluation** ends in an Error.
+_Avoid_: Fallback value, safe value
+
+**Bucket**:
+The fixed slot, one of 10,000, that a user is assigned to for a given **Flag**. A percentage rollout serves users whose Bucket falls below its threshold.
+_Avoid_: Slot, partition, cohort
+
+### Access
+
+**SDK Key**:
+A long-lived credential that lets an application, rather than a person, call Banderas for one **Environment**. It comes in two kinds: **Server Key** and **Client Key**.
+_Avoid_: API key, token, secret
+
+**Server Key**:
+A secret **SDK Key** for backend applications. It can download the **Ruleset** and send **Evaluation Summaries**.
+_Avoid_: Private key, backend key
+
+**Client Key**:
+A public **SDK Key** for browser and mobile apps. It can only request **Remote Evaluation**, and never sees a **Ruleset**.
+_Avoid_: Public key, frontend key, browser key
+
+**Admin**:
+A person who can change anything in a **Project**, including **Environments** marked as production.
+
+**Editor**:
+A person who can change **Flags** in **Environments** not marked as production.
+
+**Viewer**:
+A person who can read **Flags** and their settings but change nothing.
