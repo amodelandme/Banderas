@@ -1,8 +1,8 @@
 using Banderas.Application.DTOs;
 using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
-using FluentAssertions;
 using FluentValidation.Results;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -49,8 +49,8 @@ public sealed class VariationRequestValidatorTests
     {
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith([]));
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Variations");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class VariationRequestValidatorTests
     {
         ValidationResult result = await _updateValidator.ValidateAsync(UpdateWith(null));
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -68,8 +68,8 @@ public sealed class VariationRequestValidatorTests
     {
         ValidationResult result = await _updateValidator.ValidateAsync(UpdateWith([]));
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Variations");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
     }
 
     // -------- Invariant 2: max 20 --------
@@ -89,8 +89,8 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Variations");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
     }
 
     // -------- Invariant 3: all same Kind --------
@@ -107,8 +107,8 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Variations");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
     }
 
     // -------- Invariant 4: unique keys (case-insensitive) --------
@@ -130,8 +130,8 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Variations");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
     }
 
     // -------- Invariant 5: unique values --------
@@ -148,8 +148,8 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Variations");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
     }
 
     // -------- Invariant 6: key char class --------
@@ -167,10 +167,10 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result
-            .Errors.Should()
-            .Contain(e => e.PropertyName.StartsWith("Variations", StringComparison.Ordinal));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Variations", StringComparison.Ordinal)
+        );
     }
 
     [Fact]
@@ -182,10 +182,10 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result
-            .Errors.Should()
-            .Contain(e => e.PropertyName.StartsWith("Variations", StringComparison.Ordinal));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Variations", StringComparison.Ordinal)
+        );
     }
 
     // -------- Invariant 7: value size cap --------
@@ -199,10 +199,10 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result
-            .Errors.Should()
-            .Contain(e => e.PropertyName.StartsWith("Variations", StringComparison.Ordinal));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Variations", StringComparison.Ordinal)
+        );
     }
 
     // -------- Unknown kind --------
@@ -215,10 +215,10 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result
-            .Errors.Should()
-            .Contain(e => e.PropertyName.StartsWith("Variations", StringComparison.Ordinal));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Variations", StringComparison.Ordinal)
+        );
     }
 
     // -------- Value-must-be-valid-JSON-for-kind --------
@@ -238,10 +238,10 @@ public sealed class VariationRequestValidatorTests
 
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(variations));
 
-        result.IsValid.Should().BeFalse();
-        result
-            .Errors.Should()
-            .Contain(e => e.PropertyName.StartsWith("Variations", StringComparison.Ordinal));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Variations", StringComparison.Ordinal)
+        );
     }
 
     // -------- Happy path --------
@@ -252,7 +252,7 @@ public sealed class VariationRequestValidatorTests
     {
         ValidationResult result = await _createValidator.ValidateAsync(CreateWith(DefaultMenu()));
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -261,6 +261,6 @@ public sealed class VariationRequestValidatorTests
     {
         ValidationResult result = await _updateValidator.ValidateAsync(UpdateWith(DefaultMenu()));
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 }

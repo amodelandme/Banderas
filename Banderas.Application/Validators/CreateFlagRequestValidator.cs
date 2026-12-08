@@ -1,10 +1,11 @@
+using System.Text.RegularExpressions;
 using Banderas.Application.DTOs;
 using Banderas.Application.Validation;
 using FluentValidation;
 
 namespace Banderas.Application.Validators;
 
-public sealed class CreateFlagRequestValidator : AbstractValidator<CreateFlagRequest>
+public sealed partial class CreateFlagRequestValidator : AbstractValidator<CreateFlagRequest>
 {
     public CreateFlagRequestValidator(StrategyConfigFactory configFactory)
     {
@@ -18,12 +19,7 @@ public sealed class CreateFlagRequestValidator : AbstractValidator<CreateFlagReq
             .WithMessage(FlagValidationMessage.NameRequired.Message)
             .MaximumLength(100)
             .WithMessage(FlagValidationMessage.NameTooLong.Message)
-            .Must(name =>
-                System.Text.RegularExpressions.Regex.IsMatch(
-                    InputSanitizer.Clean(name) ?? string.Empty,
-                    @"^[a-zA-Z0-9\-_]+$"
-                )
-            )
+            .Must(name => NamePattern().IsMatch(InputSanitizer.Clean(name) ?? string.Empty))
             .WithMessage(FlagValidationMessage.NameInvalidCharacters.Message);
 
         RuleFor(x => x.Environment)
@@ -63,10 +59,7 @@ public sealed class CreateFlagRequestValidator : AbstractValidator<CreateFlagReq
             .MaximumLength(50)
             .WithMessage(FlagValidationMessage.TagTooLong.Message)
             .Must(tag =>
-                System.Text.RegularExpressions.Regex.IsMatch(
-                    (InputSanitizer.Clean(tag) ?? string.Empty).ToLowerInvariant(),
-                    @"^[a-z0-9\-_]+$"
-                )
+                TagPattern().IsMatch((InputSanitizer.Clean(tag) ?? string.Empty).ToLowerInvariant())
             )
             .WithMessage(FlagValidationMessage.TagInvalidCharacters.Message);
 
@@ -77,4 +70,10 @@ public sealed class CreateFlagRequestValidator : AbstractValidator<CreateFlagReq
             .WithMessage(VariationValidationMessage.Required.Message)
             .ApplyMenuRules();
     }
+
+    [GeneratedRegex(@"^[a-zA-Z0-9\-_]+$")]
+    private static partial Regex NamePattern();
+
+    [GeneratedRegex(@"^[a-z0-9\-_]+$")]
+    private static partial Regex TagPattern();
 }

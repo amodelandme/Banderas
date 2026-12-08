@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -36,12 +36,12 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         EvaluationResponse? body = await response.Content.ReadFromJsonAsync<EvaluationResponse>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body!.IsEnabled.Should().BeTrue();
+        body.ShouldNotBeNull();
+        body!.IsEnabled.ShouldBeTrue();
     }
 
     [Fact]
@@ -65,12 +65,12 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         EvaluationResponse? body = await response.Content.ReadFromJsonAsync<EvaluationResponse>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body!.IsEnabled.Should().BeFalse();
+        body.ShouldNotBeNull();
+        body!.IsEnabled.ShouldBeFalse();
     }
 
     [Fact]
@@ -103,17 +103,17 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        firstResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        secondResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        firstResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        secondResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         EvaluationResponse? firstBody =
             await firstResponse.Content.ReadFromJsonAsync<EvaluationResponse>(JsonOptions);
         EvaluationResponse? secondBody =
             await secondResponse.Content.ReadFromJsonAsync<EvaluationResponse>(JsonOptions);
 
-        firstBody.Should().NotBeNull();
-        secondBody.Should().NotBeNull();
-        firstBody!.IsEnabled.Should().Be(secondBody!.IsEnabled);
+        firstBody.ShouldNotBeNull();
+        secondBody.ShouldNotBeNull();
+        firstBody!.IsEnabled.ShouldBe(secondBody!.IsEnabled);
     }
 
     [Fact]
@@ -141,12 +141,12 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         EvaluationResponse? body = await response.Content.ReadFromJsonAsync<EvaluationResponse>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body!.IsEnabled.Should().BeTrue();
+        body.ShouldNotBeNull();
+        body!.IsEnabled.ShouldBeTrue();
     }
 
     [Fact]
@@ -174,12 +174,12 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         EvaluationResponse? body = await response.Content.ReadFromJsonAsync<EvaluationResponse>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body!.IsEnabled.Should().BeFalse();
+        body.ShouldNotBeNull();
+        body!.IsEnabled.ShouldBeFalse();
     }
 
     [Fact]
@@ -202,9 +202,10 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("No feature flag with name 'missing-flag' was found.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("No feature flag with name 'missing-flag' was found.", Case.Sensitive);
     }
 
     [Fact]
@@ -216,7 +217,7 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         HttpResponseMessage archiveResponse = await Client.DeleteAsync(
             "/api/flags/archived-eval-flag?environment=Development"
         );
-        archiveResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        archiveResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var request = new EvaluationRequest(
             "archived-eval-flag",
@@ -233,9 +234,9 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("archived-eval-flag");
+        body.Detail.ShouldNotBeNull().ShouldContain("archived-eval-flag", Case.Sensitive);
     }
 
     [Fact]
@@ -259,9 +260,9 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
-        body.Errors.Should().ContainKey("UserId");
+        body.Errors.ShouldContainKey("UserId");
     }
 
     private async Task<FlagResponse> CreateFlagAsync(
@@ -301,9 +302,9 @@ public sealed class EvaluationEndpointTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         FlagResponse? body = await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions);
-        body.Should().NotBeNull();
+        body.ShouldNotBeNull();
         return body!;
     }
 }

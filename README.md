@@ -113,7 +113,7 @@ Banderas/
 ├── Banderas.Infrastructure/  # EF Core, Postgres, telemetry, Azure OpenAI implementation
 ├── Banderas.Api/             # Controllers, middleware, DI composition root
 │   └── Middleware/              # GlobalExceptionMiddleware, RouteParameterGuard
-├── Banderas.Tests/           # Unit tests — xUnit + FluentAssertions
+├── Banderas.Tests/           # Unit tests — xUnit + Shouldly
 └── Banderas.Tests.Integration/ # HTTP integration tests with Testcontainers Postgres
 ```
 
@@ -458,7 +458,7 @@ All AI features will use **Azure OpenAI** and **Semantic Kernel** — consistent
 | **ORM** | EF Core 10 + Npgsql |
 | **Database** | PostgreSQL 16 (Docker locally; Azure Database for PostgreSQL Flexible Server in production) |
 | **Validation** | FluentValidation v12 |
-| **Testing** | xUnit + FluentAssertions v8 |
+| **Testing** | xUnit + Shouldly |
 | **API Docs** | Scalar UI (replaces Swagger) |
 | **Code Style** | CSharpier 1.x + `.editorconfig` |
 | **CI/CD** | GitHub Actions |

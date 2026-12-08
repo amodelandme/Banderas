@@ -10,8 +10,8 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.Interfaces;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Shouldly;
 
 namespace Banderas.Tests.Services;
 
@@ -80,10 +80,10 @@ public sealed class BanderasServiceVariationsTests
 
         await _service.CreateFlagAsync(request);
 
-        _repo.AddedFlag.Should().NotBeNull();
-        _repo.AddedFlag!.Variations.Should().HaveCount(3);
-        _repo.AddedFlag.Variations[0].Key.Should().Be("first");
-        _repo.AddedFlag.Variations[2].Key.Should().Be("third");
+        _repo.AddedFlag.ShouldNotBeNull();
+        _repo.AddedFlag!.Variations.Count.ShouldBe(3);
+        _repo.AddedFlag.Variations[0].Key.ShouldBe("first");
+        _repo.AddedFlag.Variations[2].Key.ShouldBe("third");
     }
 
     [Fact]
@@ -103,8 +103,8 @@ public sealed class BanderasServiceVariationsTests
 
         await _service.UpdateFlagAsync("f", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag.Variations.Should().HaveCount(2);
-        _repo.ExistingFlag.Variations[0].Key.Should().Be("off");
+        _repo.ExistingFlag.Variations.Count.ShouldBe(2);
+        _repo.ExistingFlag.Variations[0].Key.ShouldBe("off");
     }
 
     [Fact]
@@ -132,9 +132,9 @@ public sealed class BanderasServiceVariationsTests
 
         await _service.UpdateFlagAsync("f", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag.Variations.Should().HaveCount(3);
-        _repo.ExistingFlag.Variations[1].Key.Should().Be("mid");
-        _repo.ExistingFlag.Variations[1].Kind.Should().Be(VariationKind.Number);
+        _repo.ExistingFlag.Variations.Count.ShouldBe(3);
+        _repo.ExistingFlag.Variations[1].Key.ShouldBe("mid");
+        _repo.ExistingFlag.Variations[1].Kind.ShouldBe(VariationKind.Number);
     }
 
     [Fact]
@@ -163,10 +163,10 @@ public sealed class BanderasServiceVariationsTests
 
         await _service.UpdateFlagAsync("f", EnvironmentType.Development, request);
 
-        _repo.SaveChangesCallCount.Should().Be(1);
-        _repo.ExistingFlag.Description.Should().Be("new desc");
-        _repo.ExistingFlag.Tags.Should().BeEquivalentTo(["a"]);
-        _repo.ExistingFlag.Variations.Should().HaveCount(2);
+        _repo.SaveChangesCallCount.ShouldBe(1);
+        _repo.ExistingFlag.Description.ShouldBe("new desc");
+        _repo.ExistingFlag.Tags.ShouldBe(["a"], ignoreOrder: true);
+        _repo.ExistingFlag.Variations.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -193,10 +193,10 @@ public sealed class BanderasServiceVariationsTests
 
         // Both keys ("on", "off") and both raw JSON-encoded values ("true", "false")
         // should have gone through the sanitizer.
-        _sanitizer.SanitizedInputs.Should().Contain("on");
-        _sanitizer.SanitizedInputs.Should().Contain("off");
-        _sanitizer.SanitizedInputs.Should().Contain("true");
-        _sanitizer.SanitizedInputs.Should().Contain("false");
+        _sanitizer.SanitizedInputs.ShouldContain("on");
+        _sanitizer.SanitizedInputs.ShouldContain("off");
+        _sanitizer.SanitizedInputs.ShouldContain("true");
+        _sanitizer.SanitizedInputs.ShouldContain("false");
     }
 
     // -------- Stubs --------

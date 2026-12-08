@@ -3,7 +3,7 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Strategies;
 
@@ -23,7 +23,7 @@ public sealed class NoneStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class NoneStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class NoneStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -74,6 +74,6 @@ public sealed class NoneStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 }

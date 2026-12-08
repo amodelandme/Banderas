@@ -105,7 +105,7 @@ public sealed class BanderasService : IBanderasService
             _telemetryService.TrackEvaluation(
                 flagName,
                 false,
-                RolloutStrategy.None,
+                flag.StrategyType,
                 sanitizedContext.Environment
             );
             return false;

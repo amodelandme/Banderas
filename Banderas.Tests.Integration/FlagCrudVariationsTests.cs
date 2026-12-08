@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -54,17 +54,17 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        create.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         FlagResponse body = (await create.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions))!;
-        body.Variations.Should().HaveCount(2);
-        body.Variations[0].Key.Should().Be("off");
-        body.Variations[0].Kind.Should().Be("Boolean");
-        body.Variations[0].Value.Should().Be("false");
+        body.Variations.Count.ShouldBe(2);
+        body.Variations[0].Key.ShouldBe("off");
+        body.Variations[0].Kind.ShouldBe("Boolean");
+        body.Variations[0].Value.ShouldBe("false");
 
         FlagResponse fetched = await GetFlagAsync("bool-flag");
-        fetched.Variations.Should().HaveCount(2);
-        fetched.Variations[1].Key.Should().Be("on");
+        fetched.Variations.Count.ShouldBe(2);
+        fetched.Variations[1].Key.ShouldBe("on");
     }
 
     [Fact]
@@ -106,12 +106,12 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        create.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         FlagResponse fetched = await GetFlagAsync("num-flag");
-        fetched.Variations.Should().HaveCount(3);
-        fetched.Variations.Select(v => v.Value).Should().Equal("0", "50", "100");
-        fetched.Variations.Should().AllSatisfy(v => v.Kind.Should().Be("Number"));
+        fetched.Variations.Count.ShouldBe(3);
+        fetched.Variations.Select(v => v.Value).ShouldBe(["0", "50", "100"], ignoreOrder: false);
+        fetched.Variations.ShouldAllBe(v => v.Kind == "Number");
     }
 
     [Fact]
@@ -147,10 +147,10 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        create.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         FlagResponse fetched = await GetFlagAsync("str-flag");
-        fetched.Variations[1].Value.Should().Be("\"red-button\"");
+        fetched.Variations[1].Value.ShouldBe("\"red-button\"");
     }
 
     [Fact]
@@ -186,11 +186,11 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        create.StatusCode.Should().Be(HttpStatusCode.Created);
+        create.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         FlagResponse fetched = await GetFlagAsync("json-flag");
-        fetched.Variations[0].Value.Should().Be("{\"theme\":\"dark\"}");
-        fetched.Variations[1].Kind.Should().Be("Json");
+        fetched.Variations[0].Value.ShouldBe("{\"theme\":\"dark\"}");
+        fetched.Variations[1].Kind.ShouldBe("Json");
     }
 
     // -------- AC-11: PUT semantics --------
@@ -214,11 +214,11 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             updatePayload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         FlagResponse fetched = await GetFlagAsync("preserve-variations");
-        fetched.Variations.Should().HaveCount(2);
-        fetched.Variations[0].Key.Should().Be("off");
+        fetched.Variations.Count.ShouldBe(2);
+        fetched.Variations[0].Key.ShouldBe("off");
     }
 
     [Fact]
@@ -241,9 +241,9 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Should().ContainKey("Variations");
+        problem.Errors.ShouldContainKey("Variations");
     }
 
     [Fact]
@@ -285,12 +285,12 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             updatePayload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         FlagResponse fetched = await GetFlagAsync("replace-variations");
-        fetched.Variations.Should().HaveCount(3);
-        fetched.Variations[2].Key.Should().Be("charlie");
-        fetched.Variations.Should().AllSatisfy(v => v.Kind.Should().Be("Number"));
+        fetched.Variations.Count.ShouldBe(3);
+        fetched.Variations[2].Key.ShouldBe("charlie");
+        fetched.Variations.ShouldAllBe(v => v.Kind == "Number");
     }
 
     // -------- AC-13: invalid variation payloads return 400 ProblemDetails --------
@@ -315,9 +315,9 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Should().ContainKey("Variations");
+        problem.Errors.ShouldContainKey("Variations");
     }
 
     [Fact]
@@ -354,7 +354,7 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await ReadValidationProblemDetailsAsync(response);
     }
 
@@ -386,7 +386,7 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await ReadValidationProblemDetailsAsync(response);
     }
 
@@ -399,12 +399,12 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
         await CreateDefaultBooleanFlagAsync("getall-variations");
 
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         List<FlagResponse> body = (
             await response.Content.ReadFromJsonAsync<List<FlagResponse>>(JsonOptions)
         )!;
-        body.Should().AllSatisfy(f => f.Variations.Should().NotBeEmpty());
+        body.ShouldAllBe(f => f.Variations.Count > 0);
     }
 
     private async Task CreateDefaultBooleanFlagAsync(string name)
@@ -438,7 +438,7 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     private async Task<FlagResponse> GetFlagAsync(string name)
@@ -446,7 +446,7 @@ public sealed class FlagCrudVariationsTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync(
             $"/api/flags/{name}?environment=Development"
         );
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions))!;
     }
 }

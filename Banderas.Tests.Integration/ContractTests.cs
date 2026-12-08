@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -60,7 +60,7 @@ public sealed class ContractTests : IntegrationTestBase
         );
 
         // Assert — status
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         // Assert — wire shape
         using JsonDocument doc = await ReadRawJsonAsync(response);
@@ -71,16 +71,14 @@ public sealed class ContractTests : IntegrationTestBase
 
         // description must be present and null (not absent)
         root.TryGetProperty("description", out JsonElement description)
-            .Should()
-            .BeTrue("FlagResponse must always include 'description'");
-        description.ValueKind.Should().Be(JsonValueKind.Null);
+            .ShouldBeTrue("FlagResponse must always include 'description'");
+        description.ValueKind.ShouldBe(JsonValueKind.Null);
 
         // tags must be present and empty array (not absent)
         root.TryGetProperty("tags", out JsonElement tags)
-            .Should()
-            .BeTrue("FlagResponse must always include 'tags'");
-        tags.ValueKind.Should().Be(JsonValueKind.Array);
-        tags.GetArrayLength().Should().Be(0);
+            .ShouldBeTrue("FlagResponse must always include 'tags'");
+        tags.ValueKind.ShouldBe(JsonValueKind.Array);
+        tags.GetArrayLength().ShouldBe(0);
     }
 
     // -------------------------------------------------------------------------
@@ -100,8 +98,8 @@ public sealed class ContractTests : IntegrationTestBase
         );
 
         // Assert — status and content-type
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/json");
 
         // Assert — wire shape
         using JsonDocument doc = await ReadRawJsonAsync(response);
@@ -125,14 +123,14 @@ public sealed class ContractTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
 
         // Assert — status and content-type
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/json");
 
         // Assert — wire shape
         using JsonDocument doc = await ReadRawJsonAsync(response);
         JsonElement root = doc.RootElement;
-        root.ValueKind.Should().Be(JsonValueKind.Array);
-        root.GetArrayLength().Should().BeGreaterThan(0);
+        root.ValueKind.ShouldBe(JsonValueKind.Array);
+        root.GetArrayLength().ShouldBeGreaterThan(0);
 
         JsonElement firstElement = root[0];
         AssertFlagResponseShape(firstElement);
@@ -177,15 +175,15 @@ public sealed class ContractTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
 
         using JsonDocument doc = await ReadRawJsonAsync(response);
         AssertVariationsShape(doc.RootElement);
 
         // Order preservation: array index reflects input order (DD-3).
         JsonElement variations = doc.RootElement.GetProperty("variations");
-        variations[0].GetProperty("key").GetString().Should().Be("low");
-        variations[1].GetProperty("key").GetString().Should().Be("mid");
+        variations[0].GetProperty("key").GetString().ShouldBe("low");
+        variations[1].GetProperty("key").GetString().ShouldBe("mid");
     }
 
     [Fact]
@@ -197,7 +195,7 @@ public sealed class ContractTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync(
             "/api/flags/contract-variations-get?environment=Development"
         );
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         using JsonDocument doc = await ReadRawJsonAsync(response);
         AssertVariationsShape(doc.RootElement);
@@ -229,19 +227,19 @@ public sealed class ContractTests : IntegrationTestBase
         );
 
         // Assert — status and content-type
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/json");
 
         // Assert — wire shape
         using JsonDocument doc = await ReadRawJsonAsync(response);
         JsonElement root = doc.RootElement;
 
         root.TryGetProperty("isEnabled", out JsonElement isEnabled)
-            .Should()
-            .BeTrue("EvaluationResponse must contain 'isEnabled'");
-        isEnabled
-            .ValueKind.Should()
-            .BeOneOf([JsonValueKind.True, JsonValueKind.False], "isEnabled must be a JSON boolean");
+            .ShouldBeTrue("EvaluationResponse must contain 'isEnabled'");
+        isEnabled.ValueKind.ShouldBeOneOf(
+            [JsonValueKind.True, JsonValueKind.False],
+            "isEnabled must be a JSON boolean"
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -264,60 +262,52 @@ public sealed class ContractTests : IntegrationTestBase
         );
 
         // Assert — status and content-type
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        response.Content.Headers.ContentType?.MediaType.Should().Be("application/json");
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/json");
 
         // Assert — top-level wire shape
         using JsonDocument doc = await ReadRawJsonAsync(response);
         JsonElement root = doc.RootElement;
 
         root.TryGetProperty("summary", out JsonElement summary)
-            .Should()
-            .BeTrue("FlagHealthAnalysisResponse must contain 'summary'");
-        summary.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagHealthAnalysisResponse must contain 'summary'");
+        summary.ValueKind.ShouldBe(JsonValueKind.String);
 
         root.TryGetProperty("flags", out JsonElement flags)
-            .Should()
-            .BeTrue("FlagHealthAnalysisResponse must contain 'flags'");
-        flags.ValueKind.Should().Be(JsonValueKind.Array);
+            .ShouldBeTrue("FlagHealthAnalysisResponse must contain 'flags'");
+        flags.ValueKind.ShouldBe(JsonValueKind.Array);
 
         root.TryGetProperty("analyzedAt", out JsonElement analyzedAt)
-            .Should()
-            .BeTrue("FlagHealthAnalysisResponse must contain 'analyzedAt'");
-        analyzedAt.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagHealthAnalysisResponse must contain 'analyzedAt'");
+        analyzedAt.ValueKind.ShouldBe(JsonValueKind.String);
 
         root.TryGetProperty("stalenessThresholdDays", out JsonElement stalenessThresholdDays)
-            .Should()
-            .BeTrue("FlagHealthAnalysisResponse must contain 'stalenessThresholdDays'");
-        stalenessThresholdDays.ValueKind.Should().Be(JsonValueKind.Number);
+            .ShouldBeTrue("FlagHealthAnalysisResponse must contain 'stalenessThresholdDays'");
+        stalenessThresholdDays.ValueKind.ShouldBe(JsonValueKind.Number);
 
         // Assert — nested FlagAssessment shape (at least one flag)
-        flags.GetArrayLength().Should().BeGreaterThan(0);
+        flags.GetArrayLength().ShouldBeGreaterThan(0);
         JsonElement assessment = flags[0];
 
         assessment
             .TryGetProperty("name", out JsonElement assessmentName)
-            .Should()
-            .BeTrue("FlagAssessment must contain 'name'");
-        assessmentName.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagAssessment must contain 'name'");
+        assessmentName.ValueKind.ShouldBe(JsonValueKind.String);
 
         assessment
             .TryGetProperty("status", out JsonElement assessmentStatus)
-            .Should()
-            .BeTrue("FlagAssessment must contain 'status'");
-        assessmentStatus.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagAssessment must contain 'status'");
+        assessmentStatus.ValueKind.ShouldBe(JsonValueKind.String);
 
         assessment
             .TryGetProperty("reason", out JsonElement assessmentReason)
-            .Should()
-            .BeTrue("FlagAssessment must contain 'reason'");
-        assessmentReason.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagAssessment must contain 'reason'");
+        assessmentReason.ValueKind.ShouldBe(JsonValueKind.String);
 
         assessment
             .TryGetProperty("recommendation", out JsonElement assessmentRecommendation)
-            .Should()
-            .BeTrue("FlagAssessment must contain 'recommendation'");
-        assessmentRecommendation.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagAssessment must contain 'recommendation'");
+        assessmentRecommendation.ValueKind.ShouldBe(JsonValueKind.String);
     }
 
     // -------------------------------------------------------------------------
@@ -332,64 +322,59 @@ public sealed class ContractTests : IntegrationTestBase
     {
         element
             .TryGetProperty("id", out JsonElement id)
-            .Should()
-            .BeTrue("FlagResponse must contain 'id'");
-        id.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagResponse must contain 'id'");
+        id.ValueKind.ShouldBe(JsonValueKind.String);
 
         element
             .TryGetProperty("name", out JsonElement name)
-            .Should()
-            .BeTrue("FlagResponse must contain 'name'");
-        name.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagResponse must contain 'name'");
+        name.ValueKind.ShouldBe(JsonValueKind.String);
 
         element
             .TryGetProperty("environment", out JsonElement environment)
-            .Should()
-            .BeTrue("FlagResponse must contain 'environment'");
-        environment
-            .ValueKind.Should()
-            .Be(JsonValueKind.String, "EnvironmentType must serialize as a string, not an integer");
+            .ShouldBeTrue("FlagResponse must contain 'environment'");
+        environment.ValueKind.ShouldBe(
+            JsonValueKind.String,
+            "EnvironmentType must serialize as a string, not an integer"
+        );
 
         element
             .TryGetProperty("isEnabled", out JsonElement isEnabled)
-            .Should()
-            .BeTrue("FlagResponse must contain 'isEnabled'");
-        isEnabled
-            .ValueKind.Should()
-            .BeOneOf([JsonValueKind.True, JsonValueKind.False], "isEnabled must be a boolean");
+            .ShouldBeTrue("FlagResponse must contain 'isEnabled'");
+        isEnabled.ValueKind.ShouldBeOneOf(
+            [JsonValueKind.True, JsonValueKind.False],
+            "isEnabled must be a boolean"
+        );
 
         element
             .TryGetProperty("isArchived", out JsonElement isArchived)
-            .Should()
-            .BeTrue("FlagResponse must contain 'isArchived'");
-        isArchived
-            .ValueKind.Should()
-            .BeOneOf([JsonValueKind.True, JsonValueKind.False], "isArchived must be a boolean");
+            .ShouldBeTrue("FlagResponse must contain 'isArchived'");
+        isArchived.ValueKind.ShouldBeOneOf(
+            [JsonValueKind.True, JsonValueKind.False],
+            "isArchived must be a boolean"
+        );
 
         element
             .TryGetProperty("strategyType", out JsonElement strategyType)
-            .Should()
-            .BeTrue("FlagResponse must contain 'strategyType'");
-        strategyType
-            .ValueKind.Should()
-            .Be(JsonValueKind.String, "RolloutStrategy must serialize as a string, not an integer");
+            .ShouldBeTrue("FlagResponse must contain 'strategyType'");
+        strategyType.ValueKind.ShouldBe(
+            JsonValueKind.String,
+            "RolloutStrategy must serialize as a string, not an integer"
+        );
 
         element
             .TryGetProperty("strategyConfig", out _)
-            .Should()
-            .BeTrue("FlagResponse must contain 'strategyConfig'");
+            .ShouldBeTrue("FlagResponse must contain 'strategyConfig'");
 
         element
             .TryGetProperty("createdAt", out JsonElement createdAt)
-            .Should()
-            .BeTrue("FlagResponse must contain 'createdAt'");
-        createdAt.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagResponse must contain 'createdAt'");
+        createdAt.ValueKind.ShouldBe(JsonValueKind.String);
 
         element
             .TryGetProperty("updatedAt", out JsonElement updatedAt)
-            .Should()
-            .BeTrue("FlagResponse must contain 'updatedAt'");
-        updatedAt.ValueKind.Should().Be(JsonValueKind.String);
+            .ShouldBeTrue("FlagResponse must contain 'updatedAt'");
+        updatedAt.ValueKind.ShouldBe(JsonValueKind.String);
     }
 
     /// <summary>
@@ -400,14 +385,12 @@ public sealed class ContractTests : IntegrationTestBase
     {
         element
             .TryGetProperty("description", out _)
-            .Should()
-            .BeTrue("FlagResponse must always include 'description' (even when null)");
+            .ShouldBeTrue("FlagResponse must always include 'description' (even when null)");
 
         element
             .TryGetProperty("tags", out JsonElement tags)
-            .Should()
-            .BeTrue("FlagResponse must always include 'tags' (even when empty)");
-        tags.ValueKind.Should().Be(JsonValueKind.Array);
+            .ShouldBeTrue("FlagResponse must always include 'tags' (even when empty)");
+        tags.ValueKind.ShouldBe(JsonValueKind.Array);
     }
 
     /// <summary>
@@ -419,34 +402,29 @@ public sealed class ContractTests : IntegrationTestBase
     {
         element
             .TryGetProperty("variations", out JsonElement variations)
-            .Should()
-            .BeTrue("FlagResponse must always include 'variations'");
-        variations.ValueKind.Should().Be(JsonValueKind.Array);
-        variations.GetArrayLength().Should().BeGreaterThan(0, "variations is never empty");
+            .ShouldBeTrue("FlagResponse must always include 'variations'");
+        variations.ValueKind.ShouldBe(JsonValueKind.Array);
+        variations.GetArrayLength().ShouldBeGreaterThan(0, "variations is never empty");
 
         foreach (JsonElement variation in variations.EnumerateArray())
         {
             variation
                 .TryGetProperty("key", out JsonElement key)
-                .Should()
-                .BeTrue("each variation must contain 'key'");
-            key.ValueKind.Should().Be(JsonValueKind.String);
+                .ShouldBeTrue("each variation must contain 'key'");
+            key.ValueKind.ShouldBe(JsonValueKind.String);
 
             variation
                 .TryGetProperty("kind", out JsonElement kind)
-                .Should()
-                .BeTrue("each variation must contain 'kind'");
-            kind.ValueKind.Should()
-                .Be(
-                    JsonValueKind.String,
-                    "VariationKind must serialize as a string, not an integer"
-                );
+                .ShouldBeTrue("each variation must contain 'kind'");
+            kind.ValueKind.ShouldBe(
+                JsonValueKind.String,
+                "VariationKind must serialize as a string, not an integer"
+            );
 
             variation
                 .TryGetProperty("value", out JsonElement value)
-                .Should()
-                .BeTrue("each variation must contain 'value'");
-            value.ValueKind.Should().Be(JsonValueKind.String);
+                .ShouldBeTrue("each variation must contain 'value'");
+            value.ValueKind.ShouldBe(JsonValueKind.String);
         }
     }
 

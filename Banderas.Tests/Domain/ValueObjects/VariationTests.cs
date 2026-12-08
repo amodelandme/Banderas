@@ -1,7 +1,7 @@
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain.ValueObjects;
 
@@ -17,7 +17,7 @@ public sealed class VariationTests
     public void Ctor_BooleanKind_WithCanonicalLowercase_Accepts(string value)
     {
         Action act = () => new Variation("k", VariationKind.Boolean, value);
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Theory]
@@ -30,7 +30,7 @@ public sealed class VariationTests
     public void Ctor_BooleanKind_WithNonCanonicalValue_ThrowsFlagDomainException(string value)
     {
         Action act = () => new Variation("k", VariationKind.Boolean, value);
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Theory]
@@ -43,7 +43,7 @@ public sealed class VariationTests
     public void Ctor_NumberKind_WithJsonNumber_Accepts(string value)
     {
         Action act = () => new Variation("k", VariationKind.Number, value);
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Theory]
@@ -55,7 +55,7 @@ public sealed class VariationTests
     public void Ctor_NumberKind_WithNonNumberJson_ThrowsFlagDomainException(string value)
     {
         Action act = () => new Variation("k", VariationKind.Number, value);
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Theory]
@@ -66,7 +66,7 @@ public sealed class VariationTests
     public void Ctor_StringKind_WithJsonEncodedString_Accepts(string value)
     {
         Action act = () => new Variation("k", VariationKind.String, value);
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Theory]
@@ -78,7 +78,7 @@ public sealed class VariationTests
     public void Ctor_StringKind_WithNonStringJson_ThrowsFlagDomainException(string value)
     {
         Action act = () => new Variation("k", VariationKind.String, value);
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Theory]
@@ -90,7 +90,7 @@ public sealed class VariationTests
     public void Ctor_JsonKind_WithObjectOrArray_Accepts(string value)
     {
         Action act = () => new Variation("k", VariationKind.Json, value);
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Theory]
@@ -102,7 +102,7 @@ public sealed class VariationTests
     public void Ctor_JsonKind_WithNonObjectOrArray_ThrowsFlagDomainException(string value)
     {
         Action act = () => new Variation("k", VariationKind.Json, value);
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     // -------- AC-2: Key character class, key length, value length --------
@@ -117,7 +117,7 @@ public sealed class VariationTests
     public void Ctor_ValidKey_Accepts(string key)
     {
         Action act = () => new Variation(key, VariationKind.Boolean, "true");
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Theory]
@@ -131,7 +131,7 @@ public sealed class VariationTests
     public void Ctor_InvalidKeyCharClassOrEmpty_ThrowsFlagDomainException(string key)
     {
         Action act = () => new Variation(key, VariationKind.Boolean, "true");
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class VariationTests
     {
         string longKey = new('a', 51);
         Action act = () => new Variation(longKey, VariationKind.Boolean, "true");
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class VariationTests
     {
         string key = new('a', 50);
         Action act = () => new Variation(key, VariationKind.Boolean, "true");
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Fact]
@@ -160,7 +160,7 @@ public sealed class VariationTests
         string payload = new('a', 2000);
         string oversized = "\"" + payload + "\""; // length = 2002
         Action act = () => new Variation("k", VariationKind.String, oversized);
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -168,9 +168,9 @@ public sealed class VariationTests
     public void Ctor_PreservesKeyKindAndValue()
     {
         var variation = new Variation("beta", VariationKind.String, "\"red\"");
-        variation.Key.Should().Be("beta");
-        variation.Kind.Should().Be(VariationKind.String);
-        variation.Value.Should().Be("\"red\"");
+        variation.Key.ShouldBe("beta");
+        variation.Kind.ShouldBe(VariationKind.String);
+        variation.Value.ShouldBe("\"red\"");
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class VariationTests
     {
         var a = new Variation("on", VariationKind.Boolean, "true");
         var b = new Variation("on", VariationKind.Boolean, "true");
-        a.Should().Be(b);
+        a.ShouldBe(b);
     }
 
     [Fact]
@@ -192,6 +192,6 @@ public sealed class VariationTests
         // uppercase — verify "off" vs "on" instead for sanity.)
         var a = new Variation("off", VariationKind.Boolean, "false");
         var b = new Variation("on", VariationKind.Boolean, "true");
-        a.Should().NotBe(b);
+        a.ShouldNotBe(b);
     }
 }

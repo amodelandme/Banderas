@@ -1,5 +1,5 @@
 using Banderas.Infrastructure.Persistence;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -18,8 +18,8 @@ public sealed class TagListConverterTests
         IReadOnlyList<string> roundTripped =
             (IReadOnlyList<string>)Converter.ConvertFromProvider.Invoke(json)!;
 
-        json.Should().Be("[]");
-        roundTripped.Should().BeEmpty();
+        json.ShouldBe("[]");
+        roundTripped.ShouldBeEmpty();
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class TagListConverterTests
         IReadOnlyList<string> roundTripped =
             (IReadOnlyList<string>)Converter.ConvertFromProvider.Invoke(json)!;
 
-        roundTripped.Should().Equal(input);
+        roundTripped.ShouldBe(input);
     }
 
     [Fact]
@@ -45,6 +45,6 @@ public sealed class TagListConverterTests
         IReadOnlyList<string> roundTripped =
             (IReadOnlyList<string>)Converter.ConvertFromProvider.Invoke("null")!;
 
-        roundTripped.Should().BeEmpty();
+        roundTripped.ShouldBeEmpty();
     }
 }

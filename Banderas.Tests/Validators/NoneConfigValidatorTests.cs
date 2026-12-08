@@ -2,7 +2,7 @@ using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -15,7 +15,7 @@ public sealed class NoneConfigValidatorTests
     [Trait("Category", "Unit")]
     public void StrategyType_ReturnsNone()
     {
-        _validator.StrategyType.Should().Be(RolloutStrategy.None);
+        _validator.StrategyType.ShouldBe(RolloutStrategy.None);
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public sealed class NoneConfigValidatorTests
         StrategyConfig config = _validator.Validate(null);
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.None);
-        config.RawJson.Should().Be("{}");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.None);
+        config.RawJson.ShouldBe("{}");
     }
 
     [Fact]
@@ -38,8 +38,8 @@ public sealed class NoneConfigValidatorTests
         StrategyConfig config = _validator.Validate("");
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.None);
-        config.RawJson.Should().Be("{}");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.None);
+        config.RawJson.ShouldBe("{}");
     }
 
     [Fact]
@@ -48,8 +48,8 @@ public sealed class NoneConfigValidatorTests
     {
         StrategyConfig config = _validator.Validate("   ");
 
-        config.ValidatedFor.Should().Be(RolloutStrategy.None);
-        config.RawJson.Should().Be("{}");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.None);
+        config.RawJson.ShouldBe("{}");
     }
 
     [Theory]
@@ -61,6 +61,6 @@ public sealed class NoneConfigValidatorTests
     {
         Action act = () => _validator.Validate(rawJson);
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 }

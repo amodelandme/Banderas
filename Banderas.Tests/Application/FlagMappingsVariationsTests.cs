@@ -1,7 +1,7 @@
 using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Application;
 
@@ -28,9 +28,9 @@ public sealed class FlagMappingsVariationsTests
 
         Variation variation = request.ToDomain();
 
-        variation.Kind.Should().Be(expected);
-        variation.Key.Should().Be("k");
-        variation.Value.Should().Be(value);
+        variation.Kind.ShouldBe(expected);
+        variation.Key.ShouldBe("k");
+        variation.Value.ShouldBe(value);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public sealed class FlagMappingsVariationsTests
     public void TryParseKind_WithUnknownKind_ReturnsFalse()
     {
         bool ok = FlagMappings.TryParseKind("Object", out _);
-        ok.Should().BeFalse();
+        ok.ShouldBeFalse();
     }
 
     [Fact]
@@ -46,8 +46,8 @@ public sealed class FlagMappingsVariationsTests
     public void TryParseKind_WithKnownKind_ReturnsTrue()
     {
         bool ok = FlagMappings.TryParseKind("number", out VariationKind result);
-        ok.Should().BeTrue();
-        result.Should().Be(VariationKind.Number);
+        ok.ShouldBeTrue();
+        result.ShouldBe(VariationKind.Number);
     }
 
     [Fact]
@@ -59,11 +59,10 @@ public sealed class FlagMappingsVariationsTests
         // because the wire contract is the symbolic name.
         // (Documenting this constraint so a future refactor doesn't loosen it.)
         bool ok = FlagMappings.TryParseKind("2", out VariationKind _);
-        ok.Should()
-            .BeTrue(
-                "Enum.TryParse accepts numeric strings — wire contract loosens here. "
-                    + "If this becomes a concern, tighten TryParseKind to reject numerics."
-            );
+        ok.ShouldBeTrue(
+            "Enum.TryParse accepts numeric strings — wire contract loosens here. "
+                + "If this becomes a concern, tighten TryParseKind to reject numerics."
+        );
     }
 
     // -------- Variation -> VariationResponse --------
@@ -84,9 +83,9 @@ public sealed class FlagMappingsVariationsTests
 
         VariationResponse response = variation.ToResponse();
 
-        response.Key.Should().Be("k");
-        response.Kind.Should().Be(expectedKindName);
-        response.Value.Should().Be(value);
+        response.Key.ShouldBe("k");
+        response.Kind.ShouldBe(expectedKindName);
+        response.Value.ShouldBe(value);
     }
 
     // -------- Round trip --------
@@ -99,8 +98,8 @@ public sealed class FlagMappingsVariationsTests
 
         VariationResponse response = request.ToDomain().ToResponse();
 
-        response.Key.Should().Be("beta-1");
-        response.Kind.Should().Be("Json");
-        response.Value.Should().Be("{\"theme\":\"dark\"}");
+        response.Key.ShouldBe("beta-1");
+        response.Kind.ShouldBe("Json");
+        response.Value.ShouldBe("{\"theme\":\"dark\"}");
     }
 }

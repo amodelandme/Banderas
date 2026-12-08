@@ -1,6 +1,6 @@
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain.ValueObjects;
 
@@ -20,7 +20,7 @@ public class FeatureEvaluationContextTests
             new FeatureEvaluationContext(userId!, _defaultRoles, EnvironmentType.Production);
 
         // Assert
-        act.Should().Throw<ArgumentException>().WithMessage("*UserId*");
+        Should.Throw<ArgumentException>(act).Message.ShouldContain("UserId", Case.Sensitive);
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public class FeatureEvaluationContextTests
             new FeatureEvaluationContext("user123", _defaultRoles, EnvironmentType.None);
 
         // Assert
-        act.Should().Throw<ArgumentException>().WithMessage("*environment*");
+        Should.Throw<ArgumentException>(act).Message.ShouldContain("environment", Case.Sensitive);
     }
 
     [Fact]
@@ -45,7 +45,7 @@ public class FeatureEvaluationContextTests
             new FeatureEvaluationContext("user123", _defaultRoles, invalidEnvironment);
 
         // Assert
-        act.Should().Throw<ArgumentException>().WithMessage("*environment*");
+        Should.Throw<ArgumentException>(act).Message.ShouldContain("environment", Case.Sensitive);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public class FeatureEvaluationContextTests
         bool areEqual = context1.Equals(context2);
 
         // Assert
-        areEqual.Should().BeTrue();
+        areEqual.ShouldBeTrue();
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class FeatureEvaluationContextTests
         bool areEqual = context1.Equals(context2);
 
         // Assert
-        areEqual.Should().BeFalse();
+        areEqual.ShouldBeFalse();
     }
 
     [Fact]
@@ -112,6 +112,6 @@ public class FeatureEvaluationContextTests
         int hashCode2 = context2.GetHashCode();
 
         // Assert
-        hashCode1.Should().Be(hashCode2);
+        hashCode1.ShouldBe(hashCode2);
     }
 }

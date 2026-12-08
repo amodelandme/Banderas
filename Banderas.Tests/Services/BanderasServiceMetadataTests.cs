@@ -10,8 +10,8 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.Interfaces;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Shouldly;
 
 namespace Banderas.Tests.Services;
 
@@ -52,8 +52,8 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.CreateFlagAsync(request);
 
-        _repo.AddedFlag.Should().NotBeNull();
-        _repo.AddedFlag!.Tags.Should().BeEquivalentTo(["checkout", "release-q2"]);
+        _repo.AddedFlag.ShouldNotBeNull();
+        _repo.AddedFlag!.Tags.ShouldBe(["checkout", "release-q2"], ignoreOrder: true);
     }
 
     [Fact]
@@ -67,7 +67,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.CreateFlagAsync(request);
 
-        _repo.AddedFlag!.Description.Should().Be("Controls checkout v2");
+        _repo.AddedFlag!.Description.ShouldBe("Controls checkout v2");
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.CreateFlagAsync(request);
 
-        _repo.AddedFlag!.Description.Should().BeNull();
+        _repo.AddedFlag!.Description.ShouldBeNull();
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.CreateFlagAsync(request);
 
-        _repo.AddedFlag!.Tags.Should().BeEmpty();
+        _repo.AddedFlag!.Tags.ShouldBeEmpty();
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.UpdateFlagAsync("test-flag", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag!.Tags.Should().BeEquivalentTo(["a", "b"]);
+        _repo.ExistingFlag!.Tags.ShouldBe(["a", "b"], ignoreOrder: true);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.UpdateFlagAsync("test-flag", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag!.Tags.Should().BeEmpty();
+        _repo.ExistingFlag!.Tags.ShouldBeEmpty();
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.UpdateFlagAsync("test-flag", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag!.Description.Should().BeNull();
+        _repo.ExistingFlag!.Description.ShouldBeNull();
     }
 
     [Fact]
@@ -137,7 +137,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.UpdateFlagAsync("test-flag", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag!.Description.Should().Be("old text");
+        _repo.ExistingFlag!.Description.ShouldBe("old text");
     }
 
     [Fact]
@@ -152,7 +152,7 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.UpdateFlagAsync("test-flag", EnvironmentType.Development, request);
 
-        _repo.ExistingFlag!.Tags.Should().BeEquivalentTo(["new-tag", "other"]);
+        _repo.ExistingFlag!.Tags.ShouldBe(["new-tag", "other"], ignoreOrder: true);
     }
 
     [Fact]
@@ -169,10 +169,10 @@ public sealed class BanderasServiceMetadataTests
 
         await _service.UpdateFlagAsync("test-flag", EnvironmentType.Development, request);
 
-        _repo.SaveChangesCallCount.Should().Be(1);
-        _repo.ExistingFlag!.IsEnabled.Should().BeFalse();
-        _repo.ExistingFlag.Description.Should().Be("new desc");
-        _repo.ExistingFlag.Tags.Should().BeEquivalentTo(["new"]);
+        _repo.SaveChangesCallCount.ShouldBe(1);
+        _repo.ExistingFlag!.IsEnabled.ShouldBeFalse();
+        _repo.ExistingFlag.Description.ShouldBe("new desc");
+        _repo.ExistingFlag.Tags.ShouldBe(["new"], ignoreOrder: true);
     }
 
     private static IReadOnlyList<VariationRequest> DefaultVariationRequests() =>

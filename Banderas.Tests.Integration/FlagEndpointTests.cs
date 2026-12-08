@@ -4,8 +4,8 @@ using System.Text.Json;
 using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -57,22 +57,22 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         DateTime after = DateTime.UtcNow;
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
-        response.Headers.Location.Should().NotBeNull();
-        response.Headers.Location!.ToString().Should().Contain("feature-one");
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        response.Headers.Location.ShouldNotBeNull();
+        response.Headers.Location!.ToString().ShouldContain("feature-one", Case.Sensitive);
 
         FlagResponse? body = await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions);
-        body.Should().NotBeNull();
-        body!.Name.Should().Be("feature-one");
-        body.Environment.Should().Be(EnvironmentType.Development);
-        body.IsEnabled.Should().BeTrue();
-        body.StrategyType.Should().Be(RolloutStrategy.None);
-        body.StrategyConfig.Should().Be("{}");
-        body.Id.Should().NotBe(Guid.Empty);
-        body.CreatedAt.Should().BeOnOrAfter(before);
-        body.CreatedAt.Should().BeOnOrBefore(after);
-        body.UpdatedAt.Should().BeOnOrAfter(before);
-        body.UpdatedAt.Should().BeOnOrBefore(after);
+        body.ShouldNotBeNull();
+        body!.Name.ShouldBe("feature-one");
+        body.Environment.ShouldBe(EnvironmentType.Development);
+        body.IsEnabled.ShouldBeTrue();
+        body.StrategyType.ShouldBe(RolloutStrategy.None);
+        body.StrategyConfig.ShouldBe("{}");
+        body.Id.ShouldNotBe(Guid.Empty);
+        body.CreatedAt.ShouldBeGreaterThanOrEqualTo(before);
+        body.CreatedAt.ShouldBeLessThanOrEqualTo(after);
+        body.UpdatedAt.ShouldBeGreaterThanOrEqualTo(before);
+        body.UpdatedAt.ShouldBeLessThanOrEqualTo(after);
     }
 
     [Fact]
@@ -112,10 +112,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         FlagResponse? body = await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions);
-        body.Should().NotBeNull();
-        body!.StrategyConfig.Should().Be("{}");
+        body.ShouldNotBeNull();
+        body!.StrategyConfig.ShouldBe("{}");
     }
 
     [Fact]
@@ -155,9 +155,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
-        body.Errors.Should().ContainKey("Name");
+        body.Errors.ShouldContainKey("Name");
     }
 
     [Fact]
@@ -198,9 +198,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.Conflict);
-        body.Detail.Should().Contain("already exists");
+        body.Detail.ShouldNotBeNull().ShouldContain("already exists", Case.Sensitive);
     }
 
     [Fact]
@@ -225,9 +225,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
-        body.Errors.Should().ContainKey("StrategyConfig");
+        body.Errors.ShouldContainKey("StrategyConfig");
     }
 
     [Fact]
@@ -242,13 +242,13 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         FlagResponse[]? body = await response.Content.ReadFromJsonAsync<FlagResponse[]>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body.Should().HaveCount(2);
-        body!.Select(flag => flag.Name).Should().BeEquivalentTo(["flag-a", "flag-b"]);
+        body.ShouldNotBeNull();
+        body.Length.ShouldBe(2);
+        body!.Select(flag => flag.Name).ShouldBe(["flag-a", "flag-b"], ignoreOrder: true);
     }
 
     [Fact]
@@ -261,12 +261,12 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         FlagResponse[]? body = await response.Content.ReadFromJsonAsync<FlagResponse[]>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body.Should().BeEmpty();
+        body.ShouldNotBeNull();
+        body.ShouldBeEmpty();
     }
 
     [Fact]
@@ -281,14 +281,14 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         FlagResponse[]? body = await response.Content.ReadFromJsonAsync<FlagResponse[]>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body.Should().HaveCount(1);
-        body![0].Environment.Should().Be(EnvironmentType.Development);
-        body[0].Name.Should().Be("dev-flag");
+        body.ShouldNotBeNull();
+        body.Length.ShouldBe(1);
+        body![0].Environment.ShouldBe(EnvironmentType.Development);
+        body[0].Name.ShouldBe("dev-flag");
     }
 
     [Fact]
@@ -300,18 +300,18 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage archiveResponse = await Client.DeleteAsync(
             "/api/flags/archived-flag?environment=Development"
         );
-        archiveResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        archiveResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         FlagResponse[]? body = await response.Content.ReadFromJsonAsync<FlagResponse[]>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body.Should().BeEmpty();
+        body.ShouldNotBeNull();
+        body.ShouldBeEmpty();
     }
 
     [Fact]
@@ -327,11 +327,11 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         FlagResponse? body = await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions);
-        body.Should().NotBeNull();
-        body!.Name.Should().Be(created.Name);
-        body.Environment.Should().Be(created.Environment);
+        body.ShouldNotBeNull();
+        body!.Name.ShouldBe(created.Name);
+        body.Environment.ShouldBe(created.Environment);
     }
 
     [Fact]
@@ -346,9 +346,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("No feature flag with name 'nonexistent' was found.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("No feature flag with name 'nonexistent' was found.", Case.Sensitive);
     }
 
     [Fact]
@@ -363,10 +364,13 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should()
-            .Contain("Flag name may only contain letters, numbers, hyphens, and underscores.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain(
+                "Flag name may only contain letters, numbers, hyphens, and underscores.",
+                Case.Sensitive
+            );
     }
 
     [Fact]
@@ -390,11 +394,11 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         FlagResponse updated = await GetFlagAsync("update-flag");
-        updated.IsEnabled.Should().BeFalse();
-        updated.StrategyType.Should().Be(RolloutStrategy.Percentage);
+        updated.IsEnabled.ShouldBeFalse();
+        updated.StrategyType.ShouldBe(RolloutStrategy.Percentage);
         AssertPercentageConfig(updated.StrategyConfig!, 50);
     }
 
@@ -418,9 +422,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("No feature flag with name 'nonexistent' was found.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("No feature flag with name 'nonexistent' was found.", Case.Sensitive);
     }
 
     [Fact]
@@ -444,9 +449,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
-        body.Errors.Should().ContainKey("StrategyConfig");
+        body.Errors.ShouldContainKey("StrategyConfig");
     }
 
     [Fact]
@@ -462,7 +467,7 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         HttpResponseMessage getAllResponse = await Client.GetAsync(
             "/api/flags?environment=Development"
@@ -470,8 +475,8 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         FlagResponse[]? body = await getAllResponse.Content.ReadFromJsonAsync<FlagResponse[]>(
             JsonOptions
         );
-        body.Should().NotBeNull();
-        body.Should().BeEmpty();
+        body.ShouldNotBeNull();
+        body.ShouldBeEmpty();
     }
 
     [Fact]
@@ -483,14 +488,14 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage archiveResponse = await Client.DeleteAsync(
             "/api/flags/reusable-flag?environment=Development"
         );
-        archiveResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        archiveResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act
         FlagResponse recreated = await CreateFlagAsync(name: "reusable-flag");
 
         // Assert
-        recreated.Id.Should().NotBe(original.Id);
-        recreated.Name.Should().Be("reusable-flag");
+        recreated.Id.ShouldNotBe(original.Id);
+        recreated.Name.ShouldBe("reusable-flag");
     }
 
     [Fact]
@@ -503,9 +508,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=None");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should().Contain("A valid environment must be specified");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("A valid environment must be specified", Case.Sensitive);
     }
 
     [Fact]
@@ -520,9 +526,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should().Contain("A valid environment must be specified");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("A valid environment must be specified", Case.Sensitive);
     }
 
     [Fact]
@@ -545,10 +552,13 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should()
-            .Contain("Flag name may only contain letters, numbers, hyphens, and underscores.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain(
+                "Flag name may only contain letters, numbers, hyphens, and underscores.",
+                Case.Sensitive
+            );
     }
 
     [Fact]
@@ -571,9 +581,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should().Contain("A valid environment must be specified");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("A valid environment must be specified", Case.Sensitive);
     }
 
     [Fact]
@@ -585,7 +596,7 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage archiveResponse = await Client.DeleteAsync(
             "/api/flags/archived-update-flag?environment=Development"
         );
-        archiveResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        archiveResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         var payload = new
         {
@@ -617,9 +628,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("archived-update-flag");
+        body.Detail.ShouldNotBeNull().ShouldContain("archived-update-flag", Case.Sensitive);
     }
 
     [Fact]
@@ -631,7 +642,7 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage archiveResponse = await Client.DeleteAsync(
             "/api/flags/double-archive-flag?environment=Development"
         );
-        archiveResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        archiveResponse.StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         // Act
         HttpResponseMessage response = await Client.DeleteAsync(
@@ -639,9 +650,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("double-archive-flag");
+        body.Detail.ShouldNotBeNull().ShouldContain("double-archive-flag", Case.Sensitive);
     }
 
     [Fact]
@@ -656,9 +667,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        body.Detail.Should().Contain("No feature flag with name 'nonexistent' was found.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("No feature flag with name 'nonexistent' was found.", Case.Sensitive);
     }
 
     [Fact]
@@ -673,10 +685,13 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should()
-            .Contain("Flag name may only contain letters, numbers, hyphens, and underscores.");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain(
+                "Flag name may only contain letters, numbers, hyphens, and underscores.",
+                Case.Sensitive
+            );
     }
 
     [Fact]
@@ -691,9 +706,10 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         );
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.BadRequest);
-        body.Detail.Should().Contain("A valid environment must be specified");
+        body.Detail.ShouldNotBeNull()
+            .ShouldContain("A valid environment must be specified", Case.Sensitive);
     }
 
     private async Task<FlagResponse> CreateFlagAsync(
@@ -733,9 +749,9 @@ public sealed class FlagEndpointTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         FlagResponse? body = await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions);
-        body.Should().NotBeNull();
+        body.ShouldNotBeNull();
         return body!;
     }
 
@@ -747,16 +763,16 @@ public sealed class FlagEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync(
             $"/api/flags/{name}?environment={environment}"
         );
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         FlagResponse? body = await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions);
-        body.Should().NotBeNull();
+        body.ShouldNotBeNull();
         return body!;
     }
 
     private static void AssertPercentageConfig(string strategyConfig, int expectedPercentage)
     {
         using JsonDocument document = JsonDocument.Parse(strategyConfig);
-        document.RootElement.GetProperty("percentage").GetInt32().Should().Be(expectedPercentage);
+        document.RootElement.GetProperty("percentage").GetInt32().ShouldBe(expectedPercentage);
     }
 }

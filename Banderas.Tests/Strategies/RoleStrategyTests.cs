@@ -3,7 +3,7 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Strategies;
 
@@ -27,7 +27,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -97,7 +97,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -168,7 +168,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -210,6 +210,6 @@ public sealed class RoleStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 }

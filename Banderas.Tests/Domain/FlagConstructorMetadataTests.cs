@@ -2,7 +2,7 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain;
 
@@ -15,8 +15,8 @@ public sealed class FlagConstructorMetadataTests
     {
         Flag flag = FlagBuilder.Build();
 
-        flag.Description.Should().BeNull();
-        flag.Tags.Should().BeEmpty();
+        flag.Description.ShouldBeNull();
+        flag.Tags.ShouldBeEmpty();
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class FlagConstructorMetadataTests
             tags: ["squad-checkout", "release-q2"]
         );
 
-        flag.Description.Should().Be("Controls the v2 checkout flow");
-        flag.Tags.Should().BeEquivalentTo(["squad-checkout", "release-q2"]);
+        flag.Description.ShouldBe("Controls the v2 checkout flow");
+        flag.Tags.ShouldBe(["squad-checkout", "release-q2"], ignoreOrder: true);
     }
 }

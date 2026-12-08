@@ -3,7 +3,7 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Strategies;
 
@@ -23,7 +23,7 @@ public sealed class PercentageStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class PercentageStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class PercentageStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class PercentageStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class PercentageStrategyTests
                 EnvironmentType.Development
             );
             bool result = strategy.Evaluate(flag, context);
-            result.Should().BeFalse();
+            result.ShouldBeFalse();
         }
     }
 
@@ -127,7 +127,7 @@ public sealed class PercentageStrategyTests
                 EnvironmentType.Development
             );
             bool result = strategy.Evaluate(flag, context);
-            result.Should().BeTrue();
+            result.ShouldBeTrue();
         }
     }
 
@@ -154,7 +154,7 @@ public sealed class PercentageStrategyTests
         bool result2 = strategy.Evaluate(flag, context);
 
         // Assert
-        result1.Should().Be(result2);
+        result1.ShouldBe(result2);
     }
 
     [Fact]
@@ -173,7 +173,7 @@ public sealed class PercentageStrategyTests
         bool result = strategy.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public sealed class PercentageStrategyTests
 
         // Assert — neither call must throw; a bool always equals itself (tautology
         // intentional — the goal is to confirm both calls complete without an exception)
-        resultA.Should().Be(resultA);
-        resultB.Should().Be(resultB);
+        resultA.ShouldBe(resultA);
+        resultB.ShouldBe(resultB);
     }
 }

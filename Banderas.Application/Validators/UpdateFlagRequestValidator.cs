@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using Banderas.Application.DTOs;
 using FluentValidation;
 
 namespace Banderas.Application.Validators;
 
-public sealed class UpdateFlagRequestValidator : AbstractValidator<UpdateFlagRequest>
+public sealed partial class UpdateFlagRequestValidator : AbstractValidator<UpdateFlagRequest>
 {
     public UpdateFlagRequestValidator(StrategyConfigFactory configFactory)
     {
@@ -40,10 +41,7 @@ public sealed class UpdateFlagRequestValidator : AbstractValidator<UpdateFlagReq
             .MaximumLength(50)
             .WithMessage(FlagValidationMessage.TagTooLong.Message)
             .Must(tag =>
-                System.Text.RegularExpressions.Regex.IsMatch(
-                    (InputSanitizer.Clean(tag) ?? string.Empty).ToLowerInvariant(),
-                    @"^[a-z0-9\-_]+$"
-                )
+                TagPattern().IsMatch((InputSanitizer.Clean(tag) ?? string.Empty).ToLowerInvariant())
             )
             .WithMessage(FlagValidationMessage.TagInvalidCharacters.Message);
 
@@ -51,4 +49,7 @@ public sealed class UpdateFlagRequestValidator : AbstractValidator<UpdateFlagReq
         // DD-2 invariants apply, including the non-empty rule (empty array is rejected).
         RuleFor(x => x.Variations).ApplyMenuRules();
     }
+
+    [GeneratedRegex(@"^[a-z0-9\-_]+$")]
+    private static partial Regex TagPattern();
 }

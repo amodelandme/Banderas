@@ -22,7 +22,7 @@ namespace Banderas.Domain.ValueObjects;
 /// not by this VO.
 /// </para>
 /// </summary>
-public sealed record Variation
+public sealed partial record Variation
 {
     /// <summary>Maximum length of <see cref="Key"/>, in characters.</summary>
     public const int MaxKeyLength = 50;
@@ -30,10 +30,8 @@ public sealed record Variation
     /// <summary>Maximum length of <see cref="Value"/>, in characters.</summary>
     public const int MaxValueLength = 2000;
 
-    private static readonly Regex KeyPattern = new(
-        "^[a-z0-9\\-_]+$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant
-    );
+    [GeneratedRegex("^[a-z0-9\\-_]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex KeyPattern();
 
     public string Key { get; }
     public VariationKind Kind { get; }
@@ -56,7 +54,7 @@ public sealed record Variation
             );
         }
 
-        if (!KeyPattern.IsMatch(key))
+        if (!KeyPattern().IsMatch(key))
         {
             throw new FlagDomainException(
                 $"Variation key '{key}' may only contain lowercase letters, numbers, hyphens, and underscores."
