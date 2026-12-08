@@ -13,17 +13,27 @@
 complete. The roadmap was re-sequenced after the December 2026 architecture review
 (ADR-0001 to ADR-0009).
 
+Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
+
+- #85 — frozen bucketing and golden test vectors in `Banderas.Evaluation`.
+- #86 — the engine's evaluate call returns an Evaluation Detail; rollout documents are parsed
+  and validated by the engine. Not yet called by the server (#91).
+- #87 — Projects and Environments on `/api/v1`. The default Project and its three Environments
+  are seeded through EF Core's `UseSeeding`, wherever migrations run.
+
+The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve traffic until
+#94 removes them (expand–contract).
+
 ---
 
 ## Next tasks
 
-1. Migrate FluentAssertions to Shouldly, in its own PR, before any model work (#78).
-2. Cleanup PR: telemetry strategy label for disabled evaluations (`BanderasService.cs`),
-   `[GeneratedRegex]` in `Variation.cs` and `CreateFlagRequestValidator.cs`, README phase
-   and contract-test lines, keep one solution file.
-3. Write the Phase 2 spec issue and split it into sub-issues: Projects and Environments,
-   definition/config split with the Flag Key, `Banderas.Evaluation` with frozen bucketing,
-   service split, `/api/v1` routes.
+Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
+
+1. **#88** — flag definitions with eager environment configs. Unblocked; gates #89 and #92.
+2. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; can run beside #88.
+3. Then #89 (config in one Environment), which unblocks #90, #91 and #93; #92 after #88.
+4. Then #94 (remove the old model and routes) and #96 (docs and rules for the new model).
 
 ---
 
