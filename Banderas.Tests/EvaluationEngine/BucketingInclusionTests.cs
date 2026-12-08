@@ -27,36 +27,29 @@ public sealed class BucketingInclusionTests
         Bucketing.IsIncluded(bucket, 100m).ShouldBeTrue();
     }
 
-    [Theory]
-    [InlineData(0, true)]
-    [InlineData(1, false)]
-    public void IsIncluded_WhenPercentageIsOneHundredth_IncludesOnlyBucketZero(
-        int bucket,
-        bool expected
-    )
-    {
-        Bucketing.IsIncluded(bucket, 0.01m).ShouldBe(expected);
-    }
+    // decimal can't appear in an attribute, so these cases live in TheoryData.
+    public static TheoryData<decimal, int, bool> FractionalThresholds =>
+        new()
+        {
+            { 0.01m, 0, true },
+            { 0.01m, 1, false },
+            { 12.5m, 1_249, true },
+            { 12.5m, 1_250, false },
+            { 33.33m, 3_332, true },
+            { 33.33m, 3_333, false },
+            // 0.29 × 100 is 28.999999999999996 in a double: the threshold must stay exact.
+            { 0.29m, 28, true },
+            { 0.29m, 29, false },
+        };
 
     [Theory]
-    [InlineData(1_249, true)]
-    [InlineData(1_250, false)]
-    public void IsIncluded_WhenPercentageIsTwelvePointFive_SplitsAtBucket1250(
+    [MemberData(nameof(FractionalThresholds))]
+    public void IsIncluded_WhenPercentageIsFractional_SplitsExactlyAtPercentageTimesOneHundred(
+        decimal percentage,
         int bucket,
         bool expected
     )
     {
-        Bucketing.IsIncluded(bucket, 12.5m).ShouldBe(expected);
-    }
-
-    [Theory]
-    [InlineData(3_332, true)]
-    [InlineData(3_333, false)]
-    public void IsIncluded_WhenPercentageHasTwoDecimalPlaces_SplitsAtExactThreshold(
-        int bucket,
-        bool expected
-    )
-    {
-        Bucketing.IsIncluded(bucket, 33.33m).ShouldBe(expected);
+        Bucketing.IsIncluded(bucket, percentage).ShouldBe(expected);
     }
 }

@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "description": "Golden test vectors for the Banderas bucketing formula (ADR-0006). See README.md in this folder.",
+  "description": "Golden test vectors for the Banderas bucketing formula (ADR-0006). See bucketing-formula.md in this folder.",
   "vectors": [
     {
       "description": "simple key and user ID",

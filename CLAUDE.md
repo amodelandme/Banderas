@@ -4,13 +4,14 @@
      .claude/rules/ (path-scoped, load only when matching files are touched).
      Multi-step procedures belong in skills. Keep this file under ~60 lines. -->
 
-Banderas is an Azure-native, .NET-first feature flag service (ASP.NET Core on .NET 10, EF Core + Postgres, Semantic Kernel + Azure OpenAI for AI health analysis). Clean Architecture, five projects:
+Banderas is an Azure-native, .NET-first feature flag service (ASP.NET Core on .NET 10, EF Core + Postgres, Semantic Kernel + Azure OpenAI for AI health analysis). Clean Architecture, six projects:
 
 | Project | Holds |
 |---|---|
 | `Banderas.Domain` | `Flag` entity, value objects, enums, repository/strategy interfaces, exception hierarchy |
 | `Banderas.Application` | `BanderasService`, `FeatureEvaluator`, strategies, DTOs, validators, sanitizers, `IAiFlagAnalyzer` |
 | `Banderas.Infrastructure` | EF Core repository + converters + migrations, `DatabaseSeeder`, `AiFlagAnalyzer`, telemetry |
+| `Banderas.Evaluation` | Shared evaluation engine (ADR-0005), BCL only, no project references: frozen `Bucketing` (ADR-0006) |
 | `Banderas.Api` | Controllers, `GlobalExceptionMiddleware`, `RouteParameterGuard`, OpenAPI/Scalar, composition root |
 | `Banderas.Tests` / `Banderas.Tests.Integration` | xUnit unit tests / HTTP tests on Testcontainers Postgres |
 

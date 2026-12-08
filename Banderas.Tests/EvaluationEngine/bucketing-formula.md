@@ -32,7 +32,9 @@ A rollout percentage is a decimal from 0 to 100 with at most two decimal places.
 bucket < percentage × 100
 ```
 
-So percentage `0` includes nobody, `100` includes everybody, `0.01` includes only Bucket 0, and `12.5` includes Buckets 0–1,249. Do this comparison in exact decimal or integer arithmetic (for example `bucket < round(percentage × 100)` once the two-decimal limit has been checked), not in binary floating point.
+So percentage `0` includes nobody, `100` includes everybody, `0.01` includes only Bucket 0, and `12.5` includes Buckets 0–1,249.
+
+Compare exactly, in decimal or integer arithmetic, never in binary floating point: in a `double`, `0.29 × 100` is `28.999999999999996`, which would exclude Bucket 28. Because a valid percentage has at most two decimal places, `percentage × 100` is always a whole number from 0 to 10,000. Parse the percentage into that whole number of hundredths and compare it with the Bucket as integers. The server rejects any other percentage when the rollout is saved, so the engine never sees one.
 
 ## Worked example
 
