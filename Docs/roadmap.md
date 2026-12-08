@@ -16,7 +16,8 @@ Banderas is for teams that live in the Microsoft ecosystem.
 - **.NET-first.** A production-quality .NET SDK ships alongside the service. An ASP.NET Core
   team should be productive in under 15 minutes.
 - **AI-assisted.** Natural-language flag health analysis, stale-flag detection, rollout risk
-  reasoning and evaluation debugging are core features.
+  reasoning and evaluation debugging are core features. AI proposes, a person approves
+  (ADR-0009).
 - **Open core.** Self-hostable and MIT licensed. Managed hosting and enterprise features are
   the business model.
 
@@ -26,7 +27,7 @@ under-supported.
 **The demo that validates the product:**
 1. Clone the repo.
 2. Run `docker compose up`.
-3. Use a working flag service with a .NET SDK.
+3. Use a working flag service through its OpenFeature .NET provider.
 4. Ask it *"which of my flags need attention?"*
 
 All in under 15 minutes. Every phase builds toward that demo. When two technical approaches
@@ -37,19 +38,21 @@ or AI integration.
 
 ## Phase map
 
+The plan was re-sequenced after the December 2026 architecture review. Decisions:
+`Docs/Decisions/adr/` (ADR-0001 to ADR-0009).
+
 | Phase | Name | Status |
 |-------|------|--------|
 | 0 | Foundation | ✅ Complete |
 | 1 | MVP Completion | ✅ Complete |
 | 1.5 | Azure Foundation + AI Integration | ✅ Complete |
-| 2 | Testing & Reliability | 🚧 In progress |
-| 3 | Auth, Authorization & Rate Limiting | Planned |
-| 4 | Observability & Debugging | Planned |
-| 5 | Advanced Rollout Strategies | Planned |
-| 6 | Performance & Scaling | Planned |
-| 7 | .NET SDK | ⭐ Key milestone |
-| 8 | Production Readiness | Planned |
-| 9 | Open Core Launch | Planned |
+| 2 | Model Reset & Shared Evaluation Engine | 🚧 In progress |
+| 3 | Two Security Planes | Planned |
+| 4 | Targeting | Planned |
+| 5 | Delivery to Apps (SDK) | ⭐ Key milestone |
+| 6 | Insight & AI | Planned |
+| 7 | v1.0 on Azure | 🚀 Launch |
+| 8 | Admin UI | Planned |
 
 ---
 
@@ -76,7 +79,10 @@ or AI integration.
 
 ---
 
-## 🧪 Phase 2 — Testing & Reliability
+## 🧪 Phase 2 — Model Reset & Shared Evaluation Engine
+
+The one API break: every model and contract change lands here, before anyone depends on the
+API.
 
 **Shipped so far:**
 - AI response semantic validation;
@@ -89,84 +95,134 @@ or AI integration.
 - API contract tests (PR #65);
 - the `Variation` value object (definition layer).
 
-**Open:**
-* [ ] `Flag` → `FlagDefinition` / `FlagEnvironmentConfig` aggregate split. This also moves
-      `Description` / `Tags` off the per-environment `Flag`.
-* [ ] Handle invalid strategy configurations gracefully
-* [ ] Test environment-specific behavior edge cases
-* [ ] Mutation testing baseline
+**Before the model work:**
+* [ ] Migrate FluentAssertions to Shouldly (#78)
+* [ ] Cleanup: telemetry strategy label for disabled evaluations, `[GeneratedRegex]` in
+      `Variation` and `CreateFlagRequestValidator`, stale converter comment, README phase
+      and contract-test lines, one solution file
+
+**Model and engine:**
+* [ ] Projects and Environments as data; remove `EnvironmentType` (ADR-0002)
+* [ ] `FlagDefinition` / `FlagEnvironmentConfig` split, with the immutable Flag Key, archive on
+      the definition, and keys never reused (ADR-0001). Migration resets and reseeds
+* [ ] `Banderas.Evaluation` engine returning an Evaluation Detail (variation, value, reason);
+      off variation when disabled, reason Error on bad config (ADR-0005)
+* [ ] Frozen bucketing: Key + salt, specified byte order, 10,000 buckets, golden test
+      vectors (ADR-0006)
+* [ ] Rollouts stored as one self-describing `jsonb` document, parsed into typed records
+* [ ] Split `IBanderasService` into management, evaluation and health services
+* [ ] `/api/v1/projects/{project}/...` routes; contract tests rewritten
+* [ ] Environment-specific edge-case tests
+* [ ] Mutation-testing baseline (Stryker.NET) on the engine
+
+**Done when:** evaluation returns a variation and a reason, the API break has shipped, and a
+mutation score is recorded.
 
 ---
 
-## 🔐 Phase 3 — Authentication, Authorization & Rate Limiting
+## 🔐 Phase 3 — Two Security Planes
 
-* [ ] JWT bearer authentication on all flag management endpoints
-* [ ] Role-based access to create/update flags and to environment-specific actions
-* [ ] Rate limiting on `/api/evaluate`, keyed on caller identity
-* [ ] Audit trail: who changed what
+ADR-0007 and ADR-0008.
 
----
+* [ ] JWT bearer auth for people through any OIDC provider; Entra ID app roles by default
+      (Admin, Editor, Viewer)
+* [ ] Only Admins change Environments marked as production
+* [ ] Server Keys and Client Keys per Environment: hashed, two active keys for rotation,
+      last-used time
+* [ ] Rate limits partitioned by user identity, Server Key and Client Key
+* [ ] Audit log of management actions, written in the same transaction
 
-## 📊 Phase 4 — Observability & Debugging
-
-* [ ] Evaluation trace endpoint: "Why was this flag ON/OFF for user X?"
-* [ ] `FlagQuery` record, replacing the nullable `EnvironmentType?` repository parameter
-* [ ] Agentic AI: AI-initiated flag disable/archive with guardrails (requires Phase 3 auth
-      and audit logging)
-* [ ] Evaluation counts, strategy usage, success/failure rates
-* [ ] Anomaly detection on evaluation patterns
+**Done when:** no endpoint is anonymous except health probes.
 
 ---
 
-## 🎯 Phase 5 — Advanced Rollout Strategies
+## 🎯 Phase 4 — Targeting
 
-* [ ] Evaluation returns a variation key instead of `bool`
-* [ ] Attribute-based targeting rules
+* [ ] Attribute rules: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
+      `lessThan`
 * [ ] User targeting by ID
-* [ ] Time-based activation (scheduled flags)
-* [ ] Gradual rollout (time + percentage)
-* [ ] Dynamic strategy registration (DI-driven)
+* [ ] Weighted percentage splits across variations
+
+**Done when:** rules evaluate through the shared engine and are covered by golden tests, so
+the SDK ships with the complete Ruleset format.
 
 ---
 
-## ⚡ Phase 6 — Performance & Scaling
+## 📦 Phase 5 — Delivery to Apps ⭐
 
-* [ ] In-memory cache between service and repository
-* [ ] Redis option for distributed deployments
-* [ ] Horizontal scaling validation
-* [ ] Cache results for `POST /api/flags/health`
+ADR-0003 and ADR-0004.
+
+* [ ] Ruleset endpoint per Environment, with ETag/304, behind Server Keys
+* [ ] In-memory Ruleset per Environment on the server, invalidated on write
+* [ ] OFREP single and bulk evaluation endpoints behind Client Keys (recheck the OFREP spec
+      version first)
+* [ ] OpenFeature .NET provider: polling, last-known-good Ruleset, an internal data-source
+      seam for future streaming
+* [ ] ASP.NET Core helpers and the `[RequireFlag("...")]` filter
+* [ ] Evaluation Summary ingest endpoint
+* [ ] SDK docs and quickstart; NuGet publish via GitHub Actions on tag
+
+**Done when:** the 15-minute demo works locally from a clean clone.
 
 ---
 
-## 📦 Phase 7 — .NET SDK ⭐
+## 📊 Phase 6 — Insight & AI
 
-* [ ] `Banderas.Client` NuGet package: `IBanderasClient.IsEnabledAsync(flagKey, userId, roles)`
-* [ ] Separate the stable flag `Key` from the display `Name` (migration + new unique index)
-* [ ] `services.AddBanderasClient()`, `UseBanderas()`, and the `[RequireFlag("...")]` filter
-* [ ] SDK docs and quickstart
-* [ ] NuGet publish via GitHub Actions on tag
+* [ ] "Why was this flag ON/OFF for user X?" from engine Reasons
+* [ ] `FlagQuery` record for filtered flag listing
+* [ ] Evaluation dashboards (App Insights workbook from Evaluation Summaries)
+* [ ] Flag-debt signals computed in code (last evaluated, last changed, one variation
+      served to everyone, identical across environments); only candidates go to the model,
+      which ranks and explains
+* [ ] `banderas` CLI (dotnet tool): management commands, Roslyn code references, and
+      proposed cleanup pull requests that a person reviews and merges
+
+**Done when:** "which flags need attention?" returns a ranked list and a ready-to-review
+cleanup PR.
 
 ---
 
-## 🚀 Phase 8 — Production Readiness
+## 🚀 Phase 7 — v1.0 on Azure
 
-* [ ] CD pipeline to Azure Container Apps, with Managed Identity
-* [ ] SLA baseline (p99 evaluation latency)
+* [ ] `azd` + Bicep template: Container Apps, Postgres Flexible Server, Key Vault, App
+      Insights, Managed Identity, private networking
+* [ ] CD on tag
+* [ ] Load test and p99 evaluation latency target
 * [ ] Full docker-compose devcontainer (resolves KI-007)
-* [ ] Network hardening: Key Vault and App Insights on Selected Networks
-
----
-
-## 🌐 Phase 9 — Open Core Launch
-
-* [ ] Public repo prep: `CONTRIBUTING.md`, issue templates
 * [ ] Self-hosted image on GitHub Container Registry
-* [ ] Managed hosting offering documented
+* [ ] Public repo prep: `CONTRIBUTING.md`, issue templates, docs
 * [ ] Launch post and demo video
 
+The operator interface for v1.0 is the CLI plus Scalar.
+
+**Done when:** `azd up` deploys a working instance and v1.0.0 is tagged.
+
 ---
 
-## 🔭 Long-term
+## 🖥️ Phase 8 — Admin UI
 
-* An observability + experimentation platform: A/B testing, real-time dashboards
-* Optional service split: management (CRUD) / evaluation (read-heavy) / metrics
+* [ ] A full, well-designed web UI for flags, environments, rollouts, targeting and keys,
+      with OIDC login and role-aware screens
+
+Framework and design system are decided at the start of the phase. Until then, "No UI work"
+remains a guardrail.
+
+---
+
+## Cut
+
+* Agentic AI disable/archive: replaced by "AI proposes, a person approves" (ADR-0009)
+* Dynamic strategy registration: server-only strategies can't run in the SDK; new behaviour
+  comes from rules as data (ADR-0005)
+
+## After v1.0
+
+* Redis and horizontal-scaling validation
+* Caching `POST /api/flags/health` results
+* Scheduled flags and gradual (time + percentage) rollouts
+* Anomaly detection on evaluation patterns
+* Streaming Ruleset updates (SSE) (ADR-0003)
+* Natural-language rule drafting (as proposals only)
+* Organizations, teams and multi-tenancy (ADR-0002)
+* Experimentation: A/B analysis, real-time dashboards
+* Managed hosting offering

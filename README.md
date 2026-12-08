@@ -195,6 +195,14 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 
 | Phase | Feature |
 |-------|---------|
+| **2** | Projects and Environments as data; immutable flag `Key`; `FlagDefinition` / `FlagEnvironmentConfig` split |
+| **2** | Shared `Banderas.Evaluation` engine returning a variation and a reason |
+| **3** | OIDC/Entra ID auth for people, per-environment SDK keys for apps, audit log |
+| **4** | Targeting rules, user targeting, weighted splits |
+| **5** | OpenFeature .NET provider with local evaluation; OFREP endpoints for browser and mobile |
+| **6** | Flag-debt AI and a Roslyn cleanup CLI |
+
+-------|---------|
 | **2** | `Flag` → `FlagDefinition` / `FlagEnvironmentConfig` aggregate split |
 | **5** | Variation-key evaluation (multivariate results) |
 | **3** | JWT authentication and RBAC |
@@ -430,10 +438,13 @@ AI is split between capabilities available now and features planned for later ph
 | **Stale flag detection** | 1.5 ✅ | Uses `UpdatedAt` and caller-supplied staleness threshold to flag stale candidates |
 | **AI unavailable fallback** | 1.5 ✅ | Missing Azure OpenAI endpoint returns `503` only on the AI health endpoint |
 | **AI response contract validation** | 2 ✅ | Full flag coverage, allowed status values, and non-empty summary enforced before returning `200` |
-| **Rollout risk reasoning** | Future | "Is it safe to roll this flag out to 100%?" — answered in plain English |
-| **Natural language flag creation** | Future | Describe a flag in English; get a fully configured flag back |
-| **Anomaly detection** | Future | Alert when evaluation patterns change unexpectedly |
-| **Evaluation debugging** | Future | "Why was this flag OFF for user X?" answered in plain English |
+| **Evaluation debugging** | 6 | "Why was this flag OFF for user X?" answered from engine reasons |
+| **Flag debt + cleanup PRs** | 6 | Signals computed in code, ranked and explained by the model; a Roslyn CLI proposes the cleanup PR |
+| **Rollout risk reasoning** | After v1.0 | "Is it safe to roll this flag out to 100%?" — answered in plain English |
+| **Natural language rule drafting** | After v1.0 | Describe a rule in English; get a proposed configuration back |
+| **Anomaly detection** | After v1.0 | Alert when evaluation patterns change unexpectedly |
+
+AI proposes, a person approves: no AI feature changes a flag by itself (ADR-0009).
 
 All AI features will use **Azure OpenAI** and **Semantic Kernel** — consistent with the Azure-native design principle.
 
@@ -466,14 +477,13 @@ All AI features will use **Azure OpenAI** and **Semantic Kernel** — consistent
 Phase 0  ✅  Foundation — domain, strategies, persistence, API
 Phase 1  ✅  MVP Completion — validation, CI, error handling, tests, telemetry
 Phase 1.5 ✅  Azure Foundation + AI — Key Vault, App Insights, AI analysis endpoint
-Phase 2  🔄  Testing & Reliability — domain invariants, StrategyConfig VO, metadata, contract tests remaining
-Phase 3      Auth & Security — JWT, RBAC, rate limiting, audit trail
-Phase 4      Observability — evaluation telemetry, debugging endpoint, dashboards
-Phase 5      Advanced Strategies — user targeting, time-based, gradual rollout
-Phase 6      Performance — caching, Redis, horizontal scaling
-Phase 7  ⭐  .NET SDK — first-class NuGet SDK, middleware extensions, action filters
-Phase 8      Production Readiness — CD to Azure Container Apps, SLA baseline
-Phase 9      Open Core Launch — public Docker image, hosted offering
+Phase 2  🔄  Model Reset & Shared Engine — projects, flag Key, aggregate split, Banderas.Evaluation
+Phase 3      Two Security Planes — OIDC/Entra for people, SDK keys for apps, rate limits, audit
+Phase 4      Targeting — attribute rules, user targeting, weighted splits
+Phase 5  ⭐  Delivery to Apps — OpenFeature provider, Ruleset sync, OFREP, NuGet
+Phase 6      Insight & AI — evaluation debugging, flag-debt AI, Roslyn cleanup CLI
+Phase 7  🚀  v1.0 on Azure — azd + Bicep, CD, load test, public image, launch
+Phase 8      Admin UI
 ```
 
 ### Phase 1 Definition of Done
@@ -510,7 +520,7 @@ Phase 9      Open Core Launch — public Docker image, hosted offering
 - [x] Mutation methods consolidated by concern — `Reconfigure`, `UpdateName`, `UpdateMetadata`, `Archive`
 - [x] `Flag.Description` + `Flag.Tags` — operator metadata, zero-downtime migration, AI prompt enrichment
 - [x] Contract tests for API responses — JSON wire shape pinned for all 4 success types and all error shapes
-- [ ] Multivariate flag support / `Flag` → `FlagDefinition` aggregate split
+- [ ] Model reset and shared evaluation engine — see `Docs/roadmap.md`
 
 ---
 
@@ -518,7 +528,7 @@ Phase 9      Open Core Launch — public Docker image, hosted offering
 
 This project is in active development. Contributions, feedback, and questions are welcome.
 
-Contribution guidelines are planned for Phase 9.
+Contribution guidelines are planned for Phase 7.
 
 For questions or architectural discussions, open an issue.
 

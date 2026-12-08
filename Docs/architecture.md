@@ -3,6 +3,10 @@
 > Why the system is shaped the way it is. The enforceable rules are summarized in
 > `CLAUDE.md`. Diagrams live in `Docs/c4/`; the threat model is in
 > `Docs/Security/adr-input-security-model-v1.1.md`. Product vision: `Docs/roadmap.md`.
+> Numbered decisions: `Docs/Decisions/adr/`. Domain terms: `GLOSSARY.md`.
+>
+> This file describes the system as built. Phase 2 reshapes much of it; see "Planned
+> evolution" below.
 
 ---
 
@@ -280,7 +284,8 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 - **Fail closed.**
   - A misconfigured flag disables the feature rather than granting it by mistake.
   - Missing a feature is better than receiving one the user shouldn't have.
-- **One record per environment.**
+- **One record per environment.** *(Replaced in Phase 2 by a flag definition plus a config
+  per Environment: ADR-0001, ADR-0002.)*
   - `(Name, Environment)` is a flag's identity. Evaluation is a single-row lookup and the
     schema stays flat.
   - *Cost:* cross-environment views and promotion workflows have to coordinate several rows.
@@ -302,32 +307,48 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 
 ## Planned evolution
 
-These are not built yet; the phases are tracked in `Docs/roadmap.md`.
+These aren't built yet. Phases are tracked in `Docs/roadmap.md`, and the reasons are in the
+ADRs.
 
-- **`FlagDefinition` / `FlagEnvironmentConfig` split (Phase 2).** Separates
-  environment-agnostic definition data (name, description, tags, variations) from
-  per-environment rollout config. Tracked in
-  `Docs/Decisions/flag-ddd-analysis-backlog.md`.
-- **Variation-key evaluation (Phase 5).**
-  - Evaluation returns `string variationKey` instead of `bool`.
-  - Boolean flags map `true → "on"` and `false → "off"` during the transition.
-  - The variation menu shipped in Phase 2 already fixes what evaluation will return.
-- **Attribute targeting (Phase 5).**
-  - `FeatureEvaluationContext` gains an attribute bag. A `TargetingStrategy` evaluates rules
-    of the form attribute + operator + values.
-  - Operators: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
-    `lessThan`.
-  - Clauses within a rule are ANDed and rules are ORed. `RoleStrategy` is already a
-    single-attribute `in` check of this kind.
-- **Key vs Name (Phase 7).**
-  - `Name` becomes a mutable display label. A new immutable `Key` slug becomes the SDK and
-    route identifier.
-  - This needs a migration and a new unique index.
-- **Caching (Phase 6).** An in-memory or Redis cache between the service and the repository,
-  invalidated on update or archive.
-- **Events and audit (Phase 4).**
-  - Evaluation events feed analytics (Azure Service Bus).
-  - A "why was this ON/OFF?" endpoint.
-  - An audit log of mutations, once identity exists.
-- **Devcontainer (Phase 8).** Docker Compose starts the devcontainer and Postgres together,
+- **Model reset (Phase 2).**
+  - Flags belong to a Project, and Environments are per-project rows with an "is
+    production" marker. `EnvironmentType` and `EnvironmentRules.RequireValid()` go away
+    (ADR-0002).
+  - `FlagDefinition` (Key, Name, description, tags, variations, salt, archived) is split from
+    `FlagEnvironmentConfig` (on/off, off variation, rollout, version) (ADR-0001).
+  - An immutable Flag Key, `^[a-z0-9][a-z0-9._-]{0,99}$`, unique per Project and never
+    reused. Name becomes free display text of up to 200 characters. Archiving retires the
+    whole flag.
+  - Each environment's rollout is one self-describing `jsonb` document with a `"type"`
+    discriminator, read into typed records by System.Text.Json polymorphism. The
+    `StrategyType` column, `StrategyConfigConverter` placeholder and the reconciling getter
+    in `Flag.StrategyConfig` go away.
+  - Routes move to `/api/v1/projects/{project}/...`.
+- **Shared evaluation engine (Phase 2).**
+  - `Banderas.Evaluation` has no EF Core, ASP.NET or Azure dependency. It evaluates a
+    Ruleset and returns an Evaluation Detail (variation, value, reason, error code). The
+    server and the SDK both use it (ADR-0005).
+  - The engine checks on/off itself. Disabled serves the off variation; a bad config gives
+    reason Error and the caller's default value.
+  - Bucketing is frozen: SHA-256 of Key + salt + user ID, a specified byte order, 10,000
+    buckets, and golden test vectors (ADR-0006).
+- **Service split (Phase 2).** `IBanderasService` becomes `IFlagManagementService`,
+  `IFlagEvaluationService` and `IFlagHealthService`, each with only its own dependencies.
+  Evaluation takes the engine's context type, which retires the `FeatureEvaluationContext`
+  exception to the DTO boundary.
+- **Security planes (Phase 3).** JWTs from any OIDC provider for people (Entra ID by
+  default); per-Environment Server Keys and Client Keys for applications; rate limits
+  partitioned by identity or key; an audit log written in the same transaction
+  (ADR-0007, ADR-0008).
+- **Targeting (Phase 4).** Attribute rules (`in`, `notIn`, `startsWith`, `endsWith`,
+  `contains`, `greaterThan`, `lessThan`; clauses ANDed, rules ORed), user ID lists and
+  weighted splits, all as Ruleset data evaluated by the shared engine.
+- **Delivery (Phase 5).** Server SDKs download a versioned Ruleset with ETags and evaluate
+  locally. Browsers and mobile apps use OFREP bulk evaluation. SDKs send Evaluation
+  Summaries. The server keeps one in-memory Ruleset per Environment, invalidated on write
+  (ADR-0003, ADR-0004).
+- **Insight and AI (Phase 6).** Flag-debt signals are computed in code; the model only ranks
+  and explains candidates. A Roslyn-based CLI proposes cleanup PRs. AI never changes flags
+  (ADR-0009).
+- **Devcontainer (Phase 7).** Docker Compose starts the devcontainer and Postgres together,
   which removes the network-join workaround (KI-007).
