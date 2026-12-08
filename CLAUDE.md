@@ -32,6 +32,10 @@ Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --pr
 - Analyzers and code style run in the build. A warning fails CI: fix it, don't suppress it without asking.
 - After adding a package, commit the updated `packages.lock.json`.
 
+## Branching
+
+- Never commit to `dev`. Before implementing a ticket (e.g. with `/mattpocock-skills:implement`), create a branch off an up-to-date `dev` named `<type>/<issue#>-<slug>`, e.g. `feat/85-frozen-bucketing`. Types: `feat`, `fix`, `chore`, `docs`, `test`. A `PreToolUse` hook in `.claude/settings.json` blocks `git commit` on `dev`.
+
 ## Always-true rules
 
 Dependency direction is Api → Application → Domain ← Infrastructure. Request path: Controller → `IBanderasService` → `FeatureEvaluator` → `IRolloutStrategy`, with `IBanderasRepository` for persistence. Reasons: `Docs/architecture.md`.
