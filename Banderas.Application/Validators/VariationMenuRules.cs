@@ -12,16 +12,14 @@ namespace Banderas.Application.Validators;
 /// apply the same rule set; the only difference is that Update tolerates <c>null</c>
 /// (no change) while Create requires the collection to be set and non-empty.
 /// </summary>
-internal static class VariationMenuRules
+internal static partial class VariationMenuRules
 {
     public const int MaxCount = 20;
     public const int MaxKeyLength = 50;
     public const int MaxValueLength = 2000;
 
-    private static readonly Regex KeyPattern = new(
-        "^[a-z0-9\\-_]+$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant
-    );
+    [GeneratedRegex("^[a-z0-9\\-_]+$", RegexOptions.CultureInvariant)]
+    private static partial Regex KeyPattern();
 
     /// <summary>
     /// Applies the seven DD-2 invariants to a variation menu collection. Each
@@ -81,7 +79,7 @@ internal static class VariationMenuRules
         {
             VariationRequest v = menu[i];
 
-            if (string.IsNullOrWhiteSpace(v.Key) || !KeyPattern.IsMatch(v.Key))
+            if (string.IsNullOrWhiteSpace(v.Key) || !KeyPattern().IsMatch(v.Key))
             {
                 return VariationValidationMessage.KeyInvalidCharacters(i);
             }

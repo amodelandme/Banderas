@@ -22,6 +22,7 @@ public sealed class BanderasServiceLoggingTests
     private readonly TestBanderasRepository _repo;
     private readonly FeatureEvaluator _evaluator;
     private readonly FakeLogger<BanderasService> _fakeLogger;
+    private readonly RecordingTelemetryService _telemetry = new();
     private readonly BanderasService _service;
 
     public BanderasServiceLoggingTests()
@@ -38,7 +39,7 @@ public sealed class BanderasServiceLoggingTests
             _repo,
             _evaluator,
             _fakeLogger,
-            new NullTelemetryService(),
+            _telemetry,
             new NullPromptSanitizer(),
             new NullAiFlagAnalyzer(),
             configFactory
@@ -68,6 +69,24 @@ public sealed class BanderasServiceLoggingTests
         Assert.Equal(LogLevel.Information, record.Level);
         Assert.Equal("FlagDisabled", record.GetStructuredStateValue("Reason")?.ToString());
         Assert.Null(record.GetStructuredStateValue("StrategyType"));
+    }
+
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task IsEnabledAsync_DisabledFlag_TracksTheFlagsConfiguredStrategyAsync()
+    {
+        _repo.FlagToReturn = FlagBuilder.Build(
+            name: "my-flag",
+            isEnabled: false,
+            strategy: RolloutStrategy.Percentage,
+            strategyConfig: "{\"percentage\":50}"
+        );
+
+        FeatureEvaluationContext context = new("user-1", [], EnvironmentType.Development);
+
+        await _service.IsEnabledAsync("my-flag", context);
+
+        Assert.Equal(RolloutStrategy.Percentage, _telemetry.LastStrategy);
     }
 
     [Fact]
@@ -140,14 +159,16 @@ public sealed class BanderasServiceLoggingTests
         Assert.Contains("missing-flag", record.Message);
     }
 
-    private sealed class NullTelemetryService : ITelemetryService
+    private sealed class RecordingTelemetryService : ITelemetryService
     {
+        public RolloutStrategy? LastStrategy { get; private set; }
+
         public void TrackEvaluation(
             string flagName,
             bool result,
             RolloutStrategy strategy,
             EnvironmentType environment
-        ) { }
+        ) => LastStrategy = strategy;
     }
 
     private sealed class NullPromptSanitizer : IPromptSanitizer

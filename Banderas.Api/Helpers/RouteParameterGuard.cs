@@ -8,9 +8,10 @@ namespace Banderas.Api.Helpers;
 /// flag name allowlist. Called at the top of controller actions that
 /// accept a {name} route segment before any service logic runs.
 /// </summary>
-public static class RouteParameterGuard
+public static partial class RouteParameterGuard
 {
-    private static readonly Regex NamePattern = new(@"^[a-zA-Z0-9\-_]+$", RegexOptions.Compiled);
+    [GeneratedRegex(@"^[a-zA-Z0-9\-_]+$")]
+    private static partial Regex NamePattern();
 
     /// <summary>
     /// Throws <see cref="BanderasValidationException"/> if <paramref name="name"/>
@@ -24,7 +25,7 @@ public static class RouteParameterGuard
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        if (!NamePattern.IsMatch(name))
+        if (!NamePattern().IsMatch(name))
         {
             throw new BanderasValidationException(
                 "Flag name may only contain letters, numbers, hyphens, and underscores."
