@@ -1,0 +1,227 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Banderas.Evaluation;
+
+/// <summary>
+/// How a Flag that is on picks a Variation in one Environment: a self-describing JSON document with a
+/// <c>type</c> discriminator. The field names are part of the contract that the server and the SDK share.
+/// </summary>
+/// <remarks>
+/// Parse rollouts with <see cref="Parse(string?)"/>, which also validates them. Deserializing them any other way
+/// skips the validation.
+/// </remarks>
+[JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(EveryoneRollout), "everyone")]
+[JsonDerivedType(typeof(PercentageRollout), "percentage")]
+[JsonDerivedType(typeof(RolesRollout), "roles")]
+public abstract record Rollout
+{
+    private static readonly JsonSerializerOptions SerializerOptions = new()
+    {
+        // Postgres jsonb reorders keys, so "type" may not come first.
+        AllowOutOfOrderMetadataProperties = true,
+        // A missing field is an error, not a silent 0 or null.
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+    };
+
+    private protected Rollout() { }
+
+    /// <summary>Every Variation key this rollout can serve. Each one must be in the Flag's menu.</summary>
+    [JsonIgnore]
+    public abstract IReadOnlyList<string> VariationKeys { get; }
+
+    /// <summary>
+    /// Parses and validates a rollout document: structure, known <c>type</c>, required fields, ranges,
+    /// non-empty roles, and a percentage from 0 to 100 with at most two decimal places. Never throws.
+    /// </summary>
+    /// <param name="json">The rollout document as JSON text.</param>
+    public static RolloutParseResult Parse(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return RolloutParseResult.Invalid("The rollout is missing.");
+        }
+
+        Rollout? rollout;
+        try
+        {
+            rollout = JsonSerializer.Deserialize<Rollout>(json, SerializerOptions);
+        }
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
+        {
+            // NotSupportedException: no "type", so System.Text.Json tries to create the abstract base type.
+            return RolloutParseResult.Invalid(
+                $"The rollout isn't a valid rollout document: {ex.Message}"
+            );
+        }
+
+        if (rollout is null)
+        {
+            return RolloutParseResult.Invalid("The rollout is null.");
+        }
+
+        List<string> errors = [.. rollout.Validate()];
+        return errors.Count == 0
+            ? RolloutParseResult.Valid(rollout)
+            : RolloutParseResult.Invalid(errors);
+    }
+
+    /// <summary>
+    /// Parses and validates a rollout document (see <see cref="Parse(string?)"/>), then checks that every
+    /// Variation it serves is in <paramref name="variationKeys"/>, the Flag's menu.
+    /// </summary>
+    public static RolloutParseResult Parse(string? json, IEnumerable<string> variationKeys)
+    {
+        ArgumentNullException.ThrowIfNull(variationKeys);
+
+        RolloutParseResult result = Parse(json);
+        if (result.Rollout is null)
+        {
+            return result;
+        }
+
+        HashSet<string> menu = new(variationKeys, StringComparer.Ordinal);
+        List<string> errors =
+        [
+            .. result
+                .Rollout.VariationKeys.Where(key => !menu.Contains(key))
+                .Distinct(StringComparer.Ordinal)
+                .Select(key =>
+                    $"The rollout serves Variation '{key}', which isn't in the Flag's menu."
+                ),
+        ];
+        return errors.Count == 0 ? result : RolloutParseResult.Invalid(errors);
+    }
+
+    /// <summary>Serializes this rollout as a JSON document with its <c>type</c> discriminator.</summary>
+    public string ToJson() => JsonSerializer.Serialize(this, SerializerOptions);
+
+    private protected abstract IEnumerable<string> Validate();
+
+    /// <summary>Validates the <c>variation</c> and <c>otherwise</c> fields of a two-way rollout.</summary>
+    private protected static IEnumerable<string> ValidateVariations(
+        string? variation,
+        string? otherwise
+    ) =>
+        ValidateVariation(variation, "variation").Concat(ValidateVariation(otherwise, "otherwise"));
+
+    private protected static IEnumerable<string> ValidateVariation(string? key, string field)
+    {
+        if (string.IsNullOrWhiteSpace(key))
+        {
+            yield return $"'{field}' must name a Variation.";
+        }
+    }
+}
+
+/// <summary>Serves one Variation to everyone. Reason Default.</summary>
+/// <param name="Variation">The Variation served.</param>
+public sealed record EveryoneRollout([property: JsonPropertyName("variation")] string Variation)
+    : Rollout
+{
+    /// <inheritdoc/>
+    [JsonIgnore] // Not inherited from the base declaration.
+    public override IReadOnlyList<string> VariationKeys => [Variation];
+
+    private protected override IEnumerable<string> Validate() =>
+        ValidateVariation(Variation, "variation");
+}
+
+/// <summary>
+/// Serves <paramref name="Variation"/> to users whose Bucket is below <c>percentage × 100</c>, and
+/// <paramref name="Otherwise"/> to everyone else. Reason Split either way. Needs a user ID.
+/// </summary>
+/// <param name="Percentage">From 0 to 100, with at most two decimal places.</param>
+/// <param name="Variation">The Variation served to users the rollout includes.</param>
+/// <param name="Otherwise">The Variation served to everyone else.</param>
+public sealed record PercentageRollout(
+    [property: JsonPropertyName("percentage")] decimal Percentage,
+    [property: JsonPropertyName("variation")] string Variation,
+    [property: JsonPropertyName("otherwise")] string Otherwise
+) : Rollout
+{
+    /// <summary>The highest percentage.</summary>
+    public const decimal MaxPercentage = 100m;
+
+    /// <inheritdoc/>
+    [JsonIgnore] // Not inherited from the base declaration.
+    public override IReadOnlyList<string> VariationKeys => [Variation, Otherwise];
+
+    private protected override IEnumerable<string> Validate()
+    {
+        if (Percentage is < 0m or > MaxPercentage)
+        {
+            yield return $"'percentage' must be from 0 to 100, but it is {Percentage}.";
+        }
+        else if (decimal.Round(Percentage, 2) != Percentage)
+        {
+            yield return $"'percentage' allows at most two decimal places, but it is {Percentage}.";
+        }
+
+        foreach (string error in ValidateVariations(Variation, Otherwise))
+        {
+            yield return error;
+        }
+    }
+}
+
+/// <summary>
+/// Serves <paramref name="Variation"/> to users who have any of <paramref name="Roles"/> (case-insensitive),
+/// with Reason Targeting Match, and <paramref name="Otherwise"/> to everyone else, with Reason Default.
+/// </summary>
+/// <param name="Roles">The roles that match. Not empty.</param>
+/// <param name="Variation">The Variation served to users with a listed role.</param>
+/// <param name="Otherwise">The Variation served to everyone else.</param>
+public sealed record RolesRollout(
+    [property: JsonPropertyName("roles")] IReadOnlyList<string> Roles,
+    [property: JsonPropertyName("variation")] string Variation,
+    [property: JsonPropertyName("otherwise")] string Otherwise
+) : Rollout
+{
+    /// <inheritdoc/>
+    [JsonIgnore] // Not inherited from the base declaration.
+    public override IReadOnlyList<string> VariationKeys => [Variation, Otherwise];
+
+    /// <summary>Whether any of the user's roles is listed. Case-insensitive, and otherwise exact.</summary>
+    public bool Matches(IEnumerable<string> userRoles)
+    {
+        ArgumentNullException.ThrowIfNull(userRoles);
+        return userRoles.Any(role =>
+            role is not null && Roles.Contains(role, StringComparer.OrdinalIgnoreCase)
+        );
+    }
+
+    private protected override IEnumerable<string> Validate()
+    {
+        if (Roles is null || Roles.Count == 0)
+        {
+            yield return "'roles' must list at least one role.";
+        }
+        else if (Roles.Any(string.IsNullOrWhiteSpace))
+        {
+            yield return "'roles' can't contain an empty role.";
+        }
+
+        foreach (string error in ValidateVariations(Variation, Otherwise))
+        {
+            yield return error;
+        }
+    }
+}
+
+/// <summary>The outcome of <see cref="Rollout.Parse(string?)"/>: a valid rollout, or the reasons it is invalid.</summary>
+/// <param name="Rollout">The parsed rollout, or <see langword="null"/> when it is invalid.</param>
+/// <param name="Errors">Why the rollout is invalid. Empty when it is valid.</param>
+public sealed record RolloutParseResult(Rollout? Rollout, IReadOnlyList<string> Errors)
+{
+    /// <summary>Whether the rollout is valid.</summary>
+    public bool IsValid => Rollout is not null;
+
+    internal static RolloutParseResult Valid(Rollout rollout) => new(rollout, []);
+
+    internal static RolloutParseResult Invalid(string error) => new(null, [error]);
+
+    internal static RolloutParseResult Invalid(IReadOnlyList<string> errors) => new(null, errors);
+}
