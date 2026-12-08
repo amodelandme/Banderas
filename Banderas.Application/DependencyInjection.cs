@@ -19,6 +19,11 @@ public static class DependencyInjection
         services.AddScoped<IValidator<DTOs.UpdateFlagRequest>, UpdateFlagRequestValidator>();
         services.AddScoped<IValidator<DTOs.EvaluationRequest>, EvaluationRequestValidator>();
         services.AddScoped<IValidator<DTOs.FlagHealthRequest>, FlagHealthRequestValidator>();
+        services.AddScoped<IValidator<DTOs.CreateProjectRequest>, CreateProjectRequestValidator>();
+        services.AddScoped<
+            IValidator<DTOs.CreateEnvironmentRequest>,
+            CreateEnvironmentRequestValidator
+        >();
 
         // AI — Prompt sanitizer lives in Application (pure string logic, no I/O)
         services.AddScoped<IPromptSanitizer, PromptSanitizer>();
@@ -40,6 +45,7 @@ public static class DependencyInjection
 
         // Service — Scoped: depends on Scoped repository
         services.AddScoped<IBanderasService, BanderasService>();
+        services.AddScoped<IFlagManagementService, FlagManagementService>();
 
         return services;
     }

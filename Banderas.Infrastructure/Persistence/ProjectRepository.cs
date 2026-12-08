@@ -1,0 +1,103 @@
+using Banderas.Domain.Entities;
+using Banderas.Domain.Exceptions;
+using Banderas.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Environment = Banderas.Domain.Entities.Environment;
+
+namespace Banderas.Infrastructure.Persistence;
+
+public sealed class ProjectRepository : IProjectRepository
+{
+    private readonly BanderasDbContext _context;
+
+    public ProjectRepository(BanderasDbContext context)
+    {
+        _context = context;
+    }
+
+    public async Task<IReadOnlyList<Project>> GetAllAsync(CancellationToken ct = default) =>
+        await _context.Projects.AsNoTracking().OrderBy(p => p.Key).ToListAsync(ct);
+
+    public async Task<Project?> GetByKeyAsync(string projectKey, CancellationToken ct = default) =>
+        await _context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Key == projectKey, ct);
+
+    public async Task<bool> ExistsAsync(string projectKey, CancellationToken ct = default) =>
+        await _context.Projects.AnyAsync(p => p.Key == projectKey, ct);
+
+    public async Task<IReadOnlyList<Environment>> GetEnvironmentsAsync(
+        Guid projectId,
+        CancellationToken ct = default
+    ) =>
+        await _context
+            .Environments.AsNoTracking()
+            .Where(e => e.ProjectId == projectId)
+            .OrderBy(e => e.CreatedAt)
+            .ThenBy(e => e.Key)
+            .ToListAsync(ct);
+
+    public async Task<bool> EnvironmentExistsAsync(
+        Guid projectId,
+        string environmentKey,
+        CancellationToken ct = default
+    ) =>
+        await _context.Environments.AnyAsync(
+            e => e.ProjectId == projectId && e.Key == environmentKey,
+            ct
+        );
+
+    public async Task AddAsync(Project project, CancellationToken ct = default) =>
+        await _context.Projects.AddAsync(project, ct);
+
+    public async Task AddEnvironmentAsync(
+        Environment environment,
+        CancellationToken ct = default
+    ) => await _context.Environments.AddAsync(environment, ct);
+
+    public async Task SaveChangesAsync(CancellationToken ct = default)
+    {
+        // Captured before saving: a concurrent request can race past the exists check, and then the
+        // unique index (Postgres 23505) names which key was taken.
+        List<Project> addedProjects = AddedEntities<Project>();
+        List<Environment> addedEnvironments = AddedEntities<Environment>();
+
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException
+                    is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg
+            )
+        {
+            if (pg.ConstraintName == ProjectConfiguration.KeyIndexName && addedProjects.Count == 1)
+            {
+                throw new DuplicateProjectKeyException(addedProjects[0].Key);
+            }
+
+            if (
+                pg.ConstraintName == EnvironmentConfiguration.KeyIndexName
+                && addedEnvironments.Count == 1
+            )
+            {
+                Environment environment = addedEnvironments[0];
+                string projectKey = await _context
+                    .Projects.Where(p => p.Id == environment.ProjectId)
+                    .Select(p => p.Key)
+                    .SingleAsync(CancellationToken.None);
+                throw new DuplicateEnvironmentKeyException(projectKey, environment.Key);
+            }
+
+            throw;
+        }
+    }
+
+    private List<T> AddedEntities<T>()
+        where T : class =>
+        [
+            .. _context
+                .ChangeTracker.Entries<T>()
+                .Where(e => e.State == EntityState.Added)
+                .Select(e => e.Entity),
+        ];
+}
