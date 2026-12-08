@@ -1,12 +1,13 @@
 using System.Text.RegularExpressions;
 using Banderas.Domain.Exceptions;
+using Banderas.Domain.ValueObjects;
 
 namespace Banderas.Api.Helpers;
 
 /// <summary>
-/// Guards route parameters against values that do not conform to the
-/// flag name allowlist. Called at the top of controller actions that
-/// accept a {name} route segment before any service logic runs.
+/// Guards route parameters against values that do not conform to their
+/// allowlist. Called at the top of controller actions, before any service
+/// logic runs, for every {name}, {project} and {environment} route segment.
 /// </summary>
 public static partial class RouteParameterGuard
 {
@@ -30,6 +31,29 @@ public static partial class RouteParameterGuard
             throw new BanderasValidationException(
                 "Flag name may only contain letters, numbers, hyphens, and underscores."
             );
+        }
+    }
+
+    /// <summary>
+    /// Throws <see cref="BanderasValidationException"/> (400) unless <paramref name="project"/>
+    /// matches <see cref="ScopeKey.Pattern"/>, exactly as given.
+    /// </summary>
+    public static void ValidateProjectKey(string project) => ValidateScopeKey(project, "Project");
+
+    /// <summary>
+    /// Throws <see cref="BanderasValidationException"/> (400) unless <paramref name="environment"/>
+    /// matches <see cref="ScopeKey.Pattern"/>, exactly as given.
+    /// </summary>
+    public static void ValidateEnvironmentKey(string environment) =>
+        ValidateScopeKey(environment, "Environment");
+
+    private static void ValidateScopeKey(string key, string scope)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        if (!ScopeKey.IsValid(key))
+        {
+            throw new BanderasValidationException($"{scope} key must be {ScopeKey.Description}.");
         }
     }
 }

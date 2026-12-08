@@ -7,11 +7,11 @@ paths:
 
 ## Controllers
 
-- Controllers are thin: validate, call `IBanderasService`, return. No business logic and no domain types.
+- Controllers are thin: validate, call the application service, return. No business logic and no domain types. The old `/api/flags` routes call `IBanderasService`; `/api/v1` routes call the Phase 2 services (`IFlagManagementService`).
 - Mutating actions inject `IValidator<T>` and call `ValidateAsync()` manually at the top. An invalid request returns `400 ValidationProblemDetails` before any service code runs.
 - In a controller with several validators, use action-scoped field names (`_createValidator`, `_healthValidator`), never a bare `_validator`.
 - Don't add `EnvironmentType.None` checks to controllers. The service owns that guard.
-- `{name}` route parameters go through `RouteParameterGuard`.
+- `{name}`, `{project}` and `{environment}` route parameters go through `RouteParameterGuard`.
 
 ## Errors
 

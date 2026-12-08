@@ -29,3 +29,4 @@ paths:
 ## Seeding
 
 - `DatabaseSeeder` is a non-HTTP input surface, so it must call `InputSanitizer` itself.
+- Data every install needs (the default Project and its Environments) is seeded by `DefaultProjectSeeding` through EF Core's `UseSeeding`/`UseAsyncSeeding`, so it runs wherever migrations are applied. `DatabaseSeeder` holds Development-only demo data.

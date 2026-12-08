@@ -41,6 +41,16 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         using IServiceScope scope = _factory.Services.CreateScope();
         BanderasDbContext dbContext = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
         await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM flags");
+
+        // Keep only the seeded default Project and its three Environments.
+        await dbContext.Database.ExecuteSqlRawAsync(
+            """
+            DELETE FROM environments e USING projects p
+            WHERE e."ProjectId" = p."Id"
+              AND (p."Key" <> 'default' OR e."Key" NOT IN ('development', 'staging', 'production'));
+            DELETE FROM projects WHERE "Key" <> 'default';
+            """
+        );
     }
 
     public Task DisposeAsync() => Task.CompletedTask;

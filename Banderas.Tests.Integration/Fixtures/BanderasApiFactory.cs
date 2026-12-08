@@ -53,7 +53,7 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
             services.RemoveAll<BanderasDbContext>();
 
             services.AddDbContext<BanderasDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString())
+                options.UseNpgsql(_postgres.GetConnectionString()).UseDefaultProjectSeeding()
             );
 
             // Semantic Kernel and Azure OpenAI are not registered in Testing.
