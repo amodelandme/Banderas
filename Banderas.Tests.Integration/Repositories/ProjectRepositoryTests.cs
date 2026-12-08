@@ -58,8 +58,8 @@ public sealed class ProjectRepositoryTests(BanderasApiFactory factory)
     [Fact]
     public async Task Seeder_RunTwice_KeepsOneDefaultProjectWithThreeEnvironmentsAsync()
     {
-        using IServiceScope scope = _factory.Services.CreateScope();
-        DatabaseSeeder seeder = scope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
+        using IServiceScope seederScope = _factory.Services.CreateScope();
+        DatabaseSeeder seeder = seederScope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
 
         await seeder.SeedAsync(reset: false);
         await seeder.SeedAsync(reset: true);

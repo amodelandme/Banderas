@@ -14,9 +14,7 @@ internal static class ScopeRequestRules
         string scope
     ) =>
         rule.Must(key => ScopeKey.IsValid(InputSanitizer.Clean(key)))
-            .WithMessage(
-                $"{scope} key must be 1–50 lowercase letters, digits or hyphens, starting with a letter or digit."
-            );
+            .WithMessage($"{scope} key must be {ScopeKey.Description}.");
 
     internal static IRuleBuilderOptions<T, string> MustBeScopeName<T>(
         this IRuleBuilder<T, string> rule,

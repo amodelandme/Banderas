@@ -53,9 +53,7 @@ public static partial class RouteParameterGuard
 
         if (!ScopeKey.IsValid(key))
         {
-            throw new BanderasValidationException(
-                $"{scope} key must be 1–50 lowercase letters, digits or hyphens, starting with a letter or digit."
-            );
+            throw new BanderasValidationException($"{scope} key must be {ScopeKey.Description}.");
         }
     }
 }

@@ -1,4 +1,5 @@
 using Banderas.Domain.Entities;
+using Banderas.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Environment = Banderas.Domain.Entities.Environment;
@@ -14,8 +15,8 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     {
         builder.ToTable("projects");
         builder.HasKey(p => p.Id);
-        builder.Property(p => p.Key).IsRequired().HasMaxLength(50);
-        builder.Property(p => p.Name).IsRequired().HasMaxLength(200);
+        builder.Property(p => p.Key).IsRequired().HasMaxLength(ScopeKey.MaxLength);
+        builder.Property(p => p.Name).IsRequired().HasMaxLength(ScopeName.MaxLength);
         builder.Property(p => p.CreatedAt).IsRequired();
         builder.HasIndex(p => p.Key).IsUnique().HasDatabaseName(KeyIndexName);
     }
@@ -30,8 +31,8 @@ public sealed class EnvironmentConfiguration : IEntityTypeConfiguration<Environm
     {
         builder.ToTable("environments");
         builder.HasKey(e => e.Id);
-        builder.Property(e => e.Key).IsRequired().HasMaxLength(50);
-        builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
+        builder.Property(e => e.Key).IsRequired().HasMaxLength(ScopeKey.MaxLength);
+        builder.Property(e => e.Name).IsRequired().HasMaxLength(ScopeName.MaxLength);
         builder.Property(e => e.IsProduction).IsRequired();
         builder.Property(e => e.CreatedAt).IsRequired();
         builder

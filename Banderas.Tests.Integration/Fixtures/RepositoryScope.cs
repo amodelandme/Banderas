@@ -18,11 +18,14 @@ internal sealed class RepositoryScope : IDisposable
         _scope = services.CreateScope();
         DbContext = _scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
         Repository = _scope.ServiceProvider.GetRequiredService<IBanderasRepository>();
+        Projects = _scope.ServiceProvider.GetRequiredService<IProjectRepository>();
     }
 
     public BanderasDbContext DbContext { get; }
 
     public IBanderasRepository Repository { get; }
+
+    public IProjectRepository Projects { get; }
 
     /// <summary>
     /// Persists <paramref name="flag"/> and clears the change tracker, so later reads
