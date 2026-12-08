@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Banderas.Application.DTOs;
 using Banderas.Infrastructure.Persistence;
-using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Shouldly;
 using Testcontainers.PostgreSql;
 
 namespace Banderas.Tests.Integration;
@@ -37,12 +37,12 @@ public sealed class AiStartupResilienceTests
     {
         HttpResponseMessage response = await _client.GetAsync("/api/flags?environment=Development");
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         IReadOnlyList<FlagResponse>? body = await response.Content.ReadFromJsonAsync<
             IReadOnlyList<FlagResponse>
         >();
-        body.Should().NotBeNull();
+        body.ShouldNotBeNull();
     }
 
     [Fact]
@@ -51,15 +51,15 @@ public sealed class AiStartupResilienceTests
     {
         HttpResponseMessage response = await _client.PostAsJsonAsync("/api/flags/health", new { });
 
-        response.StatusCode.Should().Be(HttpStatusCode.ServiceUnavailable);
-        response.Content.Headers.ContentType.Should().NotBeNull();
-        response.Content.Headers.ContentType!.MediaType.Should().Be("application/problem+json");
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        response.Content.Headers.ContentType.ShouldNotBeNull();
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
 
         ProblemDetails? body = await response.Content.ReadFromJsonAsync<ProblemDetails>();
-        body.Should().NotBeNull();
-        body!.Status.Should().Be((int)HttpStatusCode.ServiceUnavailable);
-        body.Type.Should().Be("https://tools.ietf.org/html/rfc9110#section-15.6.4");
-        body.Title.Should().Be("Flag health analysis is currently unavailable.");
+        body.ShouldNotBeNull();
+        body!.Status.ShouldBe((int)HttpStatusCode.ServiceUnavailable);
+        body.Type.ShouldBe("https://tools.ietf.org/html/rfc9110#section-15.6.4");
+        body.Title.ShouldBe("Flag health analysis is currently unavailable.");
     }
 
     public sealed class MissingAzureOpenAiEndpointFactory

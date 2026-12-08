@@ -1,7 +1,7 @@
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain;
 
@@ -18,9 +18,9 @@ public sealed class FlagUpdateMetadataTests
 
         flag.UpdateMetadata("Controls checkout v2", ["squad-checkout", "release-q2"]);
 
-        flag.Description.Should().Be("Controls checkout v2");
-        flag.Tags.Should().BeEquivalentTo(["squad-checkout", "release-q2"]);
-        flag.UpdatedAt.Should().BeAfter(original);
+        flag.Description.ShouldBe("Controls checkout v2");
+        flag.Tags.ShouldBe(["squad-checkout", "release-q2"], ignoreOrder: true);
+        flag.UpdatedAt.ShouldBeGreaterThan(original);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class FlagUpdateMetadataTests
 
         Action act = () => flag.UpdateMetadata("anything", []);
 
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class FlagUpdateMetadataTests
 
         flag.UpdateMetadata(null, ["tag"]);
 
-        flag.Description.Should().BeNull();
+        flag.Description.ShouldBeNull();
     }
 
     [Fact]
@@ -56,6 +56,6 @@ public sealed class FlagUpdateMetadataTests
 
         flag.UpdateMetadata("desc", []);
 
-        flag.Tags.Should().BeEmpty();
+        flag.Tags.ShouldBeEmpty();
     }
 }

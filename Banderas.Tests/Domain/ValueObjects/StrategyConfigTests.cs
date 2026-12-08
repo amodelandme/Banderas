@@ -3,7 +3,7 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain.ValueObjects;
 
@@ -18,8 +18,8 @@ public sealed class StrategyConfigTests
         var config = StrategyConfig.Create(RolloutStrategy.Percentage, """{"percentage":50}""");
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.Percentage);
-        config.RawJson.Should().Be("""{"percentage":50}""");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.Percentage);
+        config.RawJson.ShouldBe("""{"percentage":50}""");
     }
 
     [Fact]
@@ -30,7 +30,7 @@ public sealed class StrategyConfigTests
         Action act = () => new StrategyConfig(RolloutStrategy.None, null!);
 
         // Assert
-        act.Should().Throw<ArgumentNullException>();
+        Should.Throw<ArgumentNullException>(act);
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public sealed class StrategyConfigTests
         var config = StrategyConfig.Create(RolloutStrategy.None, "{}");
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.None);
-        config.RawJson.Should().Be("{}");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.None);
+        config.RawJson.ShouldBe("{}");
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class StrategyConfigTests
         var config2 = StrategyConfig.Create(RolloutStrategy.Percentage, """{"percentage":50}""");
 
         // Assert
-        config1.Should().Be(config2);
+        config1.ShouldBe(config2);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class StrategyConfigTests
         var config2 = StrategyConfig.Create(RolloutStrategy.Percentage, """{"percentage":75}""");
 
         // Assert
-        config1.Should().NotBe(config2);
+        config1.ShouldNotBe(config2);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class StrategyConfigTests
             );
 
         // Assert
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -103,6 +103,6 @@ public sealed class StrategyConfigTests
         Action act = () => flag.Reconfigure(true, RolloutStrategy.RoleBased, config);
 
         // Assert
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 }

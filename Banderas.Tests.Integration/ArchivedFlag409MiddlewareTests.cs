@@ -1,7 +1,7 @@
 using System.Net;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -23,10 +23,10 @@ public sealed class ArchivedFlag409MiddlewareTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync("/test/throw-domain-exception");
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         ProblemDetails body = await ReadProblemDetailsAsync(response, HttpStatusCode.Conflict);
-        body.Title.Should().Be("Conflict");
-        body.Detail.Should().Contain("test-flag");
-        body.Detail.Should().Contain("archived and cannot be modified");
+        body.Title.ShouldBe("Conflict");
+        body.Detail.ShouldNotBeNull().ShouldContain("test-flag", Case.Sensitive);
+        body.Detail.ShouldContain("archived and cannot be modified", Case.Sensitive);
     }
 }

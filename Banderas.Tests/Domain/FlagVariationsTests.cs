@@ -3,7 +3,7 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain;
 
@@ -20,7 +20,9 @@ public sealed class FlagVariationsTests
     public void Ctor_WithEmptyVariations_ThrowsFlagDomainException()
     {
         Action act = () => FlagBuilder.Build(variations: []);
-        act.Should().Throw<FlagDomainException>().WithMessage("*at least one*");
+        Should
+            .Throw<FlagDomainException>(act)
+            .Message.ShouldContain("at least one", Case.Sensitive);
     }
 
     [Fact]
@@ -37,7 +39,7 @@ public sealed class FlagVariationsTests
             .ToList();
 
         Action act = () => FlagBuilder.Build(variations: variations);
-        act.Should().Throw<FlagDomainException>().WithMessage("*20*");
+        Should.Throw<FlagDomainException>(act).Message.ShouldContain("20", Case.Sensitive);
     }
 
     [Fact]
@@ -54,7 +56,7 @@ public sealed class FlagVariationsTests
             .ToList();
 
         Action act = () => FlagBuilder.Build(variations: variations);
-        act.Should().NotThrow();
+        Should.NotThrow(act);
     }
 
     [Fact]
@@ -68,7 +70,7 @@ public sealed class FlagVariationsTests
         };
 
         Action act = () => FlagBuilder.Build(variations: variations);
-        act.Should().Throw<FlagDomainException>().WithMessage("*same Kind*");
+        Should.Throw<FlagDomainException>(act).Message.ShouldContain("same Kind", Case.Sensitive);
     }
 
     [Fact]
@@ -82,7 +84,7 @@ public sealed class FlagVariationsTests
         };
 
         Action act = () => FlagBuilder.Build(variations: variations);
-        act.Should().Throw<FlagDomainException>().WithMessage("*key*");
+        Should.Throw<FlagDomainException>(act).Message.ShouldContain("key", Case.Sensitive);
     }
 
     [Fact]
@@ -96,7 +98,7 @@ public sealed class FlagVariationsTests
         };
 
         Action act = () => FlagBuilder.Build(variations: variations);
-        act.Should().Throw<FlagDomainException>().WithMessage("*value*");
+        Should.Throw<FlagDomainException>(act).Message.ShouldContain("value", Case.Sensitive);
     }
 
     [Fact]
@@ -111,9 +113,9 @@ public sealed class FlagVariationsTests
 
         Flag flag = FlagBuilder.Build(variations: variations);
 
-        flag.Variations.Should().HaveCount(2);
-        flag.Variations[0].Key.Should().Be("off");
-        flag.Variations[1].Key.Should().Be("on");
+        flag.Variations.Count.ShouldBe(2);
+        flag.Variations[0].Key.ShouldBe("off");
+        flag.Variations[1].Key.ShouldBe("on");
     }
 
     // -------- AC-4: UpdateVariations enforces invariants + archived guard --------
@@ -127,7 +129,7 @@ public sealed class FlagVariationsTests
 
         Action act = () => flag.UpdateVariations([Bool("a", true)]);
 
-        act.Should().Throw<FlagDomainException>().WithMessage("*archived*");
+        Should.Throw<FlagDomainException>(act).Message.ShouldContain("archived", Case.Sensitive);
     }
 
     [Fact]
@@ -139,8 +141,8 @@ public sealed class FlagVariationsTests
 
         Action act = () => flag.UpdateVariations([]);
 
-        act.Should().Throw<FlagDomainException>();
-        flag.Variations.Should().BeEquivalentTo(original);
+        Should.Throw<FlagDomainException>(act);
+        flag.Variations.ShouldBe(original, ignoreOrder: true);
     }
 
     [Fact]
@@ -160,9 +162,9 @@ public sealed class FlagVariationsTests
 
         flag.UpdateVariations(newMenu);
 
-        flag.Variations.Should().HaveCount(3);
-        flag.Variations[2].Key.Should().Be("c");
-        flag.UpdatedAt.Should().BeAfter(originalUpdated);
+        flag.Variations.Count.ShouldBe(3);
+        flag.Variations[2].Key.ShouldBe("c");
+        flag.UpdatedAt.ShouldBeGreaterThan(originalUpdated);
     }
 
     [Fact]
@@ -179,7 +181,7 @@ public sealed class FlagVariationsTests
 
         Action act = () => flag.UpdateVariations(bad);
 
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -201,6 +203,6 @@ public sealed class FlagVariationsTests
 
         Action act = () => flag.UpdateVariations(bad);
 
-        act.Should().Throw<FlagDomainException>().WithMessage("*key*");
+        Should.Throw<FlagDomainException>(act).Message.ShouldContain("key", Case.Sensitive);
     }
 }

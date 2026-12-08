@@ -4,11 +4,11 @@ using Banderas.Application.DTOs;
 using Banderas.Application.Exceptions;
 using Banderas.Domain.Enums;
 using Banderas.Infrastructure.AI;
-using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.SemanticKernel;
 using Microsoft.SemanticKernel.ChatCompletion;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -35,7 +35,10 @@ public sealed class AiFlagAnalyzerValidationTests
 
         Func<Task> act = () => analyzer.AnalyzeAsync(InputFlags, stalenessThresholdDays: 30);
 
-        await act.Should().ThrowAsync<AiAnalysisUnavailableException>().WithMessage("*summary*");
+        (await Should.ThrowAsync<AiAnalysisUnavailableException>(act)).Message.ShouldContain(
+            "summary",
+            Case.Sensitive
+        );
     }
 
     [Fact]
@@ -47,7 +50,10 @@ public sealed class AiFlagAnalyzerValidationTests
 
         Func<Task> act = () => analyzer.AnalyzeAsync(InputFlags, stalenessThresholdDays: 30);
 
-        await act.Should().ThrowAsync<AiAnalysisUnavailableException>().WithMessage("*flags list*");
+        (await Should.ThrowAsync<AiAnalysisUnavailableException>(act)).Message.ShouldContain(
+            "flags list",
+            Case.Sensitive
+        );
     }
 
     [Fact]
@@ -61,9 +67,10 @@ public sealed class AiFlagAnalyzerValidationTests
 
         Func<Task> act = () => analyzer.AnalyzeAsync(InputFlags, stalenessThresholdDays: 30);
 
-        await act.Should()
-            .ThrowAsync<AiAnalysisUnavailableException>()
-            .WithMessage("*search-ranking*");
+        (await Should.ThrowAsync<AiAnalysisUnavailableException>(act)).Message.ShouldContain(
+            "search-ranking",
+            Case.Sensitive
+        );
     }
 
     [Fact]
@@ -83,7 +90,10 @@ public sealed class AiFlagAnalyzerValidationTests
 
         Func<Task> act = () => analyzer.AnalyzeAsync(InputFlags, stalenessThresholdDays: 30);
 
-        await act.Should().ThrowAsync<AiAnalysisUnavailableException>().WithMessage("*Unknown*");
+        (await Should.ThrowAsync<AiAnalysisUnavailableException>(act)).Message.ShouldContain(
+            "Unknown",
+            Case.Sensitive
+        );
     }
 
     [Fact]
@@ -97,7 +107,7 @@ public sealed class AiFlagAnalyzerValidationTests
             stalenessThresholdDays: 30
         );
 
-        actual.Should().BeEquivalentTo(expected);
+        actual.ShouldBeEquivalentTo(expected);
     }
 
     private static AiFlagAnalyzer CreateAnalyzer(string json)

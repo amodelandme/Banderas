@@ -1,7 +1,7 @@
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Banderas.Infrastructure.Persistence;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -29,9 +29,9 @@ public sealed class VariationListConverterTests
         string json = ToProvider(input);
         IReadOnlyList<Variation> roundTripped = FromProvider(json);
 
-        roundTripped.Should().HaveCount(2);
-        roundTripped[0].Should().Be(input[0]);
-        roundTripped[1].Should().Be(input[1]);
+        roundTripped.Count.ShouldBe(2);
+        roundTripped[0].ShouldBe(input[0]);
+        roundTripped[1].ShouldBe(input[1]);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class VariationListConverterTests
 
         IReadOnlyList<Variation> roundTripped = FromProvider(ToProvider(input));
 
-        roundTripped.Should().Equal(input);
+        roundTripped.ShouldBe(input);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class VariationListConverterTests
 
         IReadOnlyList<Variation> roundTripped = FromProvider(ToProvider(input));
 
-        roundTripped.Should().Equal(input);
+        roundTripped.ShouldBe(input);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class VariationListConverterTests
 
         IReadOnlyList<Variation> roundTripped = FromProvider(ToProvider(input));
 
-        roundTripped.Should().Equal(input);
+        roundTripped.ShouldBe(input);
     }
 
     [Fact]
@@ -88,9 +88,9 @@ public sealed class VariationListConverterTests
 
         string json = ToProvider(input);
 
-        json.Should().Contain("\"key\":\"off\"");
-        json.Should().Contain("\"kind\":\"Boolean\"");
-        json.Should().Contain("\"value\":\"false\"");
+        json.ShouldContain("\"key\":\"off\"", Case.Sensitive);
+        json.ShouldContain("\"kind\":\"Boolean\"", Case.Sensitive);
+        json.ShouldContain("\"value\":\"false\"", Case.Sensitive);
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class VariationListConverterTests
         // at the converter — return empty so the domain invariant catches it.
         IReadOnlyList<Variation> result = FromProvider("null");
 
-        result.Should().BeEmpty();
+        result.ShouldBeEmpty();
     }
 
     [Fact]
@@ -111,6 +111,6 @@ public sealed class VariationListConverterTests
     {
         IReadOnlyList<Variation> result = FromProvider("[]");
 
-        result.Should().BeEmpty();
+        result.ShouldBeEmpty();
     }
 }

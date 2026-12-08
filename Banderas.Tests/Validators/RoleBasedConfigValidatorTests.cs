@@ -2,7 +2,7 @@ using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -15,7 +15,7 @@ public sealed class RoleBasedConfigValidatorTests
     [Trait("Category", "Unit")]
     public void StrategyType_ReturnsRoleBased()
     {
-        _validator.StrategyType.Should().Be(RolloutStrategy.RoleBased);
+        _validator.StrategyType.ShouldBe(RolloutStrategy.RoleBased);
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public sealed class RoleBasedConfigValidatorTests
         StrategyConfig config = _validator.Validate("""{"roles":["Admin","Editor"]}""");
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.RoleBased);
-        config.RawJson.Should().Be("""{"roles":["Admin","Editor"]}""");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.RoleBased);
+        config.RawJson.ShouldBe("""{"roles":["Admin","Editor"]}""");
     }
 
     [Theory]
@@ -39,7 +39,7 @@ public sealed class RoleBasedConfigValidatorTests
     {
         Action act = () => _validator.Validate(rawJson);
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class RoleBasedConfigValidatorTests
     {
         Action act = () => _validator.Validate("not-json");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class RoleBasedConfigValidatorTests
     {
         Action act = () => _validator.Validate("""{"percentage":50}""");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class RoleBasedConfigValidatorTests
     {
         Action act = () => _validator.Validate("""{"roles":[]}""");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -75,6 +75,6 @@ public sealed class RoleBasedConfigValidatorTests
     {
         Action act = () => _validator.Validate("""{"roles":"Admin"}""");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 }

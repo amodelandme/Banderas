@@ -1,8 +1,8 @@
 using Banderas.Application.DTOs;
 using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
-using FluentAssertions;
 using FluentValidation.Results;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -21,8 +21,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "FlagName");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "FlagName");
     }
 
     [Fact]
@@ -42,8 +42,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "FlagName");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "FlagName");
     }
 
     [Fact]
@@ -58,8 +58,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "UserId");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "UserId");
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "UserId");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "UserId");
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Environment");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Environment");
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "UserRoles");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "UserRoles");
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -154,8 +154,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "UserRoles");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "UserRoles");
     }
 
     [Fact]
@@ -177,8 +177,8 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "UserRoles[0]");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "UserRoles[0]");
     }
 
     [Fact]
@@ -198,6 +198,6 @@ public sealed class EvaluationRequestValidatorTests
         ValidationResult result = await validator.ValidateAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 }

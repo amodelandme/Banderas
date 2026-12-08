@@ -3,8 +3,8 @@ using System.Net.Http.Json;
 using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -51,10 +51,10 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         FlagResponse body = (await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions))!;
-        body.Description.Should().Be("Checkout v2 experiment");
-        body.Tags.Should().BeEquivalentTo(["squad-checkout", "release-q2"]);
+        body.Description.ShouldBe("Checkout v2 experiment");
+        body.Tags.ShouldBe(["squad-checkout", "release-q2"], ignoreOrder: true);
     }
 
     [Fact]
@@ -91,10 +91,10 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         FlagResponse body = (await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions))!;
-        body.Description.Should().BeNull();
-        body.Tags.Should().BeEmpty();
+        body.Description.ShouldBeNull();
+        body.Tags.ShouldBeEmpty();
     }
 
     [Fact]
@@ -132,9 +132,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
         FlagResponse body = (await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions))!;
-        body.Tags.Should().Equal("checkout", "release-q2");
+        body.Tags.ShouldBe(["checkout", "release-q2"], ignoreOrder: false);
     }
 
     [Fact]
@@ -172,9 +172,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
-        body.Errors.Should().ContainKey("Tags");
+        body.Errors.ShouldContainKey("Tags");
     }
 
     [Fact]
@@ -212,9 +212,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
-        body.Errors.Should().ContainKey("Description");
+        body.Errors.ShouldContainKey("Description");
     }
 
     [Fact]
@@ -253,9 +253,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         FlagResponse updated = await GetFlagAsync("preserve-tags");
-        updated.Tags.Should().BeEquivalentTo(["a", "b"]);
+        updated.Tags.ShouldBe(["a", "b"], ignoreOrder: true);
     }
 
     [Fact]
@@ -293,9 +293,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         FlagResponse updated = await GetFlagAsync("clear-tags");
-        updated.Tags.Should().BeEmpty();
+        updated.Tags.ShouldBeEmpty();
     }
 
     [Fact]
@@ -333,9 +333,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         FlagResponse updated = await GetFlagAsync("clear-description");
-        updated.Description.Should().BeNull();
+        updated.Description.ShouldBeNull();
     }
 
     [Fact]
@@ -373,9 +373,9 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             JsonOptions
         );
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         FlagResponse updated = await GetFlagAsync("replace-description");
-        updated.Description.Should().Be("new text");
+        updated.Description.ShouldBe("new text");
     }
 
     [Fact]
@@ -390,8 +390,8 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
 
         FlagResponse fetched = await GetFlagAsync("roundtrip-flag");
 
-        fetched.Description.Should().Be("Round-trip persistence check.");
-        fetched.Tags.Should().BeEquivalentTo(["squad-x", "release-q3"]);
+        fetched.Description.ShouldBe("Round-trip persistence check.");
+        fetched.Tags.ShouldBe(["squad-x", "release-q3"], ignoreOrder: true);
     }
 
     private async Task CreateFlagWithTagsAsync(
@@ -431,7 +431,7 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     private async Task CreateFlagWithDescriptionAsync(string name, string description)
@@ -466,7 +466,7 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
             payload,
             JsonOptions
         );
-        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
     }
 
     private async Task<FlagResponse> GetFlagAsync(string name)
@@ -474,7 +474,7 @@ public sealed class FlagCrudMetadataTests : IntegrationTestBase
         HttpResponseMessage response = await Client.GetAsync(
             $"/api/flags/{name}?environment=Development"
         );
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
         return (await response.Content.ReadFromJsonAsync<FlagResponse>(JsonOptions))!;
     }
 }

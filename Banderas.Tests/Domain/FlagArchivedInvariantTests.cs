@@ -3,7 +3,7 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Domain;
 
@@ -19,7 +19,7 @@ public sealed class FlagArchivedInvariantTests
 
         Action act = () => flag.UpdateName("new-name");
 
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public sealed class FlagArchivedInvariantTests
         var config = new StrategyConfig(RolloutStrategy.None, "{}");
         Action act = () => flag.Reconfigure(false, RolloutStrategy.None, config);
 
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public sealed class FlagArchivedInvariantTests
 
         Action act = () => flag.Archive();
 
-        act.Should().Throw<FlagDomainException>();
+        Should.Throw<FlagDomainException>(act);
     }
 
     [Fact]
@@ -55,7 +55,7 @@ public sealed class FlagArchivedInvariantTests
 
         flag.UpdateName("renamed-flag");
 
-        flag.Name.Should().Be("renamed-flag");
+        flag.Name.ShouldBe("renamed-flag");
     }
 
     [Fact]
@@ -67,9 +67,9 @@ public sealed class FlagArchivedInvariantTests
 
         flag.Reconfigure(false, RolloutStrategy.Percentage, config);
 
-        flag.IsEnabled.Should().BeFalse();
-        flag.StrategyType.Should().Be(RolloutStrategy.Percentage);
-        flag.StrategyConfig.RawJson.Should().Be("""{"percentage":25}""");
+        flag.IsEnabled.ShouldBeFalse();
+        flag.StrategyType.ShouldBe(RolloutStrategy.Percentage);
+        flag.StrategyConfig.RawJson.ShouldBe("""{"percentage":25}""");
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public sealed class FlagArchivedInvariantTests
 
         flag.Archive();
 
-        flag.IsArchived.Should().BeTrue();
-        flag.ArchivedAt.Should().NotBeNull();
+        flag.IsArchived.ShouldBeTrue();
+        flag.ArchivedAt.ShouldNotBeNull();
     }
 }

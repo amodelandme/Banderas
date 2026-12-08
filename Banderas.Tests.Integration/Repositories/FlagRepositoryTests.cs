@@ -2,8 +2,8 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
+using Shouldly;
 
 namespace Banderas.Tests.Integration.Repositories;
 
@@ -29,10 +29,10 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
         Flag? result = await scope.Repository.GetByNameReadOnlyAsync(flag.Name, flag.Environment);
 
         // Assert
-        result.Should().NotBeNull();
-        result!.Name.Should().Be(flag.Name);
-        result.Environment.Should().Be(flag.Environment);
-        scope.DbContext.ChangeTracker.Entries<Flag>().Should().BeEmpty();
+        result.ShouldNotBeNull();
+        result!.Name.ShouldBe(flag.Name);
+        result.Environment.ShouldBe(flag.Environment);
+        scope.DbContext.ChangeTracker.Entries<Flag>().ShouldBeEmpty();
     }
 
     [Fact]
@@ -53,8 +53,8 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             EnvironmentType.Development
         );
 
-        flagToModify.Should().NotBeNull("the flag was persisted during Arrange");
-        writeScope.DbContext.Entry(flagToModify!).State.Should().Be(EntityState.Unchanged);
+        flagToModify.ShouldNotBeNull("the flag was persisted during Arrange");
+        writeScope.DbContext.Entry(flagToModify!).State.ShouldBe(EntityState.Unchanged);
 
         flagToModify!.Reconfigure(
             isEnabled: false,
@@ -71,9 +71,9 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             EnvironmentType.Development
         );
 
-        result.Should().NotBeNull();
-        result!.Name.Should().Be(flag.Name);
-        result.IsEnabled.Should().BeFalse();
+        result.ShouldNotBeNull();
+        result!.Name.ShouldBe(flag.Name);
+        result.IsEnabled.ShouldBeFalse();
     }
 
     [Fact]
@@ -85,7 +85,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             environment: EnvironmentType.Development
         );
 
-        flag.IsArchived.Should().BeFalse();
+        flag.IsArchived.ShouldBeFalse();
 
         await writeScope.SeedAsync(flag);
 
@@ -93,7 +93,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             flag.Name,
             EnvironmentType.Development
         );
-        retrievedFlag.Should().NotBeNull();
+        retrievedFlag.ShouldNotBeNull();
 
         retrievedFlag!.Archive();
         await writeScope.DbContext.SaveChangesAsync();
@@ -103,9 +103,9 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             f.Name == retrievedFlag.Name && f.Environment == retrievedFlag.Environment
         );
 
-        result.Should().NotBeNull();
-        result!.Name.Should().Be(retrievedFlag.Name);
-        result.IsArchived.Should().BeTrue();
+        result.ShouldNotBeNull();
+        result!.Name.ShouldBe(retrievedFlag.Name);
+        result.IsArchived.ShouldBeTrue();
     }
 
     [Fact]
@@ -123,7 +123,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             EnvironmentType.Development
         );
 
-        mismatchedEnvironmentFlag.Should().BeNull();
+        mismatchedEnvironmentFlag.ShouldBeNull();
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             EnvironmentType.Development
         );
 
-        mismatchedNameFlag.Should().BeNull();
+        mismatchedNameFlag.ShouldBeNull();
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             environment: EnvironmentType.Development
         );
 
-        flag.IsArchived.Should().BeFalse();
+        flag.IsArchived.ShouldBeFalse();
 
         await writeScope.SeedAsync(flag);
 
@@ -161,7 +161,7 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             flag.Name,
             EnvironmentType.Development
         );
-        retrievedFlag.Should().NotBeNull();
+        retrievedFlag.ShouldNotBeNull();
 
         retrievedFlag!.Archive();
         await writeScope.DbContext.SaveChangesAsync();
@@ -172,14 +172,14 @@ public sealed class FlagRepositoryTests(BanderasApiFactory factory) : Integratio
             f.Name == retrievedFlag.Name && f.Environment == retrievedFlag.Environment
         );
 
-        flagToCheck.Should().NotBeNull();
-        flagToCheck.IsArchived.Should().BeTrue();
+        flagToCheck.ShouldNotBeNull();
+        flagToCheck.IsArchived.ShouldBeTrue();
 
         Flag? result = await readScope.Repository.GetByNameReadOnlyAsync(
             flagToCheck.Name,
             EnvironmentType.Development
         );
 
-        result.Should().BeNull();
+        result.ShouldBeNull();
     }
 }

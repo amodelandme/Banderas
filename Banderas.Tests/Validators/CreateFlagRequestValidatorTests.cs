@@ -1,8 +1,8 @@
 using Banderas.Application.DTOs;
 using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
-using FluentAssertions;
 using FluentValidation.Results;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -38,8 +38,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Name");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Name");
     }
 
     [Fact]
@@ -59,8 +59,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Name");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Name");
     }
 
     [Fact]
@@ -80,8 +80,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Name");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Name");
     }
 
     [Theory]
@@ -105,8 +105,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Name");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Name");
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -148,7 +148,7 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -168,8 +168,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Environment");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Environment");
     }
 
     [Theory]
@@ -186,7 +186,7 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -206,8 +206,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StrategyConfig");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "StrategyConfig");
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -247,7 +247,7 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -267,8 +267,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StrategyConfig");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "StrategyConfig");
     }
 
     [Fact]
@@ -288,8 +288,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StrategyConfig");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "StrategyConfig");
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -329,8 +329,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StrategyConfig");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "StrategyConfig");
     }
 
     [Fact]
@@ -350,8 +350,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StrategyConfig");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "StrategyConfig");
     }
 
     [Fact]
@@ -373,8 +373,8 @@ public sealed class CreateFlagRequestValidatorTests
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
         // Assert
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "StrategyConfig");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "StrategyConfig");
     }
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -396,8 +396,8 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Description");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Description");
     }
 
     [Fact]
@@ -408,7 +408,7 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -422,7 +422,7 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -436,8 +436,8 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName == "Tags");
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Tags");
     }
 
     [Fact]
@@ -448,8 +448,8 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName.StartsWith("Tags"));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName.StartsWith("Tags"));
     }
 
     [Theory]
@@ -464,8 +464,8 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeFalse();
-        result.Errors.Should().Contain(e => e.PropertyName.StartsWith("Tags"));
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName.StartsWith("Tags"));
     }
 
     [Theory]
@@ -482,7 +482,7 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -493,7 +493,7 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     [Fact]
@@ -504,7 +504,7 @@ public sealed class CreateFlagRequestValidatorTests
 
         ValidationResult result = await _validator.ValidateWithDefaultsAsync(request);
 
-        result.IsValid.Should().BeTrue();
+        result.IsValid.ShouldBeTrue();
     }
 
     private static CreateFlagRequest NewRequest() =>

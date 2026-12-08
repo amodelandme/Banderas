@@ -1,10 +1,10 @@
 using Banderas.Infrastructure.Persistence;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using Shouldly;
 using Testcontainers.PostgreSql;
 
 namespace Banderas.Tests.Integration;
@@ -100,10 +100,12 @@ public sealed class MigrationBackfillTests : IAsyncLifetime
             {
                 cmd.Parameters.AddWithValue("id", legacyId);
                 object? value = await cmd.ExecuteScalarAsync();
-                value.Should().NotBeNull();
+                value.ShouldNotBeNull();
                 string json = value!.ToString()!;
-                json.Should().Contain("\"key\": \"off\"").And.Contain("\"value\": \"false\"");
-                json.Should().Contain("\"key\": \"on\"").And.Contain("\"value\": \"true\"");
+                json.ShouldContain("\"key\": \"off\"", Case.Sensitive);
+                json.ShouldContain("\"value\": \"false\"", Case.Sensitive);
+                json.ShouldContain("\"key\": \"on\"", Case.Sensitive);
+                json.ShouldContain("\"value\": \"true\"", Case.Sensitive);
             }
 
             // Assert: column is NOT NULL.
@@ -118,7 +120,7 @@ public sealed class MigrationBackfillTests : IAsyncLifetime
             )
             {
                 object? nullable = await cmd.ExecuteScalarAsync();
-                nullable.Should().Be("NO");
+                nullable.ShouldBe("NO");
             }
 
             // Assert: no permanent SQL default remains.
@@ -133,9 +135,9 @@ public sealed class MigrationBackfillTests : IAsyncLifetime
             )
             {
                 object? def = await cmd.ExecuteScalarAsync();
-                (def == null || def is DBNull)
-                    .Should()
-                    .BeTrue("SQL-level default must be dropped after backfill (DD-6).");
+                (def == null || def is DBNull).ShouldBeTrue(
+                    "SQL-level default must be dropped after backfill (DD-6)."
+                );
             }
         }
     }
@@ -167,6 +169,6 @@ public sealed class MigrationBackfillTests : IAsyncLifetime
             conn
         );
         object? result = await cmd.ExecuteScalarAsync();
-        result.Should().BeNull("Down() must drop the Variations column cleanly.");
+        result.ShouldBeNull("Down() must drop the Variations column cleanly.");
     }
 }

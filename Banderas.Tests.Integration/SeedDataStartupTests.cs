@@ -3,9 +3,9 @@ using Banderas.Domain.Enums;
 using Banderas.Infrastructure.Persistence;
 using Banderas.Infrastructure.Seeding;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -31,18 +31,20 @@ public sealed class SeedDataStartupTests
                 .ThenBy(f => f.Name)
                 .ToListAsync();
 
-            seededFlags.Should().HaveCount(6);
+            seededFlags.Count.ShouldBe(6);
             seededFlags
                 .Select(flag => (flag.Name, flag.Environment))
-                .Should()
-                .BeEquivalentTo([
-                    ("beta-features", EnvironmentType.Development),
-                    ("dark-mode", EnvironmentType.Development),
-                    ("maintenance-mode", EnvironmentType.Development),
-                    ("new-dashboard", EnvironmentType.Development),
-                    ("dark-mode", EnvironmentType.Staging),
-                    ("new-dashboard", EnvironmentType.Staging),
-                ]);
+                .ShouldBe(
+                    [
+                        ("beta-features", EnvironmentType.Development),
+                        ("dark-mode", EnvironmentType.Development),
+                        ("maintenance-mode", EnvironmentType.Development),
+                        ("new-dashboard", EnvironmentType.Development),
+                        ("dark-mode", EnvironmentType.Staging),
+                        ("new-dashboard", EnvironmentType.Staging),
+                    ],
+                    ignoreOrder: true
+                );
         }
         finally
         {
@@ -81,17 +83,17 @@ public sealed class SeedDataStartupTests
                     f.Name == "manual-only" && f.Environment == EnvironmentType.Production
                 );
 
-            survivor.Should().NotBeNull();
+            survivor.ShouldNotBeNull();
 
             int seededCount = await dbContext
                 .Flags.Where(f => EF.Property<bool>(f, "IsSeeded"))
                 .CountAsync();
-            seededCount.Should().Be(6);
+            seededCount.ShouldBe(6);
 
             int manualCount = await dbContext
                 .Flags.Where(f => !EF.Property<bool>(f, "IsSeeded"))
                 .CountAsync();
-            manualCount.Should().Be(1);
+            manualCount.ShouldBe(1);
         }
         finally
         {

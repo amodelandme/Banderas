@@ -5,10 +5,9 @@ using Banderas.Domain.Interfaces;
 using Banderas.Infrastructure.Persistence;
 using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
-using FluentAssertions.Specialized;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -63,8 +62,7 @@ public sealed class FlagConcurrencyTokenTests : IntegrationTestBase
 
         // Assert — repository surfaces concurrency conflict as a domain exception.
         Func<Task> act = async () => await repoB.SaveChangesAsync();
-        ExceptionAssertions<FlagConcurrencyException> thrown = await act.Should()
-            .ThrowAsync<FlagConcurrencyException>();
-        thrown.Which.StatusCode.Should().Be(StatusCodes.Status409Conflict);
+        FlagConcurrencyException thrown = await Should.ThrowAsync<FlagConcurrencyException>(act);
+        thrown.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
     }
 }

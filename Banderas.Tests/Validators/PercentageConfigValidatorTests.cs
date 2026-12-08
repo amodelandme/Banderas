@@ -2,7 +2,7 @@ using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -15,7 +15,7 @@ public sealed class PercentageConfigValidatorTests
     [Trait("Category", "Unit")]
     public void StrategyType_ReturnsPercentage()
     {
-        _validator.StrategyType.Should().Be(RolloutStrategy.Percentage);
+        _validator.StrategyType.ShouldBe(RolloutStrategy.Percentage);
     }
 
     [Fact]
@@ -26,8 +26,8 @@ public sealed class PercentageConfigValidatorTests
         StrategyConfig config = _validator.Validate("""{"percentage":50}""");
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.Percentage);
-        config.RawJson.Should().Be("""{"percentage":50}""");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.Percentage);
+        config.RawJson.ShouldBe("""{"percentage":50}""");
     }
 
     [Theory]
@@ -41,7 +41,7 @@ public sealed class PercentageConfigValidatorTests
         Action act = () => _validator.Validate(rawJson);
 
         // Assert
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class PercentageConfigValidatorTests
         Action act = () => _validator.Validate("not-json");
 
         // Assert
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -63,7 +63,7 @@ public sealed class PercentageConfigValidatorTests
         Action act = () => _validator.Validate("""{"rollout":50}""");
 
         // Assert
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Theory]
@@ -77,7 +77,7 @@ public sealed class PercentageConfigValidatorTests
         Action act = () => _validator.Validate($$$"""{"percentage":{{{percentage}}}}""");
 
         // Assert
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Theory]
@@ -90,6 +90,6 @@ public sealed class PercentageConfigValidatorTests
         StrategyConfig config = _validator.Validate($$$"""{"percentage":{{{percentage}}}}""");
 
         // Assert
-        config.ValidatedFor.Should().Be(RolloutStrategy.Percentage);
+        config.ValidatedFor.ShouldBe(RolloutStrategy.Percentage);
     }
 }

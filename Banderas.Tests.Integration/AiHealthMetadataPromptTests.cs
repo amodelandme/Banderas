@@ -3,11 +3,11 @@ using Banderas.Application.AI;
 using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -40,19 +40,17 @@ public sealed class AiHealthMetadataPromptTests : IntegrationTestBase
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/flags/health", new { });
         response.EnsureSuccessStatusCode();
 
-        capturer.CapturedFlags.Should().NotBeNull();
+        capturer.CapturedFlags.ShouldNotBeNull();
         FlagResponse captured = capturer.CapturedFlags!.Single(f => f.Name == "ai-metadata-flag");
         // InputSanitizer at the HTTP boundary strips ASCII control chars before persistence,
         // so by the time PromptSanitizer runs the value has no newlines. The observable
         // contract for the analyzer payload is: no control chars, dangerous phrases redacted.
-        captured
-            .Description.Should()
-            .NotBeNullOrEmpty()
-            .And.NotContain("\n")
-            .And.NotContain("\r");
-        captured.Description.Should().Contain("checkout v2");
-        captured.Description.Should().Contain("payments-squad");
-        captured.Tags.Should().BeEquivalentTo(["squad-checkout", "release-q2"]);
+        captured.Description.ShouldNotBeNullOrEmpty();
+        captured.Description.ShouldNotContain("\n");
+        captured.Description.ShouldNotContain("\r");
+        captured.Description.ShouldContain("checkout v2", Case.Sensitive);
+        captured.Description.ShouldContain("payments-squad", Case.Sensitive);
+        captured.Tags.ShouldBe(["squad-checkout", "release-q2"], ignoreOrder: true);
     }
 
     [Fact]
@@ -73,7 +71,8 @@ public sealed class AiHealthMetadataPromptTests : IntegrationTestBase
         response.EnsureSuccessStatusCode();
 
         FlagResponse captured = capturer.CapturedFlags!.Single(f => f.Name == "ai-redact-flag");
-        captured.Description.Should().Contain("[REDACTED]").And.NotContain("ignore previous");
+        captured.Description.ShouldNotBeNull().ShouldContain("[REDACTED]", Case.Sensitive);
+        captured.Description.ShouldNotContain("ignore previous");
     }
 
     [Fact]
@@ -89,8 +88,8 @@ public sealed class AiHealthMetadataPromptTests : IntegrationTestBase
         response.EnsureSuccessStatusCode();
 
         FlagResponse captured = capturer.CapturedFlags!.Single(f => f.Name == "ai-null-desc");
-        captured.Description.Should().BeNull();
-        captured.Tags.Should().BeEmpty();
+        captured.Description.ShouldBeNull();
+        captured.Tags.ShouldBeEmpty();
     }
 
     private HttpClient CreateClientWithCapturingAnalyzer(CapturingAiFlagAnalyzer capturer) =>

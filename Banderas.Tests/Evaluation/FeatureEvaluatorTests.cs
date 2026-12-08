@@ -5,7 +5,7 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.Interfaces;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Helpers;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Evaluation;
 
@@ -32,7 +32,7 @@ public sealed class FeatureEvaluatorTests
         bool result = evaluator.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -60,7 +60,7 @@ public sealed class FeatureEvaluatorTests
         bool result = evaluator.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class FeatureEvaluatorTests
         bool result = evaluator.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeTrue();
+        result.ShouldBeTrue();
     }
 
     [Fact]
@@ -111,6 +111,6 @@ public sealed class FeatureEvaluatorTests
         bool result = evaluator.Evaluate(flag, context);
 
         // Assert
-        result.Should().BeFalse();
+        result.ShouldBeFalse();
     }
 }

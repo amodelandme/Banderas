@@ -4,11 +4,11 @@ using Banderas.Application.DTOs;
 using Banderas.Domain.Enums;
 using Banderas.Infrastructure.AI;
 using Banderas.Tests.Integration.Fixtures;
-using FluentAssertions;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Shouldly;
 
 namespace Banderas.Tests.Integration;
 
@@ -76,15 +76,15 @@ public sealed class AiHealthVariationsPromptTests : IntegrationTestBase
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/flags/health", new { });
         response.EnsureSuccessStatusCode();
 
-        capturer.CapturedFlags.Should().NotBeNull();
+        capturer.CapturedFlags.ShouldNotBeNull();
         FlagResponse captured = capturer.CapturedFlags!.Single(f => f.Name == "ai-variations-flag");
 
-        captured.Variations.Should().HaveCount(3);
-        captured.Variations[0].Key.Should().Be("low");
-        captured.Variations[0].Kind.Should().Be("Number");
-        captured.Variations[0].Value.Should().Be("0");
-        captured.Variations[2].Key.Should().Be("high");
-        captured.Variations[2].Value.Should().Be("100");
+        captured.Variations.Count.ShouldBe(3);
+        captured.Variations[0].Key.ShouldBe("low");
+        captured.Variations[0].Kind.ShouldBe("Number");
+        captured.Variations[0].Value.ShouldBe("0");
+        captured.Variations[2].Key.ShouldBe("high");
+        captured.Variations[2].Value.ShouldBe("100");
     }
 
     [Fact]
@@ -135,7 +135,8 @@ public sealed class AiHealthVariationsPromptTests : IntegrationTestBase
             f.Name == "ai-redact-variation"
         );
         VariationResponse unsafeVariation = captured.Variations.Single(v => v.Key == "unsafe");
-        unsafeVariation.Value.Should().Contain("[REDACTED]").And.NotContain("ignore previous");
+        unsafeVariation.Value.ShouldContain("[REDACTED]", Case.Sensitive);
+        unsafeVariation.Value.ShouldNotContain("ignore previous");
     }
 
     [Fact]
@@ -167,21 +168,19 @@ public sealed class AiHealthVariationsPromptTests : IntegrationTestBase
 
         string prompt = AiFlagAnalyzer.BuildPrompt([flag], stalenessThresholdDays: 30);
 
-        prompt.Should().Contain("\"Variations\"");
-        prompt.Should().Contain("\"Key\":\"off\"");
-        prompt.Should().Contain("\"Kind\":\"Boolean\"");
-        prompt.Should().Contain("\"Value\":\"false\"");
-        prompt.Should().Contain("\"Key\":\"beta\"");
+        prompt.ShouldContain("\"Variations\"", Case.Sensitive);
+        prompt.ShouldContain("\"Key\":\"off\"", Case.Sensitive);
+        prompt.ShouldContain("\"Kind\":\"Boolean\"", Case.Sensitive);
+        prompt.ShouldContain("\"Value\":\"false\"", Case.Sensitive);
+        prompt.ShouldContain("\"Key\":\"beta\"", Case.Sensitive);
     }
 
     [Fact]
     [Trait("Category", "Unit")]
     public void SystemPrompt_IncludesVariationsInertDataDeclaration()
     {
-        AiFlagAnalyzer
-            .SystemPromptForTesting.Should()
-            .Contain("variations")
-            .And.Contain("configuration data");
+        AiFlagAnalyzer.SystemPromptForTesting.ShouldContain("variations", Case.Sensitive);
+        AiFlagAnalyzer.SystemPromptForTesting.ShouldContain("configuration data", Case.Sensitive);
     }
 
     private HttpClient CreateClientWithCapturingAnalyzer(CapturingAiFlagAnalyzer capturer) =>

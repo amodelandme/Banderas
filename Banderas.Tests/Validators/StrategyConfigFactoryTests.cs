@@ -2,7 +2,7 @@ using Banderas.Application.Validators;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
-using FluentAssertions;
+using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
@@ -24,8 +24,8 @@ public sealed class StrategyConfigFactoryTests
             """{"percentage":50}"""
         );
 
-        config.ValidatedFor.Should().Be(RolloutStrategy.Percentage);
-        config.RawJson.Should().Be("""{"percentage":50}""");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.Percentage);
+        config.RawJson.ShouldBe("""{"percentage":50}""");
     }
 
     [Fact]
@@ -37,8 +37,8 @@ public sealed class StrategyConfigFactoryTests
             """{"roles":["Admin"]}"""
         );
 
-        config.ValidatedFor.Should().Be(RolloutStrategy.RoleBased);
-        config.RawJson.Should().Be("""{"roles":["Admin"]}""");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.RoleBased);
+        config.RawJson.ShouldBe("""{"roles":["Admin"]}""");
     }
 
     [Fact]
@@ -47,8 +47,8 @@ public sealed class StrategyConfigFactoryTests
     {
         StrategyConfig config = _factory.Create(RolloutStrategy.None, null);
 
-        config.ValidatedFor.Should().Be(RolloutStrategy.None);
-        config.RawJson.Should().Be("{}");
+        config.ValidatedFor.ShouldBe(RolloutStrategy.None);
+        config.RawJson.ShouldBe("{}");
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class StrategyConfigFactoryTests
     {
         Action act = () => _factory.Create(RolloutStrategy.Percentage, """{"roles":["Admin"]}""");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -66,7 +66,7 @@ public sealed class StrategyConfigFactoryTests
     {
         Action act = () => _factory.Create(RolloutStrategy.RoleBased, """{"percentage":50}""");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public sealed class StrategyConfigFactoryTests
     {
         Action act = () => _factory.Create(RolloutStrategy.None, """{"percentage":50}""");
 
-        act.Should().Throw<BanderasValidationException>();
+        Should.Throw<BanderasValidationException>(act);
     }
 
     [Fact]
@@ -87,6 +87,6 @@ public sealed class StrategyConfigFactoryTests
 
         Action act = () => emptyFactory.Create(RolloutStrategy.Percentage, """{"percentage":50}""");
 
-        act.Should().Throw<InvalidOperationException>();
+        Should.Throw<InvalidOperationException>(act);
     }
 }
