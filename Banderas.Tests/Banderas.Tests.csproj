@@ -20,7 +20,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Golden test vectors for the frozen bucketing formula (ADR-0006), read by BucketingGoldenVectorTests. -->
+    <None
+      Include="EvaluationEngine\bucketing-golden-vectors.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Banderas.Application\Banderas.Application.csproj" />
     <ProjectReference Include="..\Banderas.Domain\Banderas.Domain.csproj" />
+    <ProjectReference Include="..\Banderas.Evaluation\Banderas.Evaluation.csproj" />
   </ItemGroup>
 </Project>

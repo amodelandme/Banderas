@@ -270,6 +270,9 @@
       },
       "banderas.domain": {
         "type": "Project"
+      },
+      "banderas.evaluation": {
+        "type": "Project"
       }
     }
   }

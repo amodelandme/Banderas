@@ -1,0 +1,132 @@
+{
+  "formatVersion": 1,
+  "description": "Golden test vectors for the Banderas bucketing formula (ADR-0006). See README.md in this folder.",
+  "vectors": [
+    {
+      "description": "simple key and user ID",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "user-123",
+      "bucket": 9028
+    },
+    {
+      "description": "same inputs, different salt",
+      "flagKey": "new-dashboard",
+      "salt": "00000000000000000000000000000000",
+      "userId": "user-123",
+      "bucket": 8215
+    },
+    {
+      "description": "same inputs, all-f salt",
+      "flagKey": "new-dashboard",
+      "salt": "ffffffffffffffffffffffffffffffff",
+      "userId": "user-123",
+      "bucket": 885
+    },
+    {
+      "description": "Key with dots, hyphens and underscores",
+      "flagKey": "checkout.v2-beta_flow",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "user-123",
+      "bucket": 2710
+    },
+    {
+      "description": "100-character Key",
+      "flagKey": "checkout-v2.checkout-v2.checkout-v2.checkout-v2.checkout-v2.checkout-v2.checkout-v2.checkout-v2.chec",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "user-123",
+      "bucket": 3370
+    },
+    {
+      "description": "user ID of 0",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "0",
+      "bucket": 6794
+    },
+    {
+      "description": "user ID of a single space",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": " ",
+      "bucket": 8291
+    },
+    {
+      "description": "non-ASCII user ID, 2-byte UTF-8 (Latin)",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "José.Müller",
+      "bucket": 2703
+    },
+    {
+      "description": "non-ASCII user ID, 3-byte UTF-8 (CJK)",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "用户-七",
+      "bucket": 9202
+    },
+    {
+      "description": "non-ASCII user ID, 4-byte UTF-8 (emoji)",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "user-🚩",
+      "bucket": 2039
+    },
+    {
+      "description": "user ID containing one colon",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "tenant:42",
+      "bucket": 8434
+    },
+    {
+      "description": "user ID containing several colons",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "a:b::c:",
+      "bucket": 5631
+    },
+    {
+      "description": "user ID that is a GUID",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
+      "bucket": 5146
+    },
+    {
+      "description": "user ID that is an email address",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "jane.doe@example.com",
+      "bucket": 5511
+    },
+    {
+      "description": "very long user ID (1,024 characters)",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "u0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde",
+      "bucket": 4771
+    },
+    {
+      "description": "user ID differs only by case (lowercase)",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "alice",
+      "bucket": 8192
+    },
+    {
+      "description": "user ID differs only by case (uppercase)",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "ALICE",
+      "bucket": 6010
+    },
+    {
+      "description": "user ID with leading and trailing whitespace is hashed as given",
+      "flagKey": "new-dashboard",
+      "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+      "userId": "  alice  ",
+      "bucket": 4428
+    }
+  ]
+}

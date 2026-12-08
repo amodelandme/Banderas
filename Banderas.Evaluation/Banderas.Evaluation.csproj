@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The shared evaluation engine (ADR-0005). The server uses it now and the SDK will in Phase 5,
+    so it depends only on the BCL: no NuGet packages and no reference to the other Banderas projects.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
