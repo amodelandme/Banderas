@@ -247,6 +247,20 @@ public sealed class EvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_WhenFlagIsOnAndOffVariationIsNotInTheMenu_ReturnsParseError()
+    {
+        // A broken Off Variation shows up while the Flag is on, not first when someone hits the kill switch.
+        Ruleset ruleset = TestRulesets.With(
+            TestRulesets.Flag("checkout", isOn: true, offVariation: "blue")
+        );
+
+        ShouldBeError(
+            Evaluator.Evaluate(ruleset, "checkout", AnyUser),
+            EvaluationErrorCode.ParseError
+        );
+    }
+
+    [Fact]
     public void Evaluate_WhenRolloutIsInvalidAndHasNoUserId_ReportsParseErrorFirst()
     {
         Ruleset ruleset = TestRulesets.With(

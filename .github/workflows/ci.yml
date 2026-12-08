@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches:
+      - 'feat/**' # the prefix CLAUDE.md uses for ticket branches
       - 'feature/**'
       - 'fix/**'
       - 'refactor/**'

@@ -10,8 +10,8 @@ public static class Evaluator
     /// or an invalid rollout each give an <see cref="EvaluationDetail"/> with the matching Reason.
     /// </summary>
     /// <remarks>
-    /// Order of checks: Key not in the Ruleset (FlagNotFound); Flag off (Disabled, or ParseError when the
-    /// Off Variation isn't in the menu); rollout missing, invalid or serving a Variation not in the menu,
+    /// Order of checks: Key not in the Ruleset (FlagNotFound); Off Variation not in the menu, whether the
+    /// Flag is on or off (ParseError); Flag off (Disabled); rollout missing, invalid or serving a Variation not in the menu,
     /// or a percentage rollout on a Flag without a salt (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides.
     /// On every Error there is no Variation and no value: the caller applies its Default Value.
     /// </remarks>
@@ -35,16 +35,20 @@ public static class Evaluator
             );
         }
 
+        // Checked whether the Flag is on or off, so a broken Off Variation surfaces before the kill switch is used.
+        RulesetVariation? off = FindVariation(flag, flag.OffVariation);
+        if (off is null)
+        {
+            return EvaluationDetail.Failed(
+                flagKey,
+                EvaluationErrorCode.ParseError,
+                $"The Off Variation '{flag.OffVariation}' isn't in the Flag's menu."
+            );
+        }
+
         if (!flag.IsOn)
         {
-            RulesetVariation? off = FindVariation(flag, flag.OffVariation);
-            return off is null
-                ? EvaluationDetail.Failed(
-                    flagKey,
-                    EvaluationErrorCode.ParseError,
-                    $"The Off Variation '{flag.OffVariation}' isn't in the Flag's menu."
-                )
-                : EvaluationDetail.Served(flagKey, off, EvaluationReason.Disabled);
+            return EvaluationDetail.Served(flagKey, off, EvaluationReason.Disabled);
         }
 
         IEnumerable<string> menu = (flag.Variations ?? [])
