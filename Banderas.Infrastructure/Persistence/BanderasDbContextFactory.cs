@@ -1,3 +1,4 @@
+using Banderas.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
@@ -15,6 +16,8 @@ public sealed class BanderasDbContextFactory : IDesignTimeDbContextFactory<Bande
                 .UseNpgsql(
                     "Host=localhost;Port=5432;Database=featureflags;Username=postgres;Password=postgres"
                 )
+                // `dotnet ef database update` runs the sync seeding delegate with these options.
+                .UseDefaultProjectSeeding()
                 .Options;
 
         return new BanderasDbContext(options);

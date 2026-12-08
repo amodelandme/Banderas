@@ -23,7 +23,9 @@ public static class DependencyInjection
     )
     {
         services.AddDbContext<BanderasDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
+            options
+                .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
+                .UseDefaultProjectSeeding()
         );
 
         services.AddScoped<IBanderasRepository, BanderasRepository>();

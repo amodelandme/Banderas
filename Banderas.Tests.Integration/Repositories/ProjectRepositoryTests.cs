@@ -1,10 +1,7 @@
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.Interfaces;
-using Banderas.Infrastructure.Seeding;
 using Banderas.Tests.Integration.Fixtures;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
 using Environment = Banderas.Domain.Entities.Environment;
 
@@ -24,9 +21,8 @@ public sealed class ProjectRepositoryTests(BanderasApiFactory factory)
     [Fact]
     public async Task SaveChanges_WhenProjectKeyIsTaken_ThrowsDuplicateProjectKeyAsync()
     {
-        using IServiceScope scope = _factory.Services.CreateScope();
-        IProjectRepository repository =
-            scope.ServiceProvider.GetRequiredService<IProjectRepository>();
+        using var scope = new RepositoryScope(_factory.Services);
+        IProjectRepository repository = scope.Projects;
 
         await repository.AddAsync(new Project("default", "Racing Duplicate"));
 
@@ -40,9 +36,8 @@ public sealed class ProjectRepositoryTests(BanderasApiFactory factory)
     [Fact]
     public async Task SaveChanges_WhenEnvironmentKeyIsTakenInProject_ThrowsDuplicateEnvironmentKeyAsync()
     {
-        using IServiceScope scope = _factory.Services.CreateScope();
-        IProjectRepository repository =
-            scope.ServiceProvider.GetRequiredService<IProjectRepository>();
+        using var scope = new RepositoryScope(_factory.Services);
+        IProjectRepository repository = scope.Projects;
         Project project = (await repository.GetByKeyAsync("default"))!;
 
         await repository.AddEnvironmentAsync(new Environment(project, "staging", "Staging", false));
@@ -53,30 +48,5 @@ public sealed class ProjectRepositoryTests(BanderasApiFactory factory)
             );
         ex.Message.ShouldContain("'default'", Case.Sensitive);
         ex.Message.ShouldContain("'staging'", Case.Sensitive);
-    }
-
-    [Fact]
-    public async Task Seeder_RunTwice_KeepsOneDefaultProjectWithThreeEnvironmentsAsync()
-    {
-        using IServiceScope seederScope = _factory.Services.CreateScope();
-        DatabaseSeeder seeder = seederScope.ServiceProvider.GetRequiredService<DatabaseSeeder>();
-
-        await seeder.SeedAsync(reset: false);
-        await seeder.SeedAsync(reset: true);
-
-        using var repositories = new RepositoryScope(_factory.Services);
-        List<Project> projects = await repositories.DbContext.Projects.ToListAsync();
-        projects.Select(p => (p.Key, p.Name)).ShouldBe([("default", "Default")]);
-
-        List<Environment> environments = await repositories
-            .DbContext.Environments.OrderBy(e => e.Key)
-            .ToListAsync();
-        environments
-            .Select(e => (e.Key, e.Name, e.IsProduction))
-            .ShouldBe([
-                ("development", "Development", false),
-                ("production", "Production", true),
-                ("staging", "Staging", false),
-            ]);
     }
 }

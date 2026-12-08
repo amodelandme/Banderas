@@ -1,4 +1,3 @@
-using Banderas.Application.Validators;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
@@ -37,17 +36,6 @@ public sealed class DatabaseSeeder(BanderasDbContext db, ILogger<DatabaseSeeder>
             new("mid", VariationKind.Number, "50"),
             new("high", VariationKind.Number, "100"),
         ];
-
-    /// <summary>
-    /// The default Project and its Environments (key, Name, is production). Only
-    /// <c>production</c> is marked as production.
-    /// </summary>
-    private static readonly (string Key, string Name, bool IsProduction)[] DefaultEnvironments =
-    [
-        ("development", "Development", false),
-        ("staging", "Staging", false),
-        ("production", "Production", true),
-    ];
 
     private static readonly SeedRecord[] SeedManifest =
     [
@@ -115,8 +103,6 @@ public sealed class DatabaseSeeder(BanderasDbContext db, ILogger<DatabaseSeeder>
 
     public async Task SeedAsync(bool reset, CancellationToken ct = default)
     {
-        await SeedDefaultProjectAsync(ct);
-
         if (reset)
         {
             await ResetSeedAsync(ct);
@@ -125,57 +111,6 @@ public sealed class DatabaseSeeder(BanderasDbContext db, ILogger<DatabaseSeeder>
 
         await SeedMissingAsync(ct);
     }
-
-    /// <summary>
-    /// Creates the default Project and its three Environments where they don't exist. Never deletes
-    /// or changes existing ones, even on reset. Input goes through <see cref="InputSanitizer"/>
-    /// because the seeder is a non-HTTP input surface.
-    /// </summary>
-    private async Task SeedDefaultProjectAsync(CancellationToken ct)
-    {
-        string projectKey = Clean(Project.DefaultKey);
-        Project? project = await db.Projects.FirstOrDefaultAsync(p => p.Key == projectKey, ct);
-        if (project is null)
-        {
-            project = new Project(projectKey, Clean("Default"));
-            await db.Projects.AddAsync(project, ct);
-        }
-
-        Guid projectId = project.Id;
-        List<string> existing = await db
-            .Environments.Where(e => e.ProjectId == projectId)
-            .Select(e => e.Key)
-            .ToListAsync(ct);
-
-        int insertedCount = 0;
-        foreach ((string key, string name, bool isProduction) in DefaultEnvironments)
-        {
-            if (existing.Contains(Clean(key)))
-            {
-                continue;
-            }
-
-            await db.Environments.AddAsync(
-                new Domain.Entities.Environment(project, Clean(key), Clean(name), isProduction),
-                ct
-            );
-            insertedCount++;
-        }
-
-        if (db.ChangeTracker.HasChanges())
-        {
-            await db.SaveChangesAsync(ct);
-            if (logger.IsEnabled(LogLevel.Information))
-            {
-                logger.LogInformation(
-                    "Seeded the default Project and {Count} Environment(s).",
-                    insertedCount
-                );
-            }
-        }
-    }
-
-    private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 
     private async Task SeedMissingAsync(CancellationToken ct)
     {
