@@ -65,7 +65,7 @@ public abstract record Rollout
         List<string> errors = [.. rollout.Validate()];
         return errors.Count == 0
             ? RolloutParseResult.Valid(rollout)
-            : new RolloutParseResult(null, errors);
+            : RolloutParseResult.Invalid(errors);
     }
 
     /// <summary>
@@ -92,13 +92,20 @@ public abstract record Rollout
                     $"The rollout serves Variation '{key}', which isn't in the Flag's menu."
                 ),
         ];
-        return errors.Count == 0 ? result : new RolloutParseResult(null, errors);
+        return errors.Count == 0 ? result : RolloutParseResult.Invalid(errors);
     }
 
     /// <summary>Serializes this rollout as a JSON document with its <c>type</c> discriminator.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, SerializerOptions);
 
     private protected abstract IEnumerable<string> Validate();
+
+    /// <summary>Validates the <c>variation</c> and <c>otherwise</c> fields of a two-way rollout.</summary>
+    private protected static IEnumerable<string> ValidateVariations(
+        string? variation,
+        string? otherwise
+    ) =>
+        ValidateVariation(variation, "variation").Concat(ValidateVariation(otherwise, "otherwise"));
 
     private protected static IEnumerable<string> ValidateVariation(string? key, string field)
     {
@@ -153,12 +160,7 @@ public sealed record PercentageRollout(
             yield return $"'percentage' allows at most two decimal places, but it is {Percentage}.";
         }
 
-        foreach (string error in ValidateVariation(Variation, "variation"))
-        {
-            yield return error;
-        }
-
-        foreach (string error in ValidateVariation(Otherwise, "otherwise"))
+        foreach (string error in ValidateVariations(Variation, Otherwise))
         {
             yield return error;
         }
@@ -202,12 +204,7 @@ public sealed record RolesRollout(
             yield return "'roles' can't contain an empty role.";
         }
 
-        foreach (string error in ValidateVariation(Variation, "variation"))
-        {
-            yield return error;
-        }
-
-        foreach (string error in ValidateVariation(Otherwise, "otherwise"))
+        foreach (string error in ValidateVariations(Variation, Otherwise))
         {
             yield return error;
         }
@@ -225,4 +222,6 @@ public sealed record RolloutParseResult(Rollout? Rollout, IReadOnlyList<string> 
     internal static RolloutParseResult Valid(Rollout rollout) => new(rollout, []);
 
     internal static RolloutParseResult Invalid(string error) => new(null, [error]);
+
+    internal static RolloutParseResult Invalid(IReadOnlyList<string> errors) => new(null, errors);
 }

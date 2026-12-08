@@ -293,6 +293,27 @@ public sealed class EvaluatorTests
         detail.Value.ShouldBe("250");
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Evaluate_WhenPercentageFlagHasNoSalt_ReturnsParseErrorInsteadOfThrowing(
+        string? salt
+    )
+    {
+        Ruleset ruleset = TestRulesets.With(
+            TestRulesets.Flag(
+                DashboardKey,
+                rollout: """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}""",
+                salt: salt!
+            )
+        );
+
+        ShouldBeError(
+            Evaluator.Evaluate(ruleset, DashboardKey, new("user-123")),
+            EvaluationErrorCode.ParseError
+        );
+    }
+
     private static void ShouldBeError(EvaluationDetail detail, EvaluationErrorCode code)
     {
         detail.Reason.ShouldBe(EvaluationReason.Error);

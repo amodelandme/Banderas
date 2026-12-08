@@ -11,8 +11,8 @@ public static class Evaluator
     /// </summary>
     /// <remarks>
     /// Order of checks: Key not in the Ruleset (FlagNotFound); Flag off (Disabled, or ParseError when the
-    /// Off Variation isn't in the menu); rollout missing, invalid or serving a Variation not in the menu
-    /// (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides.
+    /// Off Variation isn't in the menu); rollout missing, invalid or serving a Variation not in the menu,
+    /// or a percentage rollout on a Flag without a salt (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides.
     /// On every Error there is no Variation and no value: the caller applies its Default Value.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -57,6 +57,16 @@ public static class Evaluator
                 flagKey,
                 EvaluationErrorCode.ParseError,
                 string.Join(" ", parsed.Errors)
+            );
+        }
+
+        // The salt is part of the Flag's config: without one, Bucketing has nothing to hash.
+        if (parsed.Rollout is PercentageRollout && string.IsNullOrEmpty(flag.Salt))
+        {
+            return EvaluationDetail.Failed(
+                flagKey,
+                EvaluationErrorCode.ParseError,
+                "A percentage rollout needs the Flag's salt, and it has none."
             );
         }
 
