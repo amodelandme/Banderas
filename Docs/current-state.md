@@ -39,9 +39,15 @@ Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
   Project, with configs in `development` and `staging` that cover `everyone`, `percentage`,
   `roles` and an off config. `SEED_RESET=true` restores them (provenance: `IsSeeded` on
   `flag_definitions`). The old-model seed rows stay until #94.
+- #92 — AI health analysis for one Project on `POST /api/v1/projects/{project}/health-analysis`.
+  `IFlagHealthService` sends each non-archived Flag's definition and its config in every
+  Environment to `IAiFlagAnalyzer.AnalyzeProjectAsync`, every operator-written field through
+  `IPromptSanitizer` first (rollout JSON included, never `InputSanitizer`). Assessments name the
+  Flag by Key. A Project with no Flags gets no assessments, without calling the AI.
 
-The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve traffic until
-#94 removes them (expand–contract).
+The old `/api/flags`, `/api/flags/health` and `/api/evaluate` routes, the old
+`IAiFlagAnalyzer.AnalyzeAsync` and the `Flag` model still serve traffic until #94 removes them
+(expand–contract).
 
 ---
 
@@ -49,11 +55,9 @@ The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve
 
 Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
 
-1. **#92** — AI health analysis for one Project. Unblocked.
-2. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; independent, slot it in
-   any time before #94.
-3. Then #94 (remove the old model and routes; blocked by #92) and #96 (docs and
-   rules for the new model).
+1. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; slot it in before #94.
+2. **#94** — remove the old model and routes (now unblocked), then **#96** (docs and rules for
+   the new model).
 
 ---
 

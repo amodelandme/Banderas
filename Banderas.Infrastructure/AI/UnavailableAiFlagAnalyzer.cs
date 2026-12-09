@@ -23,4 +23,13 @@ public sealed class UnavailableAiFlagAnalyzer : IAiFlagAnalyzer
             new AiAnalysisUnavailableException(_message)
         );
     }
+
+    public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+        IReadOnlyList<FlagHealthInput> flags,
+        int stalenessThresholdDays,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromException<ProjectHealthAnalysisResponse>(
+            new AiAnalysisUnavailableException(_message)
+        );
 }

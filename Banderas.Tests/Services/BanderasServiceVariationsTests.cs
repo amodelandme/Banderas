@@ -256,6 +256,12 @@ public sealed class BanderasServiceVariationsTests
 
     private sealed class CapturingAiFlagAnalyzer : IAiFlagAnalyzer
     {
+        public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+            IReadOnlyList<FlagHealthInput> flags,
+            int stalenessThresholdDays,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
         public IReadOnlyList<FlagResponse>? CapturedFlags { get; private set; }
 
         public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
