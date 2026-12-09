@@ -69,22 +69,31 @@ public sealed class FlagManagementService : IFlagManagementService
             request.IsProduction
         );
 
-        if (await _projects.EnvironmentExistsAsync(project.Id, environment.Key, ct))
-        {
-            throw new DuplicateEnvironmentKeyException(project.Key, environment.Key);
-        }
+        // Under the Project lock, so a Flag created at the same time is either already committed (and
+        // listed below) or waits and then sees this Environment.
+        return await _projects.InProjectLockAsync(
+            project.Id,
+            async () =>
+            {
+                if (await _projects.EnvironmentExistsAsync(project.Id, environment.Key, ct))
+                {
+                    throw new DuplicateEnvironmentKeyException(project.Key, environment.Key);
+                }
 
-        await _projects.AddEnvironmentAsync(environment, ct);
+                await _projects.AddEnvironmentAsync(environment, ct);
 
-        // Eager configs: every live Flag gets an off config here. Both repositories share one unit of
-        // work, so the Environment and its configs are saved together.
-        foreach (FlagDefinition flag in await _flags.GetAllForUpdateAsync(project.Id, ct))
-        {
-            flag.AddDefaultConfig(environment);
-        }
+                // Eager configs: every live Flag gets an off config here. Both repositories share one
+                // unit of work, so the Environment and its configs are saved together.
+                foreach (FlagDefinition flag in await _flags.GetAllForUpdateAsync(project.Id, ct))
+                {
+                    flag.AddDefaultConfig(environment);
+                }
 
-        await _projects.SaveChangesAsync(ct);
-        return ToResponse(environment);
+                await _projects.SaveChangesAsync(ct);
+                return ToResponse(environment);
+            },
+            ct
+        );
     }
 
     public async Task<IReadOnlyList<EnvironmentResponse>> GetEnvironmentsAsync(
@@ -111,28 +120,37 @@ public sealed class FlagManagementService : IFlagManagementService
         Project project = await RequireProjectAsync(projectKey, ct);
         string key = Clean(request.Key);
 
-        if (await _flags.KeyExistsAsync(project.Id, key, ct))
-        {
-            throw new DuplicateFlagKeyException(project.Key, key);
-        }
-
-        IReadOnlyList<Environment> environments = await _projects.GetEnvironmentsAsync(
+        // Under the Project lock, so an Environment created at the same time is either already
+        // committed (and read below) or waits and then sees this Flag.
+        return await _projects.InProjectLockAsync(
             project.Id,
+            async () =>
+            {
+                if (await _flags.KeyExistsAsync(project.Id, key, ct))
+                {
+                    throw new DuplicateFlagKeyException(project.Key, key);
+                }
+
+                IReadOnlyList<Environment> environments = await _projects.GetEnvironmentsAsync(
+                    project.Id,
+                    ct
+                );
+                FlagDefinition flag = new(
+                    project,
+                    key,
+                    Clean(request.Name),
+                    [.. request.Variations.Select(v => v.ToDomain())],
+                    environments,
+                    CleanDescription(request.Description),
+                    NormalizeTags(request.Tags)
+                );
+
+                await _flags.AddAsync(flag, ct);
+                await _flags.SaveChangesAsync(ct);
+                return ToResponse(flag, environments);
+            },
             ct
         );
-        FlagDefinition flag = new(
-            project,
-            key,
-            Clean(request.Name),
-            [.. request.Variations.Select(v => v.ToDomain())],
-            environments,
-            CleanDescription(request.Description),
-            NormalizeTags(request.Tags)
-        );
-
-        await _flags.AddAsync(flag, ct);
-        await _flags.SaveChangesAsync(ct);
-        return ToResponse(flag, environments);
     }
 
     public async Task<IReadOnlyList<FlagDefinitionResponse>> GetFlagsAsync(
@@ -173,12 +191,23 @@ public sealed class FlagManagementService : IFlagManagementService
     )
     {
         Project project = await RequireProjectAsync(projectKey, ct);
-        FlagDefinition flag =
-            await _flags.GetByKeyForUpdateAsync(project.Id, flagKey, ct)
-            ?? throw new FlagNotFoundException(project.Key, flagKey);
 
-        flag.Archive();
-        await _flags.SaveChangesAsync(ct);
+        // Under the Project lock, so an Environment created at the same time never adds a config to a
+        // Flag that is being archived.
+        await _projects.InProjectLockAsync(
+            project.Id,
+            async () =>
+            {
+                FlagDefinition flag =
+                    await _flags.GetByKeyForUpdateAsync(project.Id, flagKey, ct)
+                    ?? throw new FlagNotFoundException(project.Key, flagKey);
+
+                flag.Archive();
+                await _flags.SaveChangesAsync(ct);
+                return true;
+            },
+            ct
+        );
     }
 
     private async Task<Project> RequireProjectAsync(string projectKey, CancellationToken ct) =>
