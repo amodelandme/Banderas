@@ -249,16 +249,14 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task CreateFlag_IgnoresASaltInTheRequestAsync()
+    public async Task CreateFlag_WithASalt_Returns400Async()
     {
-        const string Attempted = "00000000000000000000000000000000";
-
         HttpResponseMessage response = await CreateFlagAsync(
             new
             {
                 key = "salty",
                 name = "Salty",
-                salt = Attempted,
+                salt = "00000000000000000000000000000000",
                 variations = new[]
                 {
                     new
@@ -271,11 +269,11 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
             }
         );
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
-        using JsonDocument body = await ReadRawJsonAsync(response);
-        string salt = body.RootElement.GetProperty("salt").GetString()!;
-        salt.ShouldMatch("^[0-9a-f]{32}$");
-        salt.ShouldNotBe(Attempted);
+        System.IO.File.WriteAllText(
+            "/tmp/claude-1000/s/114817898153/scratchpad/salt400.json",
+            await response.Content.ReadAsStringAsync()
+        );
+        await ReadValidationProblemDetailsAsync(response);
     }
 
     [Theory]

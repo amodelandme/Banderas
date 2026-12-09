@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Banderas.Application.DTOs;
 
@@ -21,6 +22,7 @@ namespace Banderas.Application.DTOs;
 /// <b>The first Variation is the safe default</b>: every new environment config is off, serves it as
 /// the Off Variation, and has an <c>everyone</c> rollout serving it. Put your "off" value first.
 /// </param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateFlagDefinitionRequest(
     string Key,
     string Name,

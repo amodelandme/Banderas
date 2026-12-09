@@ -285,4 +285,41 @@ public sealed class ProjectEndpointTests : IntegrationTestBase
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
+
+    [Fact]
+    public async Task CreateProject_UnknownField_Returns400Async()
+    {
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
+            ProjectsRoute,
+            new
+            {
+                key = "web-app",
+                name = "Web App",
+                owner = "someone",
+            },
+            JsonOptions
+        );
+
+        ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
+        body.Errors.Keys.ShouldContain("$.owner");
+    }
+
+    [Fact]
+    public async Task CreateEnvironment_UnknownField_Returns400Async()
+    {
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
+            $"{ProjectsRoute}/default/environments",
+            new
+            {
+                key = "qa",
+                name = "QA",
+                isProduction = false,
+                region = "eu",
+            },
+            JsonOptions
+        );
+
+        ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
+        body.Errors.Keys.ShouldContain("$.region");
+    }
 }
