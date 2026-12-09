@@ -20,7 +20,7 @@ public static class FlagHealthInputBuilder
     };
 
     /// <summary>
-    /// One input per non-archived Flag, in the order given, each with its config in every Environment, in
+    /// One input per Flag, in the order given (the repository has already left out archived Flags), each with its config in every Environment, in
     /// the order of <paramref name="environments"/>.
     /// </summary>
     /// <remarks>
@@ -40,12 +40,7 @@ public static class FlagHealthInputBuilder
         ArgumentNullException.ThrowIfNull(flags);
         ArgumentNullException.ThrowIfNull(sanitizer);
 
-        return
-        [
-            .. flags
-                .Where(flag => !flag.IsArchived)
-                .Select(flag => ToSanitizedInput(flag, environments, sanitizer)),
-        ];
+        return [.. flags.Select(flag => ToSanitizedInput(flag, environments, sanitizer))];
     }
 
     private static FlagHealthInput ToSanitizedInput(

@@ -129,7 +129,19 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PostHealthAnalysis_ProjectWithNoFlags_Returns200WithoutCallingTheAiAsync()
+    public async Task PostHealthAnalysis_ProjectWithNoFlags_Returns200WithNoAssessmentsAsync()
+    {
+        HttpResponseMessage response = await Client.PostAsJsonAsync(HealthRoute(), new { });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ProjectHealthAnalysisResponse? body =
+            await response.Content.ReadFromJsonAsync<ProjectHealthAnalysisResponse>(JsonOptions);
+        body!.Flags.ShouldBeEmpty();
+        body.Summary.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task PostHealthAnalysis_ProjectWithNoFlags_DoesNotCallTheAiAsync()
     {
         CapturingAiFlagAnalyzer capturer = new();
         using HttpClient client = CreateClientWithAnalyzer(capturer);
@@ -140,12 +152,10 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        capturer.CapturedFlags.ShouldBeNull();
         ProjectHealthAnalysisResponse? body =
             await response.Content.ReadFromJsonAsync<ProjectHealthAnalysisResponse>(JsonOptions);
-        capturer.CapturedFlags.ShouldBeNull();
-        body!.Flags.ShouldBeEmpty();
-        body.Summary.ShouldNotBeNullOrWhiteSpace();
-        body.StalenessThresholdDays.ShouldBe(14);
+        body!.StalenessThresholdDays.ShouldBe(14);
         body.AnalyzedAt.Offset.ShouldBe(TimeSpan.Zero);
     }
 

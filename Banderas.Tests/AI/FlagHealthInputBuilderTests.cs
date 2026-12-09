@@ -88,18 +88,6 @@ public sealed class FlagHealthInputBuilderTests
     }
 
     [Fact]
-    public void Build_ArchivedFlag_IsLeftOut()
-    {
-        FlagDefinition archived = NewFlag("old-banner", "Old banner");
-        archived.Archive();
-
-        FlagHealthInputBuilder
-            .Build(Environments, [NewFlag("dark-mode", "Dark mode"), archived], Marking)
-            .ShouldHaveSingleItem()
-            .Key.ShouldBe("S[dark-mode]");
-    }
-
-    [Fact]
     public void Build_JsonVariationValue_SanitizesItsStringsAndStaysJson()
     {
         FlagDefinition flag = new(

@@ -84,11 +84,9 @@ public sealed class FlagHealthService
 
         // The model saw sanitized Keys, and the sanitizer can change a valid Key ("disregard-cache"). Give
         // the caller back the Keys it stored. Keys match the Key pattern, so no two sanitize alike.
-        Dictionary<string, string> storedKeys = flags.ToDictionary(
-            flag => _promptSanitizer.Sanitize(flag.Key),
-            flag => flag.Key,
-            StringComparer.Ordinal
-        );
+        Dictionary<string, string> storedKeys = inputs
+            .Zip(flags)
+            .ToDictionary(pair => pair.First.Key, pair => pair.Second.Key, StringComparer.Ordinal);
         return analysis with
         {
             Flags =
