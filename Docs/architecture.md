@@ -19,16 +19,20 @@ rollout strategies. It follows Clean Architecture with one-way dependencies:
 Banderas.Api ──▶ Banderas.Application ──▶ Banderas.Domain ◀── Banderas.Infrastructure
 ```
 
+The old `/api/evaluate` path (left) stays until #94 removes it. `/api/v1` evaluation (right) runs the
+shared engine.
+
 ```text
 [ Client ]
     ↓  HTTP
 [ API — controllers, validation, ProblemDetails middleware ]   DTOs only
     ↓
-[ Application — IBanderasService ]                              DTO ↔ domain mapping, sanitization
-    ↓                          ↘
-[ FeatureEvaluator → IRolloutStrategy ]     [ IAiFlagAnalyzer → Azure OpenAI ]
-    ↓
-[ IBanderasRepository → EF Core → Postgres ]
+[ Application — IBanderasService ]   [ Application — IFlagEvaluationService ]   DTO ↔ domain mapping
+    ↓                  ↘                   ↓ builds a Ruleset
+[ FeatureEvaluator ]  [ IAiFlagAnalyzer ]  [ Banderas.Evaluation — Evaluator ]   shared with the SDK
+  → IRolloutStrategy    → Azure OpenAI
+    ↓                                      ↓
+[ IBanderasRepository / IProjectRepository / IFlagDefinitionRepository → EF Core → Postgres ]
 ```
 
 ---
@@ -38,8 +42,10 @@ Banderas.Api ──▶ Banderas.Application ──▶ Banderas.Domain ◀── 
 ### API (`Banderas.Api`)
 
 - Thin controllers: `BanderasController` (`/api/flags` CRUD plus `POST /api/flags/health`)
-  and `EvaluationController` (`POST /api/evaluate`). No business logic and no domain
-  knowledge.
+  and `EvaluationController` (`POST /api/evaluate`, removed in #94), plus the `/api/v1` controllers,
+  among them `FlagEvaluationController`
+  (`POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate`). No business
+  logic and no domain knowledge.
 - Mutating actions call `IValidator<T>.ValidateAsync()` manually at the top. An invalid
   request returns `400 ValidationProblemDetails` before any service code runs.
 - `RouteParameterGuard` applies an allowlist to `{name}` route parameters.
@@ -48,6 +54,8 @@ Banderas.Api ──▶ Banderas.Application ──▶ Banderas.Domain ◀── 
   - `BanderasException` subtypes go to 400, 404 or 409;
   - `AiAnalysisUnavailableException` goes to 503;
   - anything else goes to 500 with no internal details.
+- `ProblemResponses` builds every error ProblemDetails, so the middleware and a controller that
+  answers an error itself (the evaluate 404 with its `errorCode` extension) share one shape.
 - OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`.
 
 ### Validation + sanitization (`Banderas.Application/Validators`)
@@ -62,12 +70,18 @@ Banderas.Api ──▶ Banderas.Application ──▶ Banderas.Domain ◀── 
 - **`InputSanitizer`** is the single source of truth for string cleanup. It trims and strips
   ASCII control characters below 0x20, except tab.
 
-**Why sanitize in two places.** FluentValidation v12 removed `.Transform()`, so validators
+**Two input models.** Most inputs are cleaned twice (below). Evaluation inputs on `/api/v1` are
+**rejected, never cleaned**: `EvaluateFlagRequestValidator` returns 400 for a user ID or role that
+`InputSanitizer.Clean()` would change, and the engine gets the exact value. The SDK runs the same
+engine with no server to clean its input, so silent cleaning on the server would bucket a user
+differently there and in the SDK (input security model, Phase 2 amendment).
+
+**Why sanitize in two places (everything else).** FluentValidation v12 removed `.Transform()`, so validators
 clean values inside `Must()` lambdas. That validates the cleaned value but doesn't change the
 DTO. Without a second pass in the service, `" Admin "` would pass validation but reach
 `RoleStrategy` unchanged, and the `HashSet` lookup would fail. Users who should get the
-feature would silently be denied. So `BanderasService` cleans values again before evaluating
-and persisting. Both places call the same helper. The cost is negligible: O(n) work with
+feature would silently be denied. So `BanderasService` cleans values again before persisting
+(and before evaluating on the old `/api/evaluate`). Both places call the same helper. The cost is negligible: O(n) work with
 no I/O.
 
 **What sanitization does not cover:**
@@ -112,6 +126,16 @@ putting it in the service means any future non-HTTP caller gets it automatically
   and role lookups stay consistent.
 - Checks `Flag.IsEnabled` before calling the evaluator. The evaluator doesn't check this
   itself (see below).
+
+### Application (`IFlagEvaluationService`, Phase 2)
+
+- Takes the engine's `EvaluationContext` (no `FeatureEvaluationContext`, no `Flag` in its
+  signature) and returns `FlagEvaluationResponse`, the Evaluation Detail as a DTO.
+- Resolves the Project and Environment (unknown → 404), loads the non-archived
+  `FlagDefinition`, and builds a Ruleset holding only that Flag's config for the Environment.
+- Calls `Evaluator.Evaluate` with the context unchanged. The engine checks on/off itself.
+- Logs and tracks Flag Key, Environment, Reason, Variation key and error code. The user ID is
+  logged only through `UserIdFingerprint.Of()`.
 
 ### Evaluation engine (`FeatureEvaluator`)
 
@@ -188,7 +212,8 @@ putting it in the service means any future non-HTTP caller gets it automatically
   - `UnavailableAiFlagAnalyzer` is registered when no endpoint is configured, so the app
     still starts and only the AI endpoint returns 503.
 - **Azure:** Key Vault supplies secrets through `DefaultAzureCredential`. Application
-  Insights receives a `flag.evaluated` custom event per evaluation.
+  Insights receives a `flag.evaluated` custom event per old-route evaluation, and
+  `flag.evaluated.v1` per `/api/v1` evaluation.
 
 ---
 
@@ -206,6 +231,27 @@ putting it in the service means any future non-HTTP caller gets it automatically
    bool.
 6. The result is logged and sent as telemetry, and the controller returns
    `{ "isEnabled": bool }`.
+
+### Evaluate — `POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate`
+
+```text
+FlagEvaluationController ─ RouteParameterGuard, EvaluateFlagRequestValidator (reject uncleaned) ─▶ 400
+        │ EvaluationContext(userId, roles), unchanged
+        ▼
+FlagEvaluationService ─ Project / Environment unknown ─▶ 404
+        │ Ruleset { the Flag + this Environment's config }   (missing config → on, no rollout)
+        ▼
+Evaluator.Evaluate ─▶ Evaluation Detail ─▶ log + telemetry
+        │
+        ▼
+ErrorCode FlagNotFound ─▶ 404 ProblemDetails { errorCode: "FlagNotFound" }
+anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), reason, errorCode, errorMessage }
+```
+
+- On Reason Error the response has no Variation and no value: the calling application serves
+  its own **Default Value**. The request has no `defaultValue` field (OFREP shape).
+- A Flag with no config in the Environment fails closed: it is evaluated as on with no
+  rollout, which the engine answers with Reason Error / `ParseError`.
 
 ### Create — `POST /api/flags`
 
@@ -247,7 +293,7 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 | Threat | Mitigation in place |
 |---|---|
 | Malformed / oversized input | Manual FluentValidation, length and count limits |
-| Whitespace / control characters | `InputSanitizer` in validators and the service |
+| Whitespace / control characters | `InputSanitizer` in validators and the service; on `/api/v1` evaluate, rejected (400) |
 | SQL injection | EF Core parameterized queries only |
 | Mass assignment | `sealed record` DTOs |
 | StrategyConfig injection | Per-strategy structural validation + 2,000-char cap |
@@ -280,7 +326,9 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
     evaluation time as defense in depth.
 - **Deterministic evaluation.**
   - SHA-256 bucketing gives the same result across restarts and servers.
-  - Sanitization means `" user-123 "` and `"user-123"` hash to the same bucket.
+  - On the old route, sanitization means `" user-123 "` and `"user-123"` hash to the same
+    bucket. On `/api/v1`, `" user-123 "` is rejected, so the server and the SDK always hash the
+    same bytes.
 - **Fail closed.**
   - A misconfigured flag disables the feature rather than granting it by mistake.
   - Missing a feature is better than receiving one the user shouldn't have.
@@ -329,7 +377,8 @@ ADRs.
     Ruleset and returns an Evaluation Detail (variation, value, reason, error code). The
     server and the SDK both use it (ADR-0005).
   - The engine checks on/off itself. Disabled serves the off variation; a bad config gives
-    reason Error and the caller's default value.
+    reason Error with no value, and the caller serves its own default value (over HTTP, the
+    client application does this: the API has no `defaultValue` field).
   - Bucketing is frozen: SHA-256 of Key + salt + user ID, a specified byte order, 10,000
     buckets, and golden test vectors (ADR-0006).
 - **Service split (Phase 2).** `IBanderasService` becomes `IFlagManagementService`,

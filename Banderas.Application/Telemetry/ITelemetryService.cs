@@ -14,20 +14,11 @@ public interface ITelemetryService
     );
 
     /// <summary>
-    /// An evaluation by the shared engine. Records no user data: the user ID appears only, hashed, in logs.
+    /// An evaluation by the shared engine: records the Flag Key, Reason, Variation key and error code from
+    /// <paramref name="detail"/>. Records no user data: the user ID appears only, hashed, in logs.
     /// </summary>
     /// <param name="projectKey">The Project key.</param>
     /// <param name="environmentKey">The Environment key.</param>
-    /// <param name="flagKey">The Flag Key that was evaluated.</param>
-    /// <param name="reason">The Evaluation Detail's Reason.</param>
-    /// <param name="variationKey">The Variation served, or <see langword="null"/> on Reason Error.</param>
-    /// <param name="errorCode">The error code, set only on Reason Error.</param>
-    void TrackFlagEvaluation(
-        string projectKey,
-        string environmentKey,
-        string flagKey,
-        EvaluationReason reason,
-        string? variationKey,
-        EvaluationErrorCode? errorCode
-    );
+    /// <param name="detail">The engine's Evaluation Detail.</param>
+    void TrackFlagEvaluation(string projectKey, string environmentKey, EvaluationDetail detail);
 }

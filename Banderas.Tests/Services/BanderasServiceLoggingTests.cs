@@ -3,7 +3,6 @@ using Banderas.Application.DTOs;
 using Banderas.Application.Evaluation;
 using Banderas.Application.Services;
 using Banderas.Application.Strategies;
-using Banderas.Application.Telemetry;
 using Banderas.Application.Validators;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
@@ -157,27 +156,6 @@ public sealed class BanderasServiceLoggingTests
 
         Assert.Equal(LogLevel.Warning, record.Level);
         Assert.Contains("missing-flag", record.Message);
-    }
-
-    private sealed class RecordingTelemetryService : ITelemetryService
-    {
-        public RolloutStrategy? LastStrategy { get; private set; }
-
-        public void TrackEvaluation(
-            string flagName,
-            bool result,
-            RolloutStrategy strategy,
-            EnvironmentType environment
-        ) => LastStrategy = strategy;
-
-        public void TrackFlagEvaluation(
-            string projectKey,
-            string environmentKey,
-            string flagKey,
-            Banderas.Evaluation.EvaluationReason reason,
-            string? variationKey,
-            Banderas.Evaluation.EvaluationErrorCode? errorCode
-        ) { }
     }
 
     private sealed class NullPromptSanitizer : IPromptSanitizer

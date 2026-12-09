@@ -3,7 +3,6 @@ using Banderas.Application.DTOs;
 using Banderas.Application.Evaluation;
 using Banderas.Application.Services;
 using Banderas.Application.Strategies;
-using Banderas.Application.Telemetry;
 using Banderas.Application.Validators;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
@@ -45,7 +44,7 @@ public sealed class BanderasServiceVariationsTests
             _repo,
             evaluator,
             NullLogger<BanderasService>.Instance,
-            new NullTelemetryService(),
+            new RecordingTelemetryService(),
             _sanitizer,
             _aiAnalyzer,
             configFactory
@@ -284,24 +283,5 @@ public sealed class BanderasServiceVariationsTests
                 }
             );
         }
-    }
-
-    private sealed class NullTelemetryService : ITelemetryService
-    {
-        public void TrackEvaluation(
-            string flagName,
-            bool result,
-            RolloutStrategy strategy,
-            EnvironmentType environment
-        ) { }
-
-        public void TrackFlagEvaluation(
-            string projectKey,
-            string environmentKey,
-            string flagKey,
-            Banderas.Evaluation.EvaluationReason reason,
-            string? variationKey,
-            Banderas.Evaluation.EvaluationErrorCode? errorCode
-        ) { }
     }
 }
