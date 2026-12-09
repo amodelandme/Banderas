@@ -103,14 +103,14 @@ Banderas follows Clean Architecture with strict unidirectional dependencies. Eve
 
 ```
 Banderas/
-├── Banderas.Domain/          # Entities, enums, value objects, interfaces
-│   └── Exceptions/              # Domain exception hierarchy (FlagNotFoundException, DuplicateFlagNameException, etc.)
-├── Banderas.Application/     # Use cases, strategies, evaluator, DTOs, validators
+├── Banderas.Domain/          # Project, Environment, FlagDefinition, EnvironmentConfig, value objects, interfaces
+│   └── Exceptions/              # Domain exception hierarchy (FlagNotFoundException, DuplicateFlagKeyException, etc.)
+├── Banderas.Application/     # Services, DTOs, validators, sanitizers
 │   ├── AI/                      # IAiFlagAnalyzer, IPromptSanitizer, health constants
-│   ├── Evaluation/              # FeatureEvaluator + IRolloutStrategy implementations
 │   ├── Validators/              # FluentValidation v12 request validators
-│   └── Services/                # IBanderasService implementation
-├── Banderas.Infrastructure/  # EF Core, Postgres, telemetry, Azure OpenAI implementation
+│   └── Services/                # FlagManagementService, FlagEvaluationService, FlagHealthService
+├── Banderas.Evaluation/      # Shared evaluation engine: Ruleset → Evaluation Detail. BCL only, no project references
+├── Banderas.Infrastructure/  # EF Core, Postgres, seeding, telemetry, Azure OpenAI implementation
 ├── Banderas.Api/             # Controllers, middleware, DI composition root
 │   └── Middleware/              # GlobalExceptionMiddleware, RouteParameterGuard
 ├── Banderas.Tests/           # Unit tests — xUnit + Shouldly
@@ -122,31 +122,28 @@ Banderas/
 ## 🔑 Key Design Decisions
 
 ### Clean Architecture with Entity Boundary Enforcement
-The `Flag` domain entity never crosses the service layer boundary. CRUD and AI flows use DTOs (`FlagResponse`, `CreateFlagRequest`, `FlagHealthRequest`, etc.). Evaluation intentionally passes `FeatureEvaluationContext`, an immutable value object, into `IBanderasService` because it is the natural input to the pure evaluation core.
+Domain entities never cross the service layer boundary. Every service signature uses DTOs (`FlagDefinitionResponse`, `CreateFlagDefinitionRequest`, `EvaluateFlagRequest`, etc.). Management, evaluation and AI health analysis are three services (`IFlagManagementService`, `IFlagEvaluationService`, `IFlagHealthService`), each with only its own dependencies.
 
-### Strategy Pattern with Registry Dispatch
-Rollout strategies (`NoneStrategy`, `PercentageStrategy`, `RoleStrategy`) are registered in a dictionary keyed by `RolloutStrategy` enum. `FeatureEvaluator` dispatches to the correct strategy at runtime — adding a new strategy requires zero changes to existing code.
+### One Shared Evaluation Engine
+`Banderas.Evaluation` evaluates a **Ruleset** (rules as data) and returns an **Evaluation Detail**: the Variation served, its value, a Reason and an error code. It depends only on the BCL, so the coming SDK can run the same code, and it never throws for bad data: a broken config gives Reason `Error` and the caller serves its own default value.
 
 ### FluentValidation v12 (Manual Validation)
-`FluentValidation.AspNetCore` is deprecated. All validators call `ValidateAsync()` explicitly in controllers before any service code runs. A shared `InputSanitizer` handles HTTP boundary sanitization. A shared `StrategyConfigRules` class keeps config validation logic DRY across create and update validators.
+`FluentValidation.AspNetCore` is deprecated. All validators call `ValidateAsync()` explicitly in controllers before any service code runs. A shared `InputSanitizer` handles HTTP boundary sanitization. Shared rule classes (`FlagMetadataRules`, `VariationMenuRules`) keep the create and update validators in step. Rollout documents are validated by the engine's own parser, so the server can't accept a rollout the engine would reject.
 
 ### RFC 9457 Problem Details (Error Responses)
-Every error returns an `application/problem+json` response conforming to RFC 9457. A domain exception hierarchy (`BanderasException` → `FlagNotFoundException`, `DuplicateFlagNameException`, `BanderasValidationException`) maps cleanly to HTTP status codes via `GlobalExceptionMiddleware`. AI availability failures use `AiAnalysisUnavailableException` and return `503`.
+Every error returns an `application/problem+json` response conforming to RFC 9457. A domain exception hierarchy (`BanderasException` → `FlagNotFoundException`, `DuplicateFlagKeyException`, `VariationInUseException`, `BanderasValidationException`, …) maps cleanly to HTTP status codes via `GlobalExceptionMiddleware`. AI availability failures use `AiAnalysisUnavailableException` and return `503`.
 
 ### Route Parameter Hardening
-`RouteParameterGuard` enforces an allowlist on flag-name route parameters. Requests with characters outside the allowlist are rejected before service logic runs.
+`RouteParameterGuard` checks the Project, Environment and Flag Key route values against their key patterns. Requests with characters outside the allowlist are rejected before service logic runs.
 
-### Name Uniqueness with TOCTOU Race Protection
-`ExistsAsync()` checks before insert catch the common case. For concurrent requests that slip through, `SaveChangesAsync` intercepts Postgres error code `23505` (unique constraint violation) and converts it to `DuplicateFlagNameException`. The DB catch lives in Infrastructure to avoid leaking EF Core dependencies upward.
+### Keys That Are Never Reused
+A Flag Key is unique in its Project, enforced by a plain unique index on `(Project, Key)` that includes archived rows. Archiving is terminal and soft: the Flag leaves every list and GET, but its Key stays taken, so old code calling that Key can never read an unrelated new Flag. Concurrent creates that slip past the application check hit the index, and Postgres error `23505` becomes a `409`.
 
-### Soft Deletes with Partial Unique Index
-Flags are never hard-deleted. `IsArchived = true` removes them from active queries. A partial unique index on `(Name, Environment)` filtered to `IsArchived = false` enforces name uniqueness without blocking recreation of previously archived flags.
-
-### Deterministic Percentage Evaluation
-`PercentageStrategy` uses SHA-256 to hash `userId + flagName` into a 0–99 bucket. The same user always gets the same result across servers and restarts — no sticky sessions or shared state required.
+### Frozen, Deterministic Bucketing
+Percentage rollouts hash the Flag Key, the Flag's server-generated salt and the user ID with SHA-256 into one of 10,000 Buckets (0.01% steps). The formula is frozen and pinned by golden test vectors every SDK must pass. Renaming a Flag never changes a user's Bucket, and a user gets the same Bucket in every Environment.
 
 ### Endpoint-Scoped AI Availability
-Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpoint` registers `UnavailableAiFlagAnalyzer`, so non-AI endpoints still start and only `POST /api/flags/health` returns the documented `503`.
+Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpoint` registers `UnavailableAiFlagAnalyzer`, so non-AI endpoints still start and only `POST /api/v1/projects/{project}/health-analysis` returns the documented `503`.
 
 ---
 
@@ -156,55 +153,48 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 
 | Feature | Details |
 |---------|---------|
-| **Percentage rollouts** | Deterministic SHA-256 bucketing — same user always gets the same result across servers and restarts |
-| **Role-based targeting** | Enable features for specific user roles with case-insensitive matching |
-| **Environment isolation** | Flags scoped independently to Development, Staging, and Production |
+| **Projects and Environments** | Every Flag belongs to a Project; Environments are per-Project data with an "is production" marker |
+| **Flag definition + per-Environment config** | One definition (Key, Name, description, tags, Variations, salt) and one config per Environment (on/off, Off Variation, rollout) |
+| **Rollouts** | `everyone`, `percentage` (0.01% steps, frozen SHA-256 bucketing) and `roles` (case-insensitive), each naming the Variations it serves |
+| **Evaluation Details** | Every evaluation returns the Variation, its value as real JSON, a Reason (`Disabled`, `Default`, `Split`, `TargetingMatch`, `Error`) and an error code |
 | **Input validation** | FluentValidation v12 with two-point sanitization (`InputSanitizer` + validators) on all write paths |
-| **Route parameter hardening** | `RouteParameterGuard` enforces character allowlists on flag-name route parameters |
-| **Name uniqueness** | TOCTOU-safe via `ExistsAsync` check + Postgres constraint intercept in Infrastructure |
+| **Route parameter hardening** | `RouteParameterGuard` checks Project, Environment and Flag Key route values |
+| **Key uniqueness** | Flag Keys are unique per Project and never reused, enforced by a unique index that includes archived rows |
 | **Standardized error responses** | RFC 9457 `ProblemDetails` shape on every error (`application/problem+json`) |
-| **Domain exception hierarchy** | `FlagNotFoundException` (404), `DuplicateFlagNameException` (409), `BanderasValidationException` (400) |
+| **Domain exception hierarchy** | `FlagNotFoundException` (404), `DuplicateFlagKeyException` (409), `VariationInUseException` (409), `BanderasValidationException` (400) |
 | **Self-documenting API** | Enriched OpenAPI spec with Scalar UI at `/scalar/v1` |
-| **Seed data** | Six local-development flags are available after development startup |
+| **Seed data** | A `default` Project with three Environments and four demo Flags, after development startup |
 | **Evaluation telemetry** | Structured logs and Application Insights custom events for evaluation decisions |
 | **Azure Key Vault integration** | Runtime secret loading via `Azure:KeyVaultUri` and `DefaultAzureCredential` |
 | **Application Insights integration** | Azure-native telemetry sink with evaluation custom events |
-| **AI flag health analysis** | `POST /api/flags/health` uses Azure OpenAI + Semantic Kernel behind `IAiFlagAnalyzer` |
+| **AI flag health analysis** | `POST /api/v1/projects/{project}/health-analysis` uses Azure OpenAI + Semantic Kernel behind `IAiFlagAnalyzer` |
 | **Endpoint-scoped AI failure** | Missing Azure OpenAI endpoint leaves non-AI endpoints available and returns `503` only for AI analysis |
 | **AI PR Reviewer** | Claude-powered code review on every PR — checks Clean Architecture, FluentValidation v12 patterns, and project conventions |
 | **CI pipeline** | GitHub Actions — format gate (CSharpier), zero-warnings build, unit tests, integration tests, optional AI review |
 | **Flag description + tags** | Operator-authored metadata on every flag — description (varchar 500) and tags (jsonb array); included in AI health analysis prompts |
 | **AI response contract validation** | `AiFlagAnalyzer` validates model output before returning — full flag coverage, allowed status values, non-empty summary |
-| **Archived state terminal enforcement** | All `Flag` mutation methods guard against operating on archived flags; `FlagDomainException` → 409 |
-| **Typed `StrategyConfig` value object** | Strategy configuration validated at write time via `IStrategyConfigValidator` registry; type/config consistency enforced by `Flag` |
+| **Archived state terminal enforcement** | Every definition and config change to an archived Flag is rejected with 409 |
 
 ### ✅ Recently Completed (Phase 2)
 
 | Feature | Details |
 |---------|---------|
-| **AI response semantic validation** | `AiFlagAnalyzer` validates full flag coverage, allowed status values, and non-empty summary before returning `200` |
-| **Archived state as terminal** | All `Flag` mutation methods guard against `IsArchived = true` — `FlagDomainException` on violation |
-| **Typed `StrategyConfig` value object** | `StrategyConfig` is a sealed record; `Flag` enforces `config.ValidatedFor == StrategyType` at construction and mutation |
-| **Concern-named mutation methods** | `Reconfigure`, `UpdateName`, `UpdateMetadata`, `Archive` replace the former field-shaped `SetEnabled` / `UpdateStrategy` / `Update` surface |
-| **Flag description + tags** | `Flag.Description` (nullable varchar 500) and `Flag.Tags` (jsonb) — operator-authored metadata; AI health prompts include sanitized values |
-| **`IsSeeded` removed from domain** | Provenance tracking moved to EF Core shadow property — domain entity no longer carries infrastructure concerns |
-| **API response contract tests** | `ContractTests.cs` pins JSON wire shape for all 4 success response types and all error response shapes via `ReadRawJsonAsync` + field-name assertions |
-| **Flag variations** | `Variation` value object (`Boolean` / `String` / `Number` / `Json`) — each flag carries a validated variation menu; zero-downtime migration backfills `[off, on]` |
+| **Model reset** | `Flag` split into `FlagDefinition` + per-Environment `EnvironmentConfig`, inside Projects with Environments as data |
+| **Immutable Flag Key** | Separate from the free-text Name, so Flags can be renamed without re-sorting any rollout |
+| **Shared engine** | `Banderas.Evaluation`: one implementation of rollout logic for the server and the coming SDK |
+| **Versioned API** | Everything under `/api/v1/projects/{project}/...`; the old `/api/flags` and `/api/evaluate` routes are removed |
+| **Mutation baseline** | Stryker.NET score recorded for the engine (manual `Mutation Testing` workflow) |
 
 ### 🔜 Coming Soon
 
 | Phase | Feature |
 |-------|---------|
-| **2** | Projects and Environments as data; immutable flag `Key`; `FlagDefinition` / `FlagEnvironmentConfig` split |
-| **2** | Shared `Banderas.Evaluation` engine returning a variation and a reason |
 | **3** | OIDC/Entra ID auth for people, per-environment SDK keys for apps, audit log |
 | **4** | Targeting rules, user targeting, weighted splits |
 | **5** | OpenFeature .NET provider with local evaluation; OFREP endpoints for browser and mobile |
 | **6** | Flag-debt AI and a Roslyn cleanup CLI |
 
 -------|---------|
-| **2** | `Flag` → `FlagDefinition` / `FlagEnvironmentConfig` aggregate split |
-| **5** | Variation-key evaluation (multivariate results) |
 | **3** | JWT authentication and RBAC |
 | **5** | User targeting, time-based activation, gradual rollout |
 | **6** | Redis caching layer |
@@ -254,78 +244,96 @@ The repo ships with a fully configured devcontainer including .NET 10, Claude Co
 
 All responses use `application/json`. All errors use `application/problem+json` (RFC 9457).
 
-### Feature Flags
+Every route is under `/api/v1/projects/{project}`. Keys in routes are lowercase; an unknown Project, Environment or Flag gives `404`. A fresh install has a `default` Project with `development`, `staging` and `production` Environments.
+
+### Projects and Environments
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `GET` | `/api/flags?environment=Development` | List all active flags in an environment |
-| `GET` | `/api/flags/{name}?environment=Development` | Get a specific flag by name |
-| `POST` | `/api/flags` | Create a new feature flag |
-| `PUT` | `/api/flags/{name}?environment=Development` | Update an existing flag |
-| `DELETE` | `/api/flags/{name}?environment=Development` | Archive a flag (soft delete) |
+| `GET` | `/api/v1/projects` | List Projects |
+| `POST` | `/api/v1/projects` | Create a Project (key + name) |
+| `GET` | `/api/v1/projects/{project}` | Get a Project |
+| `GET` | `/api/v1/projects/{project}/environments` | List a Project's Environments |
+| `POST` | `/api/v1/projects/{project}/environments` | Create an Environment; every live Flag gets an off config there |
+
+### Flags
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| `GET` | `/api/v1/projects/{project}/flags` | List the Project's Flags, each with its config in every Environment |
+| `POST` | `/api/v1/projects/{project}/flags` | Create a Flag; every Environment gets an off config serving the first Variation |
+| `GET` | `/api/v1/projects/{project}/flags/{key}` | Get a Flag |
+| `PUT` | `/api/v1/projects/{project}/flags/{key}` | Update the definition (Name, description, tags, Variations) |
+| `DELETE` | `/api/v1/projects/{project}/flags/{key}` | Archive a Flag (terminal; the Key stays taken) |
+| `GET` | `/api/v1/projects/{project}/flags/{key}/environments/{environment}` | Get one Environment's config |
+| `PUT` | `/api/v1/projects/{project}/flags/{key}/environments/{environment}` | Replace one Environment's config |
+
+**Create a Flag** (the first Variation is the safe default)
+```json
+POST /api/v1/projects/default/flags
+{
+  "key": "checkout.new-header",
+  "name": "New checkout header",
+  "variations": [
+    { "key": "off", "kind": "Boolean", "value": "false" },
+    { "key": "on",  "kind": "Boolean", "value": "true" }
+  ]
+}
+```
+
+**Configure it in one Environment**
+```json
+PUT /api/v1/projects/default/flags/checkout.new-header/environments/production
+{
+  "isOn": true,
+  "offVariation": "off",
+  "rollout": { "type": "percentage", "percentage": 30, "variation": "on", "otherwise": "off" }
+}
+```
+
+Other rollouts: `{ "type": "everyone", "variation": "on" }` and `{ "type": "roles", "roles": ["admin", "beta"], "variation": "on", "otherwise": "off" }`.
 
 ### Evaluation
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `POST` | `/api/evaluate` | Evaluate a flag for a specific user and context |
-
-### Evaluation Request Example
+| `POST` | `/api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate` | Evaluate a Flag for one user |
 
 ```json
-POST /api/evaluate
+POST /api/v1/projects/default/environments/production/flags/checkout.new-header/evaluate
 {
-  "flagName": "dark-mode",
-  "environment": "Production",
   "userId": "user-123",
-  "userRoles": ["beta-tester", "admin"]
+  "roles": ["beta-tester"]
 }
 ```
-
-### Evaluation Response
 
 ```json
 {
-  "isEnabled": true
+  "flagKey": "checkout.new-header",
+  "variationKey": "on",
+  "value": true,
+  "reason": "Split",
+  "errorCode": null,
+  "errorMessage": null
 }
 ```
+
+A broken config gives `200` with reason `Error`, an error code and no value: the caller serves its own default value.
 
 ### AI Flag Health
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| `POST` | `/api/flags/health` | Analyze all active flags across environments |
+| `POST` | `/api/v1/projects/{project}/health-analysis` | Analyze the Project's Flags, one assessment per Flag Key |
 
 ```json
-POST /api/flags/health
+POST /api/v1/projects/default/health-analysis
 {
   "stalenessThresholdDays": 7
 }
 ```
 
-### Strategy Config Examples
-
-**Percentage Rollout (30% of users)**
-```json
-{
-  "name": "checkout-v2",
-  "environment": "Production",
-  "isEnabled": true,
-  "strategyType": "Percentage",
-  "strategyConfig": "{\"percentage\": 30}"
-}
-```
-
-**Role-Based Targeting**
-```json
-{
-  "name": "admin-dashboard",
-  "environment": "Production",
-  "isEnabled": true,
-  "strategyType": "RoleBased",
-  "strategyConfig": "{\"roles\": [\"admin\", \"superuser\"]}"
-}
-```
+`Requests/smoke-test.http` walks through all of these against a local run.
 
 ---
 
@@ -335,8 +343,9 @@ All errors return RFC 9457 `ProblemDetails` with `Content-Type: application/prob
 
 | Scenario | Status | Type |
 |----------|--------|------|
-| Flag not found | `404` | `FlagNotFoundException` |
-| Duplicate flag name | `409` | `DuplicateFlagNameException` |
+| Project, Environment or Flag not found | `404` | `ProjectNotFoundException`, `EnvironmentNotFoundException`, `FlagNotFoundException` |
+| Duplicate key | `409` | `DuplicateProjectKeyException`, `DuplicateEnvironmentKeyException`, `DuplicateFlagKeyException` |
+| Change to an archived Flag, Variation still in use, or concurrent edit | `409` | `FlagDomainException`, `VariationInUseException`, `FlagConcurrencyException` |
 | Validation failure | `400` | `BanderasValidationException` |
 | Invalid route parameter | `400` | `RouteParameterGuard` rejection |
 | AI analysis unavailable | `503` | `AiAnalysisUnavailableException` |
@@ -345,11 +354,11 @@ All errors return RFC 9457 `ProblemDetails` with `Content-Type: application/prob
 **Example error response:**
 ```json
 {
-  "type": "https://tools.ietf.org/html/rfc9457",
-  "title": "Flag Not Found",
+  "type": "about:blank",
+  "title": "Not Found",
   "status": 404,
-  "detail": "Flag 'dark-mode' not found in Production.",
-  "instance": "/api/flags/dark-mode?environment=Production"
+  "detail": "Project 'default' has no Flag with key 'dark-mode'.",
+  "instance": "/api/v1/projects/default/flags/dark-mode"
 }
 ```
 
@@ -359,21 +368,21 @@ The exception hierarchy follows the **Open/Closed Principle** — new exception 
 
 ## 🧪 Testing
 
-### Test Suite — 410 Tests
+### Test Suite — 592 Tests
 
-Unit tests live in `Banderas.Tests/` and cover pure logic: strategies, evaluator behavior, validators, domain value objects, service orchestration, logging, prompt sanitization, AI analysis orchestration, `Flag` archived-terminal invariants, `StrategyConfig` value object, config validators, metadata normalization, and `StrategyConfigFactory`.
+Unit tests live in `Banderas.Tests/` and cover pure logic: the evaluation engine (golden bucketing vectors, rollout parsing, every Reason), the domain entities and value objects, validators, prompt sanitization and AI analysis orchestration.
 
-Integration tests live in `Banderas.Tests.Integration/` and run the HTTP stack against Testcontainers PostgreSQL. They cover CRUD, evaluation, archived-flag mutation paths, `FlagDomainException` → 409 middleware contract, optimistic concurrency, seed-data startup, AI health analysis, AI-unavailable 503 behavior, semantic AI response validation, metadata round-trips, and the missing-Azure-OpenAI startup resilience path, and API response contract shapes.
+Integration tests live in `Banderas.Tests.Integration/` and run the HTTP stack against Testcontainers PostgreSQL. They cover every `/api/v1` endpoint, ProblemDetails responses, archived-flag and concurrency paths, the Project lock, seed data, AI health analysis and its 503 path, startup without Azure OpenAI, and the JSON wire shape (contract tests).
 
 | Suite | Count | Coverage |
 |-------|------:|----------|
-| Unit | 303 | Domain, strategies, evaluator, validators, services, logging, prompt sanitization, AI analysis, metadata, StrategyConfig VO, Variation VO |
-| Integration | 107 | API endpoints, ProblemDetails responses, archived-flag paths, concurrency, seed data, AI health, startup resilience, contract tests, variations + migration backfill, repository tracking |
-| **Total** | **410** | |
+| Unit | 369 | Engine, bucketing, domain, validators, prompt sanitization, AI analysis |
+| Integration | 223 | API endpoints, ProblemDetails, archived and concurrent edits, seed data, AI health, startup resilience, contract tests, migrations |
+| **Total** | **592** | |
 
 ### A Bug Story Worth Telling
 
-During the test session, two silent production bugs were discovered and fixed:
+During the Phase 1 test session (on the strategy classes the engine has since replaced), two silent production bugs were discovered and fixed:
 
 1. **Missing `JsonException` catch** — `PercentageStrategy` and `RoleStrategy` would throw an unhandled exception on malformed `StrategyConfig` JSON instead of failing closed.
 

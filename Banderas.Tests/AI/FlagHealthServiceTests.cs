@@ -338,12 +338,6 @@ public sealed class FlagHealthServiceTests
                 }
             );
         }
-
-        public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
-            IReadOnlyList<FlagResponse> flags,
-            int stalenessThresholdDays,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
     }
 
     private sealed class FakeProjectRepository : IProjectRepository

@@ -18,7 +18,7 @@ namespace Banderas.Domain.ValueObjects;
 /// </list>
 /// <para>
 /// Equality is record-default (ordinal). Case-insensitive key uniqueness is a
-/// collection-level invariant enforced by <see cref="Banderas.Domain.Entities.Flag"/>,
+/// collection-level invariant enforced by <see cref="VariationMenu"/>,
 /// not by this VO.
 /// </para>
 /// </summary>

@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using Banderas.Application.Telemetry;
-using Banderas.Domain.Enums;
 using Banderas.Evaluation;
 
 namespace Banderas.Tests.Helpers;
@@ -11,20 +10,11 @@ namespace Banderas.Tests.Helpers;
 /// </summary>
 internal sealed class RecordingTelemetryService : ITelemetryService
 {
-    public RolloutStrategy? LastStrategy { get; private set; }
-
     public ConcurrentQueue<(
         string Project,
         string Environment,
         EvaluationDetail Detail
     )> FlagEvaluations { get; } = new();
-
-    public void TrackEvaluation(
-        string flagName,
-        bool result,
-        RolloutStrategy strategy,
-        EnvironmentType environment
-    ) => LastStrategy = strategy;
 
     public void TrackFlagEvaluation(
         string projectKey,

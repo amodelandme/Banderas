@@ -13,17 +13,6 @@ public sealed class UnavailableAiFlagAnalyzer : IAiFlagAnalyzer
         _message = message;
     }
 
-    public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
-        IReadOnlyList<FlagResponse> flags,
-        int stalenessThresholdDays,
-        CancellationToken cancellationToken = default
-    )
-    {
-        return Task.FromException<FlagHealthAnalysisResponse>(
-            new AiAnalysisUnavailableException(_message)
-        );
-    }
-
     public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
         IReadOnlyList<FlagHealthInput> flags,
         int stalenessThresholdDays,

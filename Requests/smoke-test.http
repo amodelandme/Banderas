@@ -1,38 +1,101 @@
 @host = http://localhost:5227
-@environment = Development
-@percentageFlagName = checkout-redesign
-@roleFlagName = admin-beta-dashboard
-@multivariateFlagName = pricing-experiment
-@missingFlagName = does-not-exist
+@project = default
+@environment = development
+# Flag Keys are never reused, even after archiving. Bump @run before each fresh walkthrough,
+# or the create request below gives 409.
+@run = 1
+@flagKey = smoke.checkout-redesign-{{run}}
+@missingFlagKey = does-not-exist
 
-# Smoke test walkthrough for local development.
-# Run the requests in order to exercise the full CRUD + evaluation flow on port 5227.
+# Smoke test walkthrough for local development. @host is the `local` launch profile's port (5227);
+# the `http` profile (devcontainer) listens on 5000.
+# Run the requests in order. They use the demo data the seeder puts in the `default` Project:
+# Environments development/staging/production, and the Flags dark-mode, new-dashboard,
+# beta-features and maintenance-mode.
 #
-# Variations note (DD-1):
-#   • Boolean values are canonical JSON lowercase: "true" / "false".
-#   • String values include the JSON-encoding quotes: "\"red-button\"".
-#   • Number values are JSON numbers as strings: "42".
-#   • Json values are objects/arrays as strings: "{\"theme\":\"dark\"}".
-#   • Raw "red-button" (no outer quotes) is a 400 — operators must JSON-encode.
-#
-# Every POST and PUT now requires `variations`. PUT also accepts `"variations": null`
-# to leave the menu unchanged; `[]` is a 400 because the menu must always be non-empty.
+# Variation values are JSON text:
+#   • Boolean: "true" / "false".   • Number: "42".
+#   • String: "\"red-button\"" (with the JSON quotes; raw "red-button" is a 400).
+#   • Json: "{\"theme\":\"dark\"}".
+# The first Variation in the menu is the safe default: every new environment config is off
+# and serves it.
 
 # =========================
-# Setup
+# Projects and Environments
 # =========================
 
-### Create a percentage rollout flag with the default boolean menu
-POST {{host}}/api/flags
+### List Projects (the seeded `default` is always there)
+GET {{host}}/api/v1/projects
+
+### Get the default Project
+GET {{host}}/api/v1/projects/{{project}}
+
+### List its Environments
+GET {{host}}/api/v1/projects/{{project}}/environments
+
+# =========================
+# Seeded Flags: read and evaluate
+# =========================
+
+### List the Project's Flags, each with its config in every Environment
+GET {{host}}/api/v1/projects/{{project}}/flags
+
+### Get the multivariate seeded Flag (three Number Variations)
+GET {{host}}/api/v1/projects/{{project}}/flags/new-dashboard
+
+### Evaluate dark-mode: on with an "everyone" rollout → "on", Reason Default
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/dark-mode/evaluate
 Content-Type: application/json
 
 {
-  "name": "{{percentageFlagName}}",
-  "environment": "{{environment}}",
-  "isEnabled": true,
-  "strategyType": "Percentage",
-  "strategyConfig": "{\"percentage\": 50}",
-  "description": "Gradual rollout of the v2 checkout flow to half of traffic.",
+  "userId": "onboarding-user-42"
+}
+
+### Evaluate beta-features with a matching role → "on", Reason TargetingMatch
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/beta-features/evaluate
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42",
+  "roles": ["viewer", "beta"]
+}
+
+### Evaluate new-dashboard (30% rollout) → "high" or "low", Reason Split
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/new-dashboard/evaluate
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42"
+}
+
+### Evaluate maintenance-mode: off → its Off Variation "off", Reason Disabled
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/maintenance-mode/evaluate
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42"
+}
+
+### Evaluate an unknown Flag Key → 404 with errorCode FlagNotFound
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{missingFlagKey}}/evaluate
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42"
+}
+
+# =========================
+# A new Flag: create, configure, edit, evaluate
+# =========================
+
+### Create a Flag: it gets an off config in every Environment
+POST {{host}}/api/v1/projects/{{project}}/flags
+Content-Type: application/json
+
+{
+  "key": "{{flagKey}}",
+  "name": "Checkout redesign",
+  "description": "Gradual rollout of the v2 checkout flow.",
   "tags": ["squad-checkout", "release-q2"],
   "variations": [
     { "key": "off", "kind": "Boolean", "value": "false" },
@@ -40,127 +103,50 @@ Content-Type: application/json
   ]
 }
 
-### Create a role-based flag with a minimal default menu
-POST {{host}}/api/flags
+### Turn it on in development with a 50% rollout
+PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
 Content-Type: application/json
 
 {
-  "name": "{{roleFlagName}}",
-  "environment": "{{environment}}",
-  "isEnabled": true,
-  "strategyType": "RoleBased",
-  "strategyConfig": "{\"roles\": [\"admin\", \"beta\"]}",
-  "variations": [
-    { "key": "off", "kind": "Boolean", "value": "false" },
-    { "key": "on",  "kind": "Boolean", "value": "true"  }
-  ]
+  "isOn": true,
+  "offVariation": "off",
+  "rollout": { "type": "percentage", "percentage": 50, "variation": "on", "otherwise": "off" }
 }
 
-### Create a multivariate flag — three Number variations (non-default menu)
-POST {{host}}/api/flags
+### Get its development config
+GET {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
+
+### Rename it and update its metadata (the Key, salt and every user's Bucket stay the same)
+###   Omitted description/tags/variations mean "no change"; "" clears the description, [] the tags.
+PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
 Content-Type: application/json
 
 {
-  "name": "{{multivariateFlagName}}",
-  "environment": "{{environment}}",
-  "isEnabled": true,
-  "strategyType": "None",
-  "strategyConfig": null,
-  "description": "Pricing tier experiment — low/mid/high.",
-  "tags": ["pricing", "experiment"],
-  "variations": [
-    { "key": "low",  "kind": "Number", "value": "9"  },
-    { "key": "mid",  "kind": "Number", "value": "19" },
-    { "key": "high", "kind": "Number", "value": "29" }
-  ]
+  "name": "Checkout redesign (v2)",
+  "tags": ["squad-checkout", "release-q2", "ga-candidate"]
 }
 
-### Update the percentage rollout — widen audience AND replace variations wholesale
-PUT {{host}}/api/flags/{{percentageFlagName}}?environment={{environment}}
+### Evaluate it → Reason Split
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{flagKey}}/evaluate
 Content-Type: application/json
 
 {
-  "isEnabled": true,
-  "strategyType": "Percentage",
-  "strategyConfig": "{\"percentage\": 75}",
-  "description": "Widened to 75% after passing canary checks.",
-  "tags": ["squad-checkout", "release-q2", "ga-candidate"],
-  "variations": [
-    { "key": "off",        "kind": "Boolean", "value": "false" },
-    { "key": "on",         "kind": "Boolean", "value": "true"  }
-  ]
-}
-
-### Update preserving variations — null on description/tags/variations means "no change"
-PUT {{host}}/api/flags/{{percentageFlagName}}?environment={{environment}}
-Content-Type: application/json
-
-{
-  "isEnabled": true,
-  "strategyType": "Percentage",
-  "strategyConfig": "{\"percentage\": 75}",
-  "description": null,
-  "tags": null,
-  "variations": null
-}
-
-### Update clearing description — empty string clears desc, [] clears tags
-###   (variations omitted entirely — also means "no change")
-PUT {{host}}/api/flags/{{percentageFlagName}}?environment={{environment}}
-Content-Type: application/json
-
-{
-  "isEnabled": true,
-  "strategyType": "Percentage",
-  "strategyConfig": "{\"percentage\": 75}",
-  "description": "",
-  "tags": []
-}
-
-# =========================
-# Read
-# =========================
-
-### Get all active flags for the development environment
-GET {{host}}/api/flags?environment={{environment}}
-
-### Get the updated percentage flag by name (variations should be present)
-GET {{host}}/api/flags/{{percentageFlagName}}?environment={{environment}}
-
-### Get the multivariate flag (three Number variations)
-GET {{host}}/api/flags/{{multivariateFlagName}}?environment={{environment}}
-
-### Confirm missing flags return 404
-GET {{host}}/api/flags/{{missingFlagName}}?environment={{environment}}
-
-# =========================
-# Evaluate
-# =========================
-
-### Evaluate the role-based flag with a matching beta role
-POST {{host}}/api/evaluate
-Content-Type: application/json
-
-{
-  "flagName": "{{roleFlagName}}",
-  "userId": "onboarding-user-42",
-  "userRoles": ["viewer", "beta"],
-  "environment": "{{environment}}"
+  "userId": "onboarding-user-42"
 }
 
 # =========================
 # AI Flag Health Analysis
 # =========================
 
-### Analyze all flags — uses default staleness threshold (30 days)
-###   Variations should appear in the AI's reasoning context.
-POST {{host}}/api/flags/health
+### Analyze the Project's Flags with the default staleness threshold (30 days)
+###   Returns 503 when Azure OpenAI isn't configured.
+POST {{host}}/api/v1/projects/{{project}}/health-analysis
 Content-Type: application/json
 
 {}
 
-### Analyze all flags — custom staleness threshold (7 days for fast-release teams)
-POST {{host}}/api/flags/health
+### Analyze with a custom staleness threshold (7 days)
+POST {{host}}/api/v1/projects/{{project}}/health-analysis
 Content-Type: application/json
 
 {
@@ -171,11 +157,8 @@ Content-Type: application/json
 # Teardown
 # =========================
 
-### Archive the percentage rollout flag
-DELETE {{host}}/api/flags/{{percentageFlagName}}?environment={{environment}}
+### Archive the new Flag (terminal: its Key stays taken)
+DELETE {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
 
-### Archive the role-based flag
-DELETE {{host}}/api/flags/{{roleFlagName}}?environment={{environment}}
-
-### Archive the multivariate flag
-DELETE {{host}}/api/flags/{{multivariateFlagName}}?environment={{environment}}
+### Confirm it is gone → 404
+GET {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}

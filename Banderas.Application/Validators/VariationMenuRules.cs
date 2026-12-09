@@ -8,9 +8,9 @@ namespace Banderas.Application.Validators;
 
 /// <summary>
 /// Shared FluentValidation rules for the variation menu collection.
-/// Both <see cref="CreateFlagRequestValidator"/> and <see cref="UpdateFlagRequestValidator"/>
-/// apply the same rule set; the only difference is that Update tolerates <c>null</c>
-/// (no change) while Create requires the collection to be set and non-empty.
+/// Used by <see cref="CreateFlagDefinitionRequestValidator"/> and
+/// <see cref="UpdateFlagDefinitionRequestValidator"/>. Null passes here; each caller decides whether
+/// the menu is required.
 /// </summary>
 internal static partial class VariationMenuRules
 {

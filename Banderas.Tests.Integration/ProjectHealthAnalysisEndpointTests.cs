@@ -275,11 +275,5 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
                 }
             );
         }
-
-        public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
-            IReadOnlyList<FlagResponse> flags,
-            int stalenessThresholdDays,
-            CancellationToken cancellationToken = default
-        ) => throw new NotSupportedException();
     }
 }

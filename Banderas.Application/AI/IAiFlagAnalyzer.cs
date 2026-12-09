@@ -10,20 +10,6 @@ namespace Banderas.Application.AI;
 public interface IAiFlagAnalyzer
 {
     /// <summary>
-    /// Analyzes the provided flags and returns a structured health assessment.
-    /// Flags must be pre-sanitized before this call.
-    /// </summary>
-    /// <exception cref="AiAnalysisUnavailableException">
-    /// Thrown when the AI service is unreachable, times out, or returns
-    /// an unparseable response.
-    /// </exception>
-    Task<FlagHealthAnalysisResponse> AnalyzeAsync(
-        IReadOnlyList<FlagResponse> flags,
-        int stalenessThresholdDays,
-        CancellationToken cancellationToken = default
-    );
-
-    /// <summary>
     /// Analyzes one Project's Flags, each with its config in every Environment, and returns one assessment
     /// per Flag, identified by Flag Key. Flags must be pre-sanitized before this call.
     /// </summary>

@@ -18,6 +18,8 @@ namespace Banderas.Tests.Integration;
 public sealed class AiStartupResilienceTests
     : IClassFixture<AiStartupResilienceTests.MissingAzureOpenAiEndpointFactory>
 {
+    private const string ProjectKey = "resilience";
+
     private readonly HttpClient _client;
 
     public AiStartupResilienceTests(MissingAzureOpenAiEndpointFactory factory)
@@ -35,21 +37,31 @@ public sealed class AiStartupResilienceTests
     [Trait("Category", "Integration")]
     public async Task GetFlags_NoAzureOpenAiEndpoint_ReturnsNonAiResponseAsync()
     {
-        HttpResponseMessage response = await _client.GetAsync("/api/flags?environment=Development");
+        await EnsureProjectWithAFlagAsync();
+
+        HttpResponseMessage response = await _client.GetAsync(
+            $"/api/v1/projects/{ProjectKey}/flags"
+        );
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        IReadOnlyList<FlagResponse>? body = await response.Content.ReadFromJsonAsync<
-            IReadOnlyList<FlagResponse>
+        IReadOnlyList<FlagDefinitionResponse>? body = await response.Content.ReadFromJsonAsync<
+            IReadOnlyList<FlagDefinitionResponse>
         >();
-        body.ShouldNotBeNull();
+        body.ShouldNotBeNull().ShouldNotBeEmpty();
     }
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task PostHealth_NoAzureOpenAiEndpoint_Returns503ProblemDetailsAsync()
+    public async Task PostHealthAnalysis_NoAzureOpenAiEndpoint_Returns503ProblemDetailsAsync()
     {
-        HttpResponseMessage response = await _client.PostAsJsonAsync("/api/flags/health", new { });
+        // A Project with no Flags returns 200 without calling the AI, so give it one.
+        await EnsureProjectWithAFlagAsync();
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            $"/api/v1/projects/{ProjectKey}/health-analysis",
+            new { }
+        );
 
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         response.Content.Headers.ContentType.ShouldNotBeNull();
@@ -60,6 +72,35 @@ public sealed class AiStartupResilienceTests
         body!.Status.ShouldBe((int)HttpStatusCode.ServiceUnavailable);
         body.Type.ShouldBe("https://tools.ietf.org/html/rfc9110#section-15.6.4");
         body.Title.ShouldBe("Flag health analysis is currently unavailable.");
+    }
+
+    /// <summary>Creates the Project and one Flag, once per fixture: a second call gets 409s and changes nothing.</summary>
+    private async Task EnsureProjectWithAFlagAsync()
+    {
+        HttpResponseMessage project = await _client.PostAsJsonAsync(
+            "/api/v1/projects",
+            new { key = ProjectKey, name = "Resilience" }
+        );
+        project.StatusCode.ShouldBeOneOf(HttpStatusCode.Created, HttpStatusCode.Conflict);
+
+        HttpResponseMessage flag = await _client.PostAsJsonAsync(
+            $"/api/v1/projects/{ProjectKey}/flags",
+            new
+            {
+                key = "dark-mode",
+                name = "Dark mode",
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "off",
+                        kind = "Boolean",
+                        value = "false",
+                    },
+                },
+            }
+        );
+        flag.StatusCode.ShouldBeOneOf(HttpStatusCode.Created, HttpStatusCode.Conflict);
     }
 
     public sealed class MissingAzureOpenAiEndpointFactory

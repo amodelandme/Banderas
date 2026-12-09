@@ -11,9 +11,10 @@ The dependency rule is absolute: inner layers never reference outer layers.
 
 Rules to enforce:
 
-1. Domain entities (e.g. `Flag`) must never appear in controller method signatures,
+1. Domain entities (e.g. `FlagDefinition`) must never appear in controller method signatures,
    return types, or cross any service boundary. Use DTOs only.
-2. `IBanderasService` methods must accept and return DTOs only — never the `Flag` entity.
+2. `IFlagManagementService`, `IFlagEvaluationService` and `IFlagHealthService` methods accept
+   and return DTOs (or the engine's own types) only — never a domain entity.
 3. FluentValidation version is 12. Do not suggest `.Transform()` — it was removed in v12.
    The correct pattern is a `.Must()` lambda that performs the same transformation.
 4. Validators are registered with explicit `AddScoped<IValidator<T>, TValidator>()` in DI.

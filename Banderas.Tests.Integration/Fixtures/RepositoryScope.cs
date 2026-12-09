@@ -1,4 +1,3 @@
-using Banderas.Domain.Entities;
 using Banderas.Domain.Interfaces;
 using Banderas.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,29 +16,15 @@ internal sealed class RepositoryScope : IDisposable
     {
         _scope = services.CreateScope();
         DbContext = _scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        Repository = _scope.ServiceProvider.GetRequiredService<IBanderasRepository>();
         Projects = _scope.ServiceProvider.GetRequiredService<IProjectRepository>();
         Flags = _scope.ServiceProvider.GetRequiredService<IFlagDefinitionRepository>();
     }
 
     public BanderasDbContext DbContext { get; }
 
-    public IBanderasRepository Repository { get; }
-
     public IProjectRepository Projects { get; }
 
     public IFlagDefinitionRepository Flags { get; }
-
-    /// <summary>
-    /// Persists <paramref name="flag"/> and clears the change tracker, so later reads
-    /// in this scope hit the database instead of returning the tracked instance.
-    /// </summary>
-    public async Task SeedAsync(Flag flag)
-    {
-        DbContext.Flags.Add(flag);
-        await DbContext.SaveChangesAsync();
-        DbContext.ChangeTracker.Clear();
-    }
 
     public void Dispose() => _scope.Dispose();
 }

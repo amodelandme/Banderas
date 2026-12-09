@@ -196,6 +196,19 @@ public sealed class FlagDefinitionTests
     }
 
     [Fact]
+    public void Create_AcceptsExactly20VariationsInOrder()
+    {
+        IReadOnlyList<Variation> menu =
+        [
+            .. Enumerable
+                .Range(0, 20)
+                .Select(i => new Variation($"v{i}", VariationKind.Number, $"{i}")),
+        ];
+
+        Create(variations: menu).Variations.ShouldBe(menu);
+    }
+
+    [Fact]
     public void Create_RejectsMixedKinds()
     {
         Should.Throw<FlagDomainException>(() =>

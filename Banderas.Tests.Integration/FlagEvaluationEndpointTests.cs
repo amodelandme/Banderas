@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Banderas.Application.Telemetry;
@@ -505,16 +506,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         const string UserId = "alice@example.com";
         var logs = new RecordingLoggerProvider();
         var telemetry = new RecordingTelemetryService();
-        HttpClient client = Factory
-            .WithWebHostBuilder(builder =>
-                builder.ConfigureTestServices(services =>
-                {
-                    services.RemoveAll<ITelemetryService>();
-                    services.AddSingleton<ITelemetryService>(telemetry);
-                    services.AddSingleton<ILoggerProvider>(logs);
-                })
-            )
-            .CreateClient();
+        HttpClient client = ClientRecording(logs, telemetry);
         await CreateFlagAsync();
         await ConfigureAsync(
             """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
@@ -539,16 +531,55 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         detail.Reason.ShouldBe(EvaluationReason.TargetingMatch);
         detail.VariationKey.ShouldBe("on");
         detail.ErrorCode.ShouldBeNull();
-        string entry = logs
-            .Messages.Where(m => m.Contains("Flag evaluation complete", StringComparison.Ordinal))
-            .ShouldHaveSingleItem();
+        (LogLevel level, string entry) = logs.EvaluationEntry();
+        level.ShouldBe(LogLevel.Information);
         entry.ShouldContain($"Flag={FlagKey}", Case.Sensitive);
         entry.ShouldContain("Environment=staging", Case.Sensitive);
         entry.ShouldContain("Reason=TargetingMatch", Case.Sensitive);
         entry.ShouldContain("Variation=on", Case.Sensitive);
-        entry.ShouldContain("UserId=", Case.Sensitive);
-        logs.Messages.ShouldAllBe(m => !m.Contains(UserId, StringComparison.Ordinal));
+        // The first 8 lowercase hex characters of SHA-256 over the UTF-8 user ID.
+        string fingerprint = Convert
+            .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(UserId)))[..8]
+            .ToLowerInvariant();
+        entry.ShouldContain($"UserId={fingerprint} ", Case.Sensitive);
+        logs.Messages.ShouldAllBe(m => !m.Message.Contains(UserId, StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task Evaluate_ReasonError_LogsAWarningAsync()
+    {
+        var logs = new RecordingLoggerProvider();
+        HttpClient client = ClientRecording(logs, new RecordingTelemetryService());
+        await CreateFlagAsync();
+        await OverwriteStagingRolloutAsync("""{"type":"gradual","variation":"on"}""");
+
+        (
+            await client.PostAsync(
+                EvaluateRoute(),
+                new StringContent("""{"userId":"user-1"}""", Encoding.UTF8, "application/json")
+            )
+        ).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (LogLevel level, string entry) = logs.EvaluationEntry();
+        level.ShouldBe(LogLevel.Warning);
+        entry.ShouldContain("Reason=Error", Case.Sensitive);
+        entry.ShouldContain("ErrorCode=ParseError", Case.Sensitive);
+    }
+
+    private HttpClient ClientRecording(
+        RecordingLoggerProvider logs,
+        RecordingTelemetryService telemetry
+    ) =>
+        Factory
+            .WithWebHostBuilder(builder =>
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<ITelemetryService>();
+                    services.AddSingleton<ITelemetryService>(telemetry);
+                    services.AddSingleton<ILoggerProvider>(logs);
+                })
+            )
+            .CreateClient();
 
     // ---------------------------------------------------------------- Helpers
 
@@ -590,13 +621,23 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
 
     private sealed class RecordingLoggerProvider : ILoggerProvider
     {
-        public ConcurrentQueue<string> Messages { get; } = new();
+        public ConcurrentQueue<(LogLevel Level, string Message)> Messages { get; } = new();
+
+        /// <summary>The single "Flag evaluation complete" entry.</summary>
+        public (LogLevel Level, string Message) EvaluationEntry() =>
+            Messages
+                .Where(m =>
+                    m.Message.Contains("Flag evaluation complete", StringComparison.Ordinal)
+                )
+                .ShouldHaveSingleItem();
 
         public ILogger CreateLogger(string categoryName) => new RecordingLogger(Messages);
 
         public void Dispose() { }
 
-        private sealed class RecordingLogger(ConcurrentQueue<string> messages) : ILogger
+        private sealed class RecordingLogger(
+            ConcurrentQueue<(LogLevel Level, string Message)> messages
+        ) : ILogger
         {
             public IDisposable? BeginScope<TState>(TState state)
                 where TState : notnull => null;
@@ -609,7 +650,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
                 TState state,
                 Exception? exception,
                 Func<TState, Exception?, string> formatter
-            ) => messages.Enqueue(formatter(state, exception));
+            ) => messages.Enqueue((logLevel, formatter(state, exception)));
         }
     }
 }
