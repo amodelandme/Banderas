@@ -9,7 +9,7 @@ with AI-assisted flag analysis and a first-class .NET SDK as core product featur
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com)
 [![CI](https://img.shields.io/github/actions/workflow/status/amodelandme/Banderas/ci.yml?label=CI&logo=github)](https://github.com/amodelandme/Banderas/actions)
 [![Tests](https://img.shields.io/badge/Tests-278%20passing-brightgreen?logo=github)](#testing)
-[![Phase](https://img.shields.io/badge/Phase-2%20In%20Progress-blue)](#️-roadmap)
+[![Phase](https://img.shields.io/badge/Phase-2%20Complete-brightgreen)](#️-roadmap)
 
 ---
 
@@ -63,13 +63,13 @@ Natural language flag health analysis, stale flag detection, rollout risk reason
 Self-hostable by design. Managed hosting and enterprise features are the intended business model — not infrastructure lock-in.
 
 **🧪 Production-quality engineering**
-400+ tests cover strategies, the registry dispatch engine, validators, service behavior, prompt sanitization, AI analysis orchestration, domain invariants, metadata normalization, and HTTP integration paths. CI runs format gating, zero-warnings builds, unit tests, integration tests, and an optional AI reviewer for Clean Architecture compliance.
+600+ tests cover the evaluation engine (golden bucketing vectors, mutation-tested with Stryker.NET), domain invariants, validators, prompt sanitization, architecture rules, and every HTTP endpoint against real Postgres. CI runs format gating, zero-warnings builds, unit tests, integration tests, and an optional AI reviewer.
 
 ---
 
 ## 🏗️ Architecture
 
-Banderas follows Clean Architecture with strict unidirectional dependencies. Every layer has one job and knows nothing about the layers above it.
+Banderas is built as hybrid vertical slices ([ADR-0010](Docs/Decisions/adr/0010-hybrid-vertical-slices.md)): `Banderas.Domain` (entities, no dependencies), `Banderas.Evaluation` (the shared engine, BCL only, ships in the SDK), and `Banderas.Api` organised by feature folder. Architecture tests keep features independent. Details: [`Docs/architecture.md`](Docs/architecture.md).
 
 <table>
   <tr>
@@ -81,12 +81,18 @@ Banderas follows Clean Architecture with strict unidirectional dependencies. Eve
     <td align="center"><img src="Docs/c4/exports/container.png" alt="Container View" width="480"/></td>
   </tr>
   <tr>
-    <th align="center">Application Layer Components</th>
-    <th align="center">Infrastructure Layer Components</th>
+    <th align="center">Banderas.Api — Feature Folders</th>
+    <th align="center">Banderas.Domain — Entities</th>
   </tr>
   <tr>
-    <td align="center"><img src="Docs/c4/exports/appComponents.png" alt="Application Layer Components" width="480"/></td>
-    <td align="center"><img src="Docs/c4/exports/infraComponents.png" alt="Infrastructure Layer Components" width="480"/></td>
+    <td align="center"><img src="Docs/c4/exports/apiComponents.png" alt="Banderas.Api feature folders" width="480"/></td>
+    <td align="center"><img src="Docs/c4/exports/model.png" alt="Banderas.Domain entities" width="480"/></td>
+  </tr>
+  <tr>
+    <th align="center" colspan="2">Banderas.Evaluation — Engine</th>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><img src="Docs/c4/exports/engineComponents.png" alt="Banderas.Evaluation engine" width="720"/></td>
   </tr>
   <tr>
     <th align="center" colspan="2">Evaluation Request Flow</th>
@@ -103,17 +109,19 @@ Banderas follows Clean Architecture with strict unidirectional dependencies. Eve
 
 ```
 Banderas/
-├── Banderas.Domain/          # Project, Environment, FlagDefinition, EnvironmentConfig, value objects, interfaces
-│   └── Exceptions/              # Domain exception hierarchy (FlagNotFoundException, DuplicateFlagKeyException, etc.)
-├── Banderas.Application/     # Services, DTOs, validators, sanitizers
-│   ├── AI/                      # IAiFlagAnalyzer, IPromptSanitizer, health constants
-│   ├── Validators/              # FluentValidation v12 request validators
-│   └── Services/                # FlagManagementService, FlagEvaluationService, FlagHealthService
-├── Banderas.Evaluation/      # Shared evaluation engine: Ruleset → Evaluation Detail. BCL only, no project references
-├── Banderas.Infrastructure/  # EF Core, Postgres, seeding, telemetry, Azure OpenAI implementation
-├── Banderas.Api/             # Controllers, middleware, DI composition root
-│   └── Middleware/              # GlobalExceptionMiddleware, RouteParameterGuard
-├── Banderas.Tests/           # Unit tests — xUnit + Shouldly
+├── Banderas.Domain/          # Project, Environment, FlagDefinition, EnvironmentConfig, value objects, exceptions
+├── Banderas.Evaluation/      # Shared evaluation engine: Ruleset → Evaluation Detail, frozen bucketing. BCL only
+├── Banderas.Api/
+│   ├── Features/                # One folder per feature: controller, service, DTOs, validators
+│   │   ├── Projects/               # Projects and Environments
+│   │   ├── Flags/                  # Flag definitions and per-Environment configs
+│   │   ├── RemoteEvaluation/       # Evaluate endpoint, telemetry
+│   │   └── HealthAnalysis/         # AI Health Analysis (Semantic Kernel + Azure OpenAI)
+│   ├── Shared/                  # InputSanitizer, VariationResponse
+│   └── Infrastructure/
+│       ├── Http/                   # GlobalExceptionMiddleware, RouteParameterGuard, OpenAPI
+│       └── Persistence/            # DbContext, repositories, migrations, seeding
+├── Banderas.Tests/           # Unit + architecture tests — xUnit + Shouldly
 └── Banderas.Tests.Integration/ # HTTP integration tests with Testcontainers Postgres
 ```
 
@@ -121,8 +129,8 @@ Banderas/
 
 ## 🔑 Key Design Decisions
 
-### Clean Architecture with Entity Boundary Enforcement
-Domain entities never cross the service layer boundary. Every service signature uses DTOs (`FlagDefinitionResponse`, `CreateFlagDefinitionRequest`, `EvaluateFlagRequest`, etc.). Management, evaluation and AI health analysis are three services (`IFlagManagementService`, `IFlagEvaluationService`, `IFlagHealthService`), each with only its own dependencies.
+### Feature Folders with Entity Boundary Enforcement
+Domain entities never cross the service boundary. Every service signature uses DTOs (`FlagDefinitionResponse`, `CreateFlagDefinitionRequest`, `EvaluateFlagRequest`, etc.), and an architecture test fails if any endpoint returns a Domain type. Each feature has its own concrete services (`ProjectService`, `FlagService`, `FlagConfigService`, `FlagEvaluationService`, `FlagHealthService`), each with only its own dependencies.
 
 ### One Shared Evaluation Engine
 `Banderas.Evaluation` evaluates a **Ruleset** (rules as data) and returns an **Evaluation Detail**: the Variation served, its value, a Reason and an error code. It depends only on the BCL, so the coming SDK can run the same code, and it never throws for bad data: a broken config gives Reason `Error` and the caller serves its own default value.
@@ -169,7 +177,7 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 | **Application Insights integration** | Azure-native telemetry sink with evaluation custom events |
 | **AI flag health analysis** | `POST /api/v1/projects/{project}/health-analysis` uses Azure OpenAI + Semantic Kernel behind `IAiFlagAnalyzer` |
 | **Endpoint-scoped AI failure** | Missing Azure OpenAI endpoint leaves non-AI endpoints available and returns `503` only for AI analysis |
-| **AI PR Reviewer** | Claude-powered code review on every PR — checks Clean Architecture, FluentValidation v12 patterns, and project conventions |
+| **AI PR Reviewer** | Claude-powered code review on every PR — checks the feature-folder layout, FluentValidation v12 patterns, and project conventions |
 | **CI pipeline** | GitHub Actions — format gate (CSharpier), zero-warnings build, unit tests, integration tests, optional AI review |
 | **Flag description + tags** | Operator-authored metadata on every flag — description (varchar 500) and tags (jsonb array); included in AI health analysis prompts |
 | **AI response contract validation** | `AiFlagAnalyzer` validates model output before returning — full flag coverage, allowed status values, non-empty summary |
@@ -193,12 +201,6 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 | **4** | Targeting rules, user targeting, weighted splits |
 | **5** | OpenFeature .NET provider with local evaluation; OFREP endpoints for browser and mobile |
 | **6** | Flag-debt AI and a Roslyn cleanup CLI |
-
--------|---------|
-| **3** | JWT authentication and RBAC |
-| **5** | User targeting, time-based activation, gradual rollout |
-| **6** | Redis caching layer |
-| **7** | .NET NuGet SDK — `UseBanderas()`, `[RequireFlag]`, `services.AddBanderasClient()` |
 
 ---
 
@@ -376,9 +378,9 @@ Integration tests live in `Banderas.Tests.Integration/` and run the HTTP stack a
 
 | Suite | Count | Coverage |
 |-------|------:|----------|
-| Unit | 369 | Engine, bucketing, domain, validators, prompt sanitization, AI analysis |
-| Integration | 223 | API endpoints, ProblemDetails, archived and concurrent edits, seed data, AI health, startup resilience, contract tests, migrations |
-| **Total** | **592** | |
+| Unit | 368 | Engine, bucketing, domain, validators, prompt sanitization, AI analysis, architecture rules |
+| Integration | 236 | API endpoints, ProblemDetails, archived and concurrent edits, seed data, AI health, startup resilience, contract tests, migrations |
+| **Total** | **604** | |
 
 ### A Bug Story Worth Telling
 
@@ -486,7 +488,7 @@ All AI features will use **Azure OpenAI** and **Semantic Kernel** — consistent
 Phase 0  ✅  Foundation — domain, strategies, persistence, API
 Phase 1  ✅  MVP Completion — validation, CI, error handling, tests, telemetry
 Phase 1.5 ✅  Azure Foundation + AI — Key Vault, App Insights, AI analysis endpoint
-Phase 2  🔄  Model Reset & Shared Engine — projects, flag Key, aggregate split, Banderas.Evaluation
+Phase 2  ✅  Model Reset & Shared Engine — projects, flag Key, aggregate split, Banderas.Evaluation
 Phase 3      Two Security Planes — OIDC/Entra for people, SDK keys for apps, rate limits, audit
 Phase 4      Targeting — attribute rules, user targeting, weighted splits
 Phase 5  ⭐  Delivery to Apps — OpenFeature provider, Ruleset sync, OFREP, NuGet
@@ -529,7 +531,8 @@ Phase 8      Admin UI
 - [x] Mutation methods consolidated by concern — `Reconfigure`, `UpdateName`, `UpdateMetadata`, `Archive`
 - [x] `Flag.Description` + `Flag.Tags` — operator metadata, zero-downtime migration, AI prompt enrichment
 - [x] Contract tests for API responses — JSON wire shape pinned for all 4 success types and all error shapes
-- [ ] Model reset and shared evaluation engine — see `Docs/roadmap.md`
+- [x] Model reset and shared evaluation engine — Projects, Environments, immutable Flag Key, `Banderas.Evaluation`, `/api/v1` (#84)
+- [x] Restructure to hybrid vertical slices with architecture tests (ADR-0010)
 
 ---
 

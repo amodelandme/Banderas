@@ -3,32 +3,33 @@ paths:
   - "Banderas.Api/Infrastructure/Persistence/**"
 ---
 
-# Persistence rules (`Banderas.Infrastructure`)
+# Persistence rules (`Banderas.Api/Infrastructure/Persistence`)
+
+Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go through `ProjectRepository` and `FlagDefinitionRepository`, concrete classes with no interfaces (ADR-0010).
 
 ## Queries
 
 - EF Core parameterized queries only. `FromSqlRaw` with string concatenation is prohibited.
-- The repository filters archived flags on every read.
-- Retrieval is split by intent:
-  - `GetByNameReadOnlyAsync` (`AsNoTracking`) for evaluation and GETs;
-  - `GetByNameForUpdateAsync` (tracked) for mutation paths that end in `SaveChangesAsync`.
-- Phase 2 flag definitions (`FlagDefinitionRepository`) are read with their configs (`Include`). `KeyExistsAsync` is the one read that includes archived Flags, because a Key is never reused. The unique index `ux_flag_definitions_project_key` on (Project, Key) is plain, not partial, for the same reason.
-- Operations that decide which configs exist (Flag create, Environment create, archive), or check a config against the menu (config update, #89), run inside `IProjectRepository.InProjectLockAsync`: one transaction holding a `FOR NO KEY UPDATE` lock on the Project row. Do the reads they depend on inside the callback, after the lock is held, or two concurrent requests can each miss the other's row (#88).
-- Name uniqueness: check `ExistsAsync` first, and translate a unique-constraint violation into `DuplicateFlagNameException`. The partial unique index is `(Name, Environment) WHERE IsArchived = false`.
+- `FlagDefinitionRepository` reads Flags with their configs (`Include`) and skips Archived Flags on every read except `KeyExistsAsync`, because a Key is never reused. The unique index `ux_flag_definitions_project_key` on (Project, Key) is plain, not partial, for the same reason.
+- Retrieval is split by intent: `GetByKeyAsync` / `GetRequiredAsync` / `GetAllAsync` (`AsNoTracking`) for reads, `…ForUpdate…` (tracked) for paths that end in `SaveChangesAsync`.
+- "Find or throw" lives here, once: `GetRequiredAsync`, `GetRequiredEnvironmentAsync`, `GetRequiredForUpdateAsync`. Services call these rather than repeating `?? throw`.
+- Operations that decide which configs exist (Flag create, Environment create, archive, seeding) or check a config against the menu (config update, definition update) run inside `ProjectRepository.InProjectLockAsync`: one transaction holding `FOR NO KEY UPDATE` on the Project row. Do the reads they depend on inside the callback, after the lock is held, or two concurrent requests can each miss the other's row (#88).
+- Uniqueness: check `KeyExistsAsync` / `ExistsAsync` / `EnvironmentExistsAsync` first, and `SaveChangesAsync` translates a 23505 unique violation into `DuplicateProjectKeyException`, `DuplicateEnvironmentKeyException` or `DuplicateFlagKeyException`.
 
 ## Mapping
 
-- Enums are stored as strings. `StrategyConfig`, `Tags` and `Variations` are `jsonb` via value converters.
-- EF value converters can't see sibling properties. When a value object depends on another property (`StrategyConfig.ValidatedFor` ← `StrategyType`), use a backing field with a reconciling getter.
-- `FlagConfiguration` maps some properties to named backing fields with `HasField("_name")`. **Don't replace them with the C# 14 `field` keyword.** EF can't find the field, model building fails, and every integration test breaks while unit tests stay green.
-- `IsSeeded` is a shadow property on `Flag` and `FlagDefinition`, configured here, not on the entities.
+- Tables: `projects`, `environments`, `flag_definitions`, `environment_configs`. Unique indexes on Project key, (Project, Environment key), (Project, Flag Key) and (Flag, Environment).
+- Enums are stored as strings. `Tags` and `Variations` are `jsonb` via value converters (`TagListConverter`, `VariationListConverter`). A config's rollout is a `jsonb` column holding the engine's canonical JSON string.
+- `FlagDefinition.Configs` is read-only; EF fills its `_configs` field (`UsePropertyAccessMode(PropertyAccessMode.Field)`). Keep entity backing fields named and explicit: **don't replace one EF maps with the C# 14 `field` keyword.** EF can't find it, model building fails, and every integration test breaks while unit tests stay green.
+- `IsSeeded` is a shadow property on `FlagDefinition` (`FlagDefinitionConfiguration.IsSeededProperty`), configured here, not on the entity.
 
 ## Migrations
 
-- Migrations are zero-downtime. Example: `AddFlagVariations` adds the column with a temporary default, backfills, then drops the default.
-- Both Infrastructure and Api reference `Microsoft.EntityFrameworkCore.Design` with `PrivateAssets=all`.
+- Migrations live in `Migrations/` (namespace `Banderas.Api.Infrastructure.Persistence.Migrations`). Their IDs are what `__EFMigrationsHistory` records: never rename one.
+- Migrations are zero-downtime and preserve data: expand, backfill, then contract in a later migration (`DropOldFlagsTable` is the contract step of the Phase 2 reset).
+- `Banderas.Api` references `Microsoft.EntityFrameworkCore.Design` with `PrivateAssets=all`.
 
 ## Seeding
 
-- `DatabaseSeeder` is a non-HTTP input surface, so it must call `InputSanitizer` itself.
-- Data every install needs (the default Project and its Environments) is seeded by `DefaultProjectSeeding` through EF Core's `UseSeeding`/`UseAsyncSeeding`, so it runs wherever migrations are applied. `DatabaseSeeder` holds Development-only demo data. Its flag definitions take the Project lock like Flag create, and each rollout is checked with the engine's `Rollout.Parse(json, menu)` before `Configure`.
+- Data every install needs (the `default` Project and its `development`, `staging`, `production` Environments) is seeded by `DefaultProjectSeeding` through EF Core's `UseSeeding`/`UseAsyncSeeding`, so it runs wherever migrations are applied.
+- `DatabaseSeeder` holds Development-only demo Flags. It is a non-HTTP input surface, so it calls `InputSanitizer` itself. It takes the Project lock like Flag create, and checks each rollout with `Rollout.Parse(json, menu)` before `Configure`. `SEED_RESET=true` re-creates seeded, non-archived Flags only.

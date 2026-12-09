@@ -35,12 +35,12 @@ specification {
 
 model {
   // Actors
-  sdkClient = person 'SDK / API Client' {
-    description 'External application or .NET SDK calling the Banderas API to evaluate flags or manage flag configuration'
+  sdkClient = person 'Application' {
+    description 'Backend, browser or mobile app that evaluates Flags over HTTP. Serves its own Default Value on Reason Error. From Phase 5 it evaluates locally with the same engine.'
   }
 
   operator = person 'Platform Operator' {
-    description 'Engineer who creates, updates, archives, and analyses feature flags via the REST API'
+    description 'Engineer who manages Projects, Environments and Flags, configures rollouts per Environment, and runs AI Health Analysis via the REST API'
   }
 
   // External Azure services
@@ -53,7 +53,7 @@ model {
   }
 
   azureAppInsights = externalSystem 'Azure Application Insights' {
-    description 'Receives structured telemetry and flag.evaluated custom events'
+    description 'Receives structured telemetry and a flag.evaluated.v1 custom event per evaluation'
     technology 'Azure Application Insights'
     style {
       icon azure:application-insights
@@ -61,7 +61,7 @@ model {
   }
 
   azureOpenAI = externalSystem 'Azure OpenAI' {
-    description 'Hosts the gpt-5-mini deployment used for AI flag health analysis'
+    description 'Hosts the gpt-5-mini deployment used for AI Health Analysis'
     technology 'Azure OpenAI — gpt-5-mini'
     style {
       icon azure:cognitive-services
@@ -72,254 +72,201 @@ model {
   banderas = system 'Banderas' {
     description 'Azure-native, .NET-first, AI-assisted feature flag platform'
 
-    // ── API Layer ──────────────────────────────────────────────────────────
-    api = container 'API Layer' {
-      description 'Handles HTTP requests. Thin controllers — no business logic. Validates all mutating requests via FluentValidation before any service code runs. Returns RFC 9457 ProblemDetails on errors.'
+    // ── Banderas.Api: feature folders + plumbing (ADR-0010) ──────────────────
+    api = container 'Banderas.Api' {
+      description 'ASP.NET Core 10 Web API, organised by feature folder (hybrid vertical slices, ADR-0010). Every route under /api/v1/projects. Architecture tests keep features independent and BanderasDbContext inside Infrastructure/Persistence.'
       technology 'ASP.NET Core 10 — Controllers'
 
-      banderasController = component 'BanderasController' {
-        description 'Flag management endpoints: GET /api/flags, POST /api/flags, PUT /api/flags/{name}, DELETE /api/flags/{name}, POST /api/flags/health'
-        technology 'ASP.NET Core Controller'
+      http = component 'Infrastructure/Http' {
+        description 'GlobalExceptionMiddleware (RFC 9457 ProblemDetails via ProblemResponses: BanderasException → its status code, AiAnalysisUnavailable → 503), RouteParameterGuard (project, environment and Flag key patterns), OpenAPI transformers (enums as strings, Rollout oneOf schema).'
+        technology 'ASP.NET Core middleware'
       }
 
-      evaluationController = component 'EvaluationController' {
-        description 'POST /api/evaluate — evaluates a flag for a given user context and returns { isEnabled }'
-        technology 'ASP.NET Core Controller'
+      projects = component 'Features/Projects' {
+        description 'ProjectsController + ProjectService. Create, list and get Projects; create and list Environments. Creating an Environment adds an off config for every non-archived Flag, under the Project lock.'
+        technology 'Controller + concrete service'
       }
 
-      globalExceptionMiddleware = component 'GlobalExceptionMiddleware' {
-        description 'Catches all unhandled exceptions. Maps domain exceptions to RFC 9457 ProblemDetails: 404 FlagNotFound, 409 Duplicate/Domain, 503 AiUnavailable'
-        technology 'ASP.NET Core Middleware'
+      flags = component 'Features/Flags' {
+        description 'FlagsController + FlagService (create, list, get, update, archive flag definitions) + FlagConfigService (get and set one Environment config). Validators with FlagMetadataRules, VariationMenuRules and RolloutRules; rollouts validated with the engine, never sanitized.'
+        technology 'Controller + concrete services'
       }
 
-      inputValidation = component 'FluentValidation Validators' {
-        description 'CreateFlagRequestValidator, UpdateFlagRequestValidator, EvaluationRequestValidator, FlagHealthRequestValidator. Called manually via ValidateAsync() at the top of each mutating action.'
-        technology 'FluentValidation v12'
+      remoteEvaluation = component 'Features/RemoteEvaluation' {
+        description 'FlagEvaluationController + FlagEvaluationService. Rejects (400) a user ID or role that cleaning would change, builds a Ruleset for one Flag in one Environment, calls the engine, logs a hashed user ID and tracks flag.evaluated.v1 through ITelemetryService. FlagNotFound → 404 with errorCode.'
+        technology 'Controller + concrete service'
       }
-    }
 
-    // ── Application Layer ──────────────────────────────────────────────────
-    application = container 'Application Layer' {
-      description 'Orchestrates use cases. DTO ↔ domain entity boundary. Sanitizes inputs before evaluation and before AI prompts.'
-      technology 'C# — BanderasService, FeatureEvaluator, Strategies'
+      healthAnalysis = component 'Features/HealthAnalysis' {
+        description 'FlagHealthController + FlagHealthService + FlagHealthInputBuilder. Sends each Flag definition with its config in every Environment, every operator-written field through IPromptSanitizer, to IAiFlagAnalyzer. AiFlagAnalyzer (Semantic Kernel) validates the output; UnavailableAiFlagAnalyzer gives 503 when no endpoint is configured.'
+        technology 'Controller + service + Semantic Kernel'
+      }
 
-      banderasService = component 'BanderasService' {
-        description 'Implements IBanderasService. Owns all use-case orchestration: CRUD, evaluation, archival, AI health analysis. Applies InputSanitizer to evaluation context before passing to FeatureEvaluator. Applies IPromptSanitizer to flag data before building AI payloads.'
+      shared = component 'Shared' {
+        description 'Code two or more features use: InputSanitizer (trims, strips control characters) and VariationResponse.'
         technology 'C#'
       }
 
-      inputSanitizer = component 'InputSanitizer' {
-        description 'Static helper. Trims whitespace and strips ASCII control characters below 0x20 (except tab) from string inputs. Called in validators (for validation consistency) and in BanderasService (to ensure strategies receive clean values).'
-        technology 'C# — static helper'
-      }
-
-      featureEvaluator = component 'FeatureEvaluator' {
-        description 'Pure strategy dispatcher. Resolves the correct IRolloutStrategy from a Dictionary<RolloutStrategy, IRolloutStrategy> keyed by enum. Precondition: caller must check Flag.IsEnabled first.'
-        technology 'C# — registry dispatch pattern'
-      }
-
-      noneStrategy = component 'NoneStrategy' {
-        description 'Passthrough strategy — always returns true. Used when a flag has no targeting rules.'
-        technology 'IRolloutStrategy'
-      }
-
-      percentageStrategy = component 'PercentageStrategy' {
-        description 'Deterministic SHA256 hashing of UserId into 100 buckets. Same user always falls in the same bucket — evaluation is stable across restarts.'
-        technology 'IRolloutStrategy'
-      }
-
-      roleStrategy = component 'RoleStrategy' {
-        description 'Config-driven, case-insensitive role matching. Parses allowed roles from StrategyConfig JSON. Fail-closed — missing or malformed config returns false.'
-        technology 'IRolloutStrategy'
-      }
-
-      promptSanitizer = component 'PromptSanitizer' {
-        description 'Implements IPromptSanitizer. Normalizes newlines, redacts instruction-override phrases, strips role-confusion markers, and caps strings at 500 chars before flag data is embedded in AI prompts.'
-        technology 'C# — GeneratedRegex'
-      }
-
-      strategyConfigFactory = component 'StrategyConfigFactory' {
-        description 'Registry dispatch keyed on RolloutStrategy. Creates typed StrategyConfig value objects, invoking the matching IStrategyConfigValidator to verify JSON structure before construction.'
-        technology 'C#'
+      persistence = component 'Infrastructure/Persistence' {
+        description 'BanderasDbContext, ProjectRepository and FlagDefinitionRepository (concrete; reads skip Archived Flags; GetRequired… find-or-throw; InProjectLockAsync = FOR NO KEY UPDATE on the Project row), migrations, DefaultProjectSeeding (UseSeeding) and DatabaseSeeder (Development demo Flags).'
+        technology 'EF Core 10 + Npgsql'
       }
     }
 
-    // ── Domain Layer ───────────────────────────────────────────────────────
-    domain = container 'Domain Layer' {
-      description 'Core business rules. No infrastructure dependencies. All invariants enforced via private setters and concern-named mutation methods.'
+    // ── Banderas.Domain ──────────────────────────────────────────────────────
+    domain = container 'Banderas.Domain' {
+      description 'Entities, value objects and the exception hierarchy. References no other project: no EF Core, no ASP.NET, no engine. The domain is never in an invalid state.'
       technology 'C# — pure domain'
 
-      flagEntity = component 'Flag' {
-        description 'Aggregate root. Carries per-environment config (IsEnabled, StrategyType, StrategyConfig, IsArchived) and operator metadata (Description, Tags). Mutation methods: Reconfigure, UpdateName, UpdateMetadata, Archive — each checks the archived guard and bumps UpdatedAt.'
+      project = component 'Project' {
+        description 'Immutable lowercase key (ScopeKey), display name. Key unique in the installation. Seeded: default.'
         technology 'C# entity'
       }
 
-      strategyConfigVO = component 'StrategyConfig' {
-        description 'Sealed record value object. Holds ValidatedFor (RolloutStrategy) and RawJson (string). Flag enforces config.ValidatedFor == StrategyType at construction and on every mutation.'
-        technology 'C# value object'
+      environment = component 'Environment' {
+        description 'Belongs to a Project. Immutable key unique in the Project, display name, IsProduction marker (stored only until Phase 3). Seeded: development, staging, production.'
+        technology 'C# entity'
       }
 
-      evaluationContextVO = component 'FeatureEvaluationContext' {
-        description 'Immutable value object passed into IBanderasService.IsEnabledAsync. Carries UserId, UserRoles (IReadOnlyList<string>), and Environment. Guard clauses on construction.'
-        technology 'C# value object — IEquatable<T>'
+      flagDefinition = component 'FlagDefinition' {
+        description 'Aggregate root (ADR-0001). Immutable Flag Key, renameable Flag Name, description, tags, ordered Variation menu (first = safe default), server-generated salt, terminal archive. Mutations: UpdateDefinition, Configure, AddDefaultConfig, Archive. Rejects removing a Variation a config uses and a kind change while on.'
+        technology 'C# entity'
+      }
+
+      environmentConfig = component 'EnvironmentConfig' {
+        description 'Owned by FlagDefinition, one per Environment: IsOn, Off Variation, rollout JSON ({"type": everyone | percentage | roles}), its own xmin version. Starts off, serving the first Variation.'
+        technology 'C# entity'
       }
     }
 
-    // ── Infrastructure Layer ───────────────────────────────────────────────
-    infrastructure = container 'Infrastructure Layer' {
-      description 'Persistence, AI analysis, and telemetry implementations. All domain interfaces satisfied here.'
-      technology 'EF Core 10, Npgsql, Semantic Kernel, Azure SDK'
+    // ── Banderas.Evaluation ──────────────────────────────────────────────────
+    engine = container 'Banderas.Evaluation' {
+      description 'The shared evaluation engine (ADR-0005). BCL only, references nothing. Used by the server now and inside the SDK from Phase 5, so server and SDK cannot drift.'
+      technology 'C# — net10.0, no NuGet dependencies'
 
-      banderasRepository = component 'BanderasRepository' {
-        description 'Implements IBanderasRepository. Filters archived flags on all reads. GetAllAsync accepts nullable EnvironmentType — null returns cross-environment results for AI health analysis. SaveChangesAsync catches Postgres 23505 and DbUpdateConcurrencyException, translating them to typed domain exceptions.'
-        technology 'EF Core + Npgsql'
+      evaluator = component 'Evaluator' {
+        description 'Evaluate(Ruleset, flagKey, EvaluationContext) → EvaluationDetail (Variation, value, Reason, error code). Checks on/off itself. Never throws for bad data: unknown Key → FlagNotFound, bad config → ParseError, no user ID on a percentage rollout → TargetingKeyMissing. Uses inputs exactly as given.'
+        technology 'Static C#'
       }
 
-      dbContext = component 'BanderasDbContext' {
-        description 'EF Core DbContext. Single DbSet<Flag>. Configured via FlagConfiguration — enums as strings, StrategyConfig and Tags as jsonb via value converters, partial unique index on (Name, Environment) filtered to IsArchived = false.'
-        technology 'EF Core DbContext'
+      rollout = component 'Rollout' {
+        description 'Typed rollout records parsed from the JSON document by System.Text.Json polymorphism: EveryoneRollout, PercentageRollout, RolesRollout. Parse(json, menuKeys) reports every error; ToJson() is the stored canonical form.'
+        technology 'C# records'
       }
 
-      strategyConfigConverter = component 'StrategyConfigConverter' {
-        description 'EF Core ValueConverter<StrategyConfig, string>. Serializes/deserializes the StrategyConfig value object to/from the jsonb column. FlagConfiguration maps it via backing field to allow lazy ValidatedFor reconciliation on read.'
-        technology 'EF Core ValueConverter'
-      }
-
-      tagListConverter = component 'TagListConverter' {
-        description 'EF Core ValueConverter<IReadOnlyList<string>, string>. Serializes/deserializes the Tags collection to/from the jsonb column. Null-fallback to empty list on read preserves the domain invariant.'
-        technology 'EF Core ValueConverter'
-      }
-
-      aiFlagAnalyzer = component 'AiFlagAnalyzer' {
-        description 'Implements IAiFlagAnalyzer. Builds a structured JSON prompt from sanitized flag data (name, description, tags, config, dates). Calls Azure OpenAI via Semantic Kernel with structured output (ResponseFormat = typeof(FlagHealthAnalysisResponse)). Validates the deserialized response: non-empty summary, non-empty assessments, full input-flag coverage, and documented status values (Healthy/Stale/Misconfigured/NeedsReview). All failures wrapped as AiAnalysisUnavailableException.'
-        technology 'Semantic Kernel + Azure OpenAI'
-      }
-
-      unavailableAiFlagAnalyzer = component 'UnavailableAiFlagAnalyzer' {
-        description 'Registered when AzureOpenAI:Endpoint is missing or blank. Always throws AiAnalysisUnavailableException — prevents a missing AI config from blocking app startup or breaking non-AI endpoints.'
-        technology 'C# — null object pattern'
-      }
-
-      telemetryService = component 'ApplicationInsightsTelemetryService' {
-        description 'Implements ITelemetryService. Emits a flag.evaluated custom event to Azure Application Insights on every evaluation. Properties: FlagName, Result (enabled/disabled), Strategy, Environment.'
-        technology 'Application Insights SDK'
-      }
-
-      dbSeeder = component 'DatabaseSeeder' {
-        description 'Seeds six realistic Flag records across all three rollout strategies on startup in Development. Each record carries an operator-authored description and 2–3 tags so GET /api/flags and POST /api/flags/health exhibit the metadata story without manual setup.'
-        technology 'C# — scoped service, called from Program.cs'
+      bucketing = component 'Bucketing' {
+        description 'Frozen (ADR-0006): SHA-256 of UTF-8 "{flagKey}:{salt}:{userId}", bytes 0–3 big-endian, mod 10,000. Included when bucket < percentage × 100. Pinned by golden test vectors every SDK must pass.'
+        technology 'SHA-256 + BinaryPrimitives'
       }
     }
 
     db = database 'PostgreSQL' {
-      description 'Stores Flag records. Each row scoped to a single environment. Partial unique index on (Name, Environment) filtered to IsArchived = false. StrategyConfig and Tags stored as jsonb.'
+      description 'Tables projects, environments, flag_definitions, environment_configs. Plain unique index on (Project, Flag Key), so archived Keys stay taken. Tags, Variations and rollouts as jsonb.'
       technology 'PostgreSQL 16'
     }
 
-    // ── Internal container-level flows ─────────────────────────────────────
-    api -> application 'Delegates use cases via IBanderasService' {
+    // ── Container-level flows ──────────────────────────────────────────────
+    api -> domain 'Constructs and mutates entities' {
       technology 'In-process method call'
     }
 
-    application -> domain 'Constructs and mutates Flag entities' {
+    api -> engine 'Builds a Ruleset and evaluates; validates rollouts' {
       technology 'In-process method call'
     }
 
-    application -> infrastructure 'Persists and retrieves flags via IBanderasRepository' {
-      technology 'In-process method call'
-    }
-
-    application -> infrastructure 'Requests AI flag health analysis via IAiFlagAnalyzer' {
-      technology 'In-process method call'
-    }
-
-    application -> infrastructure 'Emits evaluation telemetry via ITelemetryService' {
-      technology 'In-process method call'
-    }
-
-    infrastructure -> db 'Reads and writes flag records' {
+    api -> db 'Reads and writes Projects, Environments, Flags and configs' {
       technology 'EF Core + Npgsql'
     }
 
     // ── Component-level flows ──────────────────────────────────────────────
+    api.http -> api.projects 'Routes /api/v1/projects requests' {
+      technology 'ASP.NET Core routing'
+    }
+    api.http -> api.flags 'Routes …/flags requests' {
+      technology 'ASP.NET Core routing'
+    }
+    api.http -> api.remoteEvaluation 'Routes …/evaluate requests' {
+      technology 'ASP.NET Core routing'
+    }
+    api.http -> api.healthAnalysis 'Routes …/health-analysis requests' {
+      technology 'ASP.NET Core routing'
+    }
 
-    // API → Application
-    api.banderasController -> application.banderasService 'CRUD + health analysis via IBanderasService' {
+    api.projects -> api.shared 'Cleans keys and names' {
+      technology 'InputSanitizer'
+    }
+    api.flags -> api.shared 'Cleans keys, names, descriptions, tags' {
+      technology 'InputSanitizer'
+    }
+    api.remoteEvaluation -> api.shared 'Rejects values Clean() would change' {
+      technology 'InputSanitizer'
+    }
+
+    api.projects -> api.persistence 'GetRequiredAsync, InProjectLockAsync, AddEnvironmentAsync' {
+      technology 'ProjectRepository, FlagDefinitionRepository'
+    }
+    api.flags -> api.persistence 'KeyExistsAsync, GetRequiredForUpdateAsync, InProjectLockAsync' {
+      technology 'ProjectRepository, FlagDefinitionRepository'
+    }
+    api.remoteEvaluation -> api.persistence 'GetRequiredEnvironmentAsync, GetByKeyAsync' {
+      technology 'ProjectRepository, FlagDefinitionRepository'
+    }
+    api.healthAnalysis -> api.persistence 'GetEnvironmentsAsync, GetAllAsync' {
+      technology 'ProjectRepository, FlagDefinitionRepository'
+    }
+
+    api.projects -> domain.environment 'new Environment; AddDefaultConfig on every Flag' {
       technology 'In-process method call'
     }
-    api.evaluationController -> application.banderasService 'IsEnabledAsync via IBanderasService' {
+    api.flags -> domain.flagDefinition 'new FlagDefinition, UpdateDefinition, Configure, Archive' {
       technology 'In-process method call'
     }
-    api.banderasController -> api.inputValidation 'ValidateAsync on POST/PUT/health' {
-      technology 'FluentValidation'
-    }
-    api.evaluationController -> api.inputValidation 'ValidateAsync on POST' {
-      technology 'FluentValidation'
-    }
-
-    // Application internal
-    application.banderasService -> application.inputSanitizer 'Sanitizes UserId, UserRoles, Name, Description, Tags' {
-      technology 'Static call'
-    }
-    application.banderasService -> application.promptSanitizer 'Sanitizes flag data before AI prompt' {
-      technology 'IPromptSanitizer'
-    }
-    application.banderasService -> application.featureEvaluator 'Evaluate(flag, sanitizedContext)' {
+    api.flags -> engine.rollout 'Rollout.Parse(json, menuKeys), ToJson()' {
       technology 'In-process method call'
     }
-    application.banderasService -> application.strategyConfigFactory 'Create(strategyType, rawJson)' {
+    api.remoteEvaluation -> engine.evaluator 'Evaluate(ruleset, flagKey, context)' {
       technology 'In-process method call'
     }
-    application.featureEvaluator -> application.noneStrategy 'Dispatches when RolloutStrategy.None' {
-      technology 'IRolloutStrategy.Evaluate'
+
+    domain.project -> domain.environment 'Has' {
+      technology '1:n'
     }
-    application.featureEvaluator -> application.percentageStrategy 'Dispatches when RolloutStrategy.Percentage' {
-      technology 'IRolloutStrategy.Evaluate'
+    domain.project -> domain.flagDefinition 'Has' {
+      technology '1:n'
     }
-    application.featureEvaluator -> application.roleStrategy 'Dispatches when RolloutStrategy.RoleBased' {
-      technology 'IRolloutStrategy.Evaluate'
+    domain.flagDefinition -> domain.environmentConfig 'Owns one per Environment' {
+      technology '1:n'
+    }
+    domain.environmentConfig -> domain.environment 'Configures the Flag in' {
+      technology 'n:1'
     }
 
-    // Application → Infrastructure
-    application.banderasService -> infrastructure.banderasRepository 'GetByNameAsync, GetAllAsync, AddAsync, ExistsAsync, SaveChangesAsync' {
-      technology 'IBanderasRepository'
+    engine.evaluator -> engine.rollout 'Parses the config rollout' {
+      technology 'In-process method call'
     }
-    application.banderasService -> infrastructure.aiFlagAnalyzer 'AnalyzeAsync(sanitizedFlags, threshold)' {
-      technology 'IAiFlagAnalyzer'
-    }
-    application.banderasService -> infrastructure.telemetryService 'TrackEvaluation(name, result, strategy, env)' {
-      technology 'ITelemetryService'
+    engine.evaluator -> engine.bucketing 'GetBucket(flagKey, salt, userId) for percentage rollouts' {
+      technology 'In-process method call'
     }
 
-    // Infrastructure internal
-    infrastructure.banderasRepository -> infrastructure.dbContext 'Queries and tracks Flag entities' {
-      technology 'EF Core LINQ'
-    }
-    infrastructure.dbContext -> infrastructure.strategyConfigConverter 'Converts StrategyConfig ↔ jsonb on read/write' {
-      technology 'EF Core ValueConverter'
-    }
-    infrastructure.dbContext -> infrastructure.tagListConverter 'Converts Tags ↔ jsonb on read/write' {
-      technology 'EF Core ValueConverter'
-    }
-    infrastructure.aiFlagAnalyzer -> azureOpenAI 'Sends chat history + structured output request' {
-      technology 'Semantic Kernel — HTTPS'
-    }
-    infrastructure.telemetryService -> azureAppInsights 'TrackEvent("flag.evaluated", properties)' {
-      technology 'Application Insights SDK'
-    }
-
-    // Infrastructure → DB
-    infrastructure.dbContext -> db 'SQL queries via Npgsql' {
+    api.persistence -> db 'SQL via Npgsql' {
       technology 'EF Core + Npgsql'
     }
   }
 
   // External relationships
-  sdkClient -> banderas.api 'Evaluates flags / manages flag configuration' {
+  sdkClient -> banderas.api.remoteEvaluation 'Evaluates Flags' {
     technology 'HTTPS — REST JSON'
   }
 
-  operator -> banderas.api 'Creates, updates, archives, and analyses flags' {
+  operator -> banderas.api.projects 'Manages Projects and Environments' {
+    technology 'HTTPS — REST JSON'
+  }
+
+  operator -> banderas.api.flags 'Manages Flags and per-Environment configs' {
+    technology 'HTTPS — REST JSON'
+  }
+
+  operator -> banderas.api.healthAnalysis 'Runs AI Health Analysis' {
     technology 'HTTPS — REST JSON'
   }
 
@@ -327,11 +274,11 @@ model {
     technology 'Azure SDK'
   }
 
-  banderas.infrastructure -> azureAppInsights 'Sends structured telemetry and flag.evaluated events' {
+  banderas.api.remoteEvaluation -> azureAppInsights 'TrackEvent("flag.evaluated.v1")' {
     technology 'Application Insights SDK'
   }
 
-  banderas.infrastructure -> azureOpenAI 'Sends flag health prompts, receives structured analysis' {
+  banderas.api.healthAnalysis -> azureOpenAI 'Sends sanitized Flag data, receives structured analysis' {
     technology 'Semantic Kernel — HTTPS'
   }
 }
@@ -345,7 +292,7 @@ views {
 
   view container of banderas {
     title 'Banderas — Container View'
-    description 'Internal containers of the Banderas feature flag service and their relationships to external systems'
+    description 'The three projects that ship (Banderas.Api, Banderas.Domain, Banderas.Evaluation), Postgres, and the external systems'
 
     include *
     include sdkClient
@@ -363,49 +310,19 @@ views {
     }
   }
 
-  view appComponents of banderas.application {
-    title 'Banderas — Application Layer Components'
-    description 'Components inside the Application Layer and how they collaborate with the API Layer, Domain Layer, Infrastructure Layer, and external Azure services'
+  view apiComponents of banderas.api {
+    title 'Banderas.Api — Feature Folders'
+    description 'Feature folders, Shared and Infrastructure inside Banderas.Api (ADR-0010), and what each one calls'
 
     include *
-
-    // Pull in the controllers that drive the service
-    include banderas.api.banderasController
-    include banderas.api.evaluationController
-    include banderas.api.inputValidation
-    include banderas.api.globalExceptionMiddleware
-
-    // Pull in domain value objects the strategies depend on
-    include banderas.domain.flagEntity
-    include banderas.domain.strategyConfigVO
-    include banderas.domain.evaluationContextVO
-
-    // Pull in infrastructure implementations
-    include banderas.infrastructure.banderasRepository
-    include banderas.infrastructure.aiFlagAnalyzer
-    include banderas.infrastructure.telemetryService
-
-    // Pull in external Azure services
+    include banderas.domain
+    include banderas.engine
+    include banderas.db
     include azureOpenAI
     include azureAppInsights
 
-    style banderas.api.banderasController,
-          banderas.api.evaluationController,
-          banderas.api.inputValidation,
-          banderas.api.globalExceptionMiddleware {
+    style banderas.domain, banderas.engine {
       color secondary
-    }
-
-    style banderas.domain.flagEntity,
-          banderas.domain.strategyConfigVO,
-          banderas.domain.evaluationContextVO {
-      color indigo
-    }
-
-    style banderas.infrastructure.banderasRepository,
-          banderas.infrastructure.aiFlagAnalyzer,
-          banderas.infrastructure.telemetryService {
-      color primary
     }
 
     style azureOpenAI, azureAppInsights {
@@ -413,62 +330,38 @@ views {
     }
   }
 
-  view infraComponents of banderas.infrastructure {
-    title 'Banderas — Infrastructure Layer Components'
-    description 'Components inside the Infrastructure Layer: persistence stack, AI analysis, telemetry, and their relationships to external Azure services and PostgreSQL'
+  view model of banderas.domain {
+    title 'Banderas.Domain — Entities'
+    description 'Project, Environment, FlagDefinition and its per-Environment EnvironmentConfig (ADR-0001, ADR-0002)'
 
     include *
+  }
 
-    // Application layer callers
-    include banderas.application.banderasService
+  view engineComponents of banderas.engine {
+    title 'Banderas.Evaluation — Engine'
+    description 'The shared evaluation engine and the RemoteEvaluation feature that calls it'
 
-    // Domain entities touched by the persistence stack
-    include banderas.domain.flagEntity
-    include banderas.domain.strategyConfigVO
+    include *
+    include banderas.api.remoteEvaluation
+    include banderas.api.flags
 
-    // External systems
-    include azureOpenAI
-    include azureAppInsights
-    include db
-
-    style banderas.application.banderasService {
+    style banderas.api.remoteEvaluation, banderas.api.flags {
       color secondary
-    }
-
-    style banderas.domain.flagEntity,
-          banderas.domain.strategyConfigVO {
-      color indigo
-    }
-
-    style azureOpenAI, azureAppInsights {
-      color muted
-    }
-
-    style db {
-      color indigo
     }
   }
 
   // ── Evaluation request flow ─────────────────────────────────────────────
-  // Dynamic view: traces a single POST /api/evaluate from HTTP boundary
-  // through validation → sanitization → flag lookup → strategy dispatch →
-  // telemetry → response.
   dynamic view evaluationFlow {
     title 'Banderas — Evaluation Request Flow'
-    description 'Step-by-step path of a POST /api/evaluate request through the system'
+    description 'POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate'
 
-    sdkClient -> banderas.api.evaluationController '1. POST /api/evaluate {flagName, userId, roles, env}'
-    banderas.api.evaluationController -> banderas.api.inputValidation '2. ValidateAsync(EvaluationRequest)'
-    banderas.api.evaluationController -> banderas.application.banderasService '3. IsEnabledAsync(flagName, context)'
-    banderas.application.banderasService -> banderas.application.inputSanitizer '4. Clean(UserId) + CleanCollection(UserRoles)'
-    banderas.application.banderasService -> banderas.infrastructure.banderasRepository '5. GetByNameAsync(flagName, environment)'
-    banderas.infrastructure.banderasRepository -> banderas.infrastructure.dbContext '6. LINQ WHERE Name + Environment + !IsArchived'
-    banderas.infrastructure.dbContext -> db '7. SELECT FROM flags'
-    banderas.application.banderasService -> banderas.application.featureEvaluator '8. Evaluate(flag, sanitizedContext)'
-    banderas.application.featureEvaluator -> banderas.application.percentageStrategy '9a. SHA256(userId) mod 100 <= percentage?'
-    banderas.application.featureEvaluator -> banderas.application.roleStrategy '9b. sanitizedRoles intersects allowedRoles?'
-    banderas.application.featureEvaluator -> banderas.application.noneStrategy '9c. Always true'
-    banderas.application.banderasService -> banderas.infrastructure.telemetryService '10. TrackEvaluation(name, result, strategy, env)'
-    banderas.infrastructure.telemetryService -> azureAppInsights '11. TrackEvent("flag.evaluated")'
+    sdkClient -> banderas.api.remoteEvaluation '1. POST …/evaluate { userId, roles }'
+    banderas.api.remoteEvaluation -> banderas.api.shared '2. Reject (400) values Clean() would change'
+    banderas.api.remoteEvaluation -> banderas.api.persistence '3. Project + Environment (404), non-archived Flag with configs'
+    banderas.api.persistence -> banderas.db '4. SELECT flag_definitions + environment_configs'
+    banderas.api.remoteEvaluation -> banderas.engine.evaluator '5. Evaluate(Ruleset{this Flag, this Environment}, key, context)'
+    banderas.engine.evaluator -> banderas.engine.rollout '6. Parse the rollout against the menu'
+    banderas.engine.evaluator -> banderas.engine.bucketing '7. Percentage: GetBucket(key, salt, userId)'
+    banderas.api.remoteEvaluation -> azureAppInsights '8. flag.evaluated.v1 (Reason, Variation, error code)'
   }
 }

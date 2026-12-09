@@ -5,31 +5,34 @@ paths:
 
 # Domain rules (`Banderas.Domain`)
 
-The domain is never in an invalid state. Reasons: `Docs/architecture.md` → Domain.
+The domain is never in an invalid state. It references no other project: no EF Core, no ASP.NET, and not `Banderas.Evaluation` (ADR-0005). Reasons: `Docs/architecture.md` → Domain.
 
-## `Flag` integrity
+## Aggregates
 
-- No public setters on `Flag`.
-- Mutations are named by concern, not by field: `Reconfigure`, `UpdateName`, `UpdateMetadata`, `UpdateVariations`, `Archive`. Don't add field-shaped setters like `SetEnabled`.
-- Every mutation:
-  - guards on `IsArchived` and throws `FlagDomainException` (409). Archived is terminal;
-  - bumps `UpdatedAt`.
-- Phase 2: `FlagDefinition.UpdatedAt` is the time the *definition* last changed. Config changes (`AddDefaultConfig`, `Configure`) don't bump it; each `EnvironmentConfig` has its own `Version`.
-- `Version` is the optimistic-concurrency token. A conflict raises `FlagConcurrencyException`.
-- `IsSeeded` is an EF shadow property. Don't add it (or any persistence concern) to the domain.
+- `Project` and `Environment` have an immutable `ScopeKey` (`^[a-z0-9][a-z0-9-]{0,49}$`) and a `ScopeName`. `Environment.IsProduction` is stored only; nothing branches on it before Phase 3.
+- `FlagDefinition` is the aggregate root for a Flag. It owns one `EnvironmentConfig` per Environment of its Project; configs change only through it (`AddDefaultConfig`, `Configure`), and `EnvironmentConfig`'s mutators stay `internal`.
+- The Flag Key (`FlagKey`) and the salt (`FlagSalt.Generate()`, 32 lowercase hex characters) are set once in the constructor and never change. The Flag Name (`FlagName`) is display text.
+- A new config starts off, with the first Variation as Off Variation and an `everyone` rollout serving it, so the first Variation in the menu is the safe default.
+
+## Mutations
+
+- No public setters. Mutations are named by concern: `UpdateDefinition`, `Configure`, `AddDefaultConfig`, `Archive`. Add a method named for the operator's intent, not a field-shaped setter.
+- Every mutation guards on `IsArchived` and throws `FlagDomainException` (409). Archived is terminal and retires the Flag in every Environment.
+- `UpdatedAt` is the time the *definition* last changed. Config changes don't bump it; each `EnvironmentConfig` has its own `Version`.
+- `UpdateDefinition` rejects removing a Variation a config uses (`VariationInUseException`, listing each use) before it rejects a kind change while any config is on (`FlagDomainException`).
+- `EnvironmentConfig.UsedVariations()` reads the stored rollout's top-level `variation` and `otherwise`. A new rollout type with another Variation field must update it.
+- `Version` is the optimistic-concurrency token (Postgres `xmin`). A conflict raises `FlagConcurrencyException`.
+- `IsSeeded` is an EF shadow property. Keep it, and every other persistence concern, in `Infrastructure/Persistence`.
 
 ## Value objects
 
-- `StrategyConfig`: `Flag` requires `config.ValidatedFor == StrategyType`.
-- `Variation` validates itself when constructed. `Flag` validates the menu as a whole: non-empty, at most 20, a single `Kind`, unique keys, unique values.
-- `FeatureEvaluationContext` is immutable, with guard clauses.
+- `Variation` validates itself when constructed. `VariationMenu.EnsureValid` checks the menu as a whole: 1–20 entries, a single `Kind`, unique keys, unique values.
 - After introducing a new typed value object, audit the tests for `null`-construction patterns.
 
 ## Enums
 
-- `EnvironmentType.None = 0` is a sentinel, never a valid environment.
-- `VariationKind` names are the wire contract (CA1720 is suppressed for that reason). Don't rename members.
+- `VariationKind` names are the wire contract (CA1720 is suppressed for that reason). Don't rename members. The engine has its own `VariationKind`; `FlagEvaluationService` maps between them.
 
 ## Exceptions
 
-- Domain exceptions extend `BanderasException`. `GlobalExceptionMiddleware` maps them to 400/404/409 ProblemDetails.
+- Domain exceptions extend `BanderasException` and carry their status code. `GlobalExceptionMiddleware` maps them to 400/404/409 ProblemDetails, and copies `ProblemExtensions` (such as `variationsInUse`) into the body.

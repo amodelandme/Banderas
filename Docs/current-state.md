@@ -9,47 +9,26 @@
 
 ## Status
 
-**Phase 2 — Model Reset & Shared Evaluation Engine** (in progress). Phases 0, 1 and 1.5 are
-complete. The roadmap was re-sequenced after the December 2026 architecture review
-(ADR-0001 to ADR-0009).
+**Phase 2 — Model Reset & Shared Evaluation Engine is complete.** Phases 0, 1, 1.5 and 2 are
+done; **Phase 3 — Two Security Planes** is next and not yet specified. The roadmap was
+re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
 
-Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
+Phase 2 (spec #84, sub-issues #85–#96) delivered:
 
-- #85 — frozen bucketing and golden test vectors in `Banderas.Evaluation`.
-- #86 — the engine's evaluate call returns an Evaluation Detail; rollout documents are parsed
-  and validated by the engine.
-- #87 — Projects and Environments on `/api/v1`. The default Project and its three Environments
-  are seeded through EF Core's `UseSeeding`, wherever migrations run.
-- #88 — flag definitions with eager environment configs on `/api/v1/projects/{project}/flags`
-  (create, list, get, archive). Creating a Flag or an Environment gives every pair an off config
-  serving the first Variation.
-- #89 — get and set a Flag's config in one Environment on
-  `/api/v1/projects/{project}/flags/{key}/environments/{environment}`. Rollouts are validated
-  with the engine and never sanitized.
-- #91 — evaluation on `POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate`.
-  `IFlagEvaluationService` builds a Ruleset from the stored configs and calls the engine; the
-  response is the Evaluation Detail. An unknown or archived Key is a 404 with
-  `errorCode: FlagNotFound`. User IDs and roles that cleaning would change are rejected (400),
-  not cleaned.
-- #90 — update a flag definition on `PUT /api/v1/projects/{project}/flags/{key}`: Name (rename keeps
-  the Key and salt, so no Bucket moves), description, tags and Variations. Removing a Variation a
-  config uses is a 409 that lists each use in `variationsInUse`. Changing the kind while any config
-  is on is a 409.
-- #93 — `DatabaseSeeder` also seeds the four demo Flags as flag definitions in the `default`
-  Project, with configs in `development` and `staging` that cover `everyone`, `percentage`,
-  `roles` and an off config. `SEED_RESET=true` restores them (provenance: `IsSeeded` on
-  `flag_definitions`). The old-model seed rows stay until #94.
-- #92 — AI health analysis for one Project on `POST /api/v1/projects/{project}/health-analysis`.
-  `IFlagHealthService` sends each non-archived Flag's definition and its config in every
-  Environment to `IAiFlagAnalyzer.AnalyzeProjectAsync`, every operator-written field through
-  `IPromptSanitizer` first (rollout JSON included, never `InputSanitizer`). Assessments name the
-  Flag by Key. A Project with no Flags gets no assessments, without calling the AI.
-- #95 — Stryker.NET mutation testing for `Banderas.Evaluation` (see the baseline below). On demand
-  only: the `Mutation Testing` workflow (`workflow_dispatch`) or `dotnet stryker` in `Banderas.Tests/`.
+- Projects and Environments as data, with a seeded `default` Project (`development`,
+  `staging`, `production`).
+- Flags split into a definition (immutable Flag Key, renameable Name, Variations, salt) and a
+  config per Environment, created eagerly. Archived Keys are never reused.
+- `Banderas.Evaluation`, the shared engine: Ruleset in, Evaluation Detail (Variation, value,
+  Reason, error code) out, with frozen bucketing and golden test vectors.
+- Every route under `/api/v1/projects/{project}/...`. The old `/api/flags`, `/api/flags/health`
+  and `/api/evaluate` routes and the old `Flag` model are gone (#94).
+- AI Health Analysis scoped to one Project.
+- A Stryker.NET mutation baseline for the engine (below).
 
-The old `/api/flags`, `/api/flags/health` and `/api/evaluate` routes, the old
-`IAiFlagAnalyzer.AnalyzeAsync` and the `Flag` model still serve traffic until #94 removes them
-(expand–contract).
+After #94, the code moved from five Clean Architecture projects to hybrid vertical slices:
+`Banderas.Domain`, `Banderas.Evaluation`, and `Banderas.Api` organised by feature folder, with
+architecture tests (ADR-0010, #111–#113).
 
 ### Engine mutation score (baseline)
 
@@ -68,10 +47,19 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Next tasks
 
-Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
-
-1. **#94** — remove the old model and routes (now unblocked), then **#96** (docs and rules for
-   the new model).
+1. **Specify Phase 3 — Two Security Planes** (`Docs/roadmap.md`, ADR-0007, ADR-0008): OIDC/JWT
+   for people, per-Environment Server and Client Keys for applications, rate limits, audit log.
+2. Small follow-ups left by Phase 2 (each worth a ticket):
+   - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
+     `/domain-modeling`;
+   - archive of an already-archived Flag gives 404 while other changes to it give 409;
+   - Health Analysis staleness ignores config edits (configs have no timestamp);
+   - `Requests/smoke-test.http` and the README use port 5227, but the `http` launch profile
+     listens on 5000;
+   - `RouteParameterGuard.ValidateName` is unused since #94;
+   - `Infrastructure/Http` references two features (`GlobalExceptionMiddleware` →
+     `AiAnalysisUnavailableException`, `RolloutSchemaTransformer` → Flags DTOs), and no
+     architecture rule checks references from `Infrastructure` to features.
 
 ---
 
@@ -93,5 +81,3 @@ Ordered by the sub-issues' "blocked by" links. Check them on GitHub before start
 - No caching beyond the in-memory Ruleset planned for Phase 5; no Redis before v1.0
 - No UI work (Phase 8)
 - No AI action that changes a flag (ADR-0009)
-- No rename on the old `/api/flags` routes: there `Flag.Name` is still the key. Rename only through
-  `/api/v1` (#90)

@@ -4,38 +4,39 @@ paths:
   - "Banderas.Api/Shared/**"
 ---
 
-# Application rules (`Banderas.Application`)
+# Feature rules (`Banderas.Api/Features`, `Banderas.Api/Shared`)
+
+Layout and reasons: ADR-0010.
+
+## Placement
+
+- A class one feature uses lives in that feature's folder (`Projects`, `Flags`, `RemoteEvaluation`, `HealthAnalysis`), even when it talks to an outside system. When a second feature needs it, move it to `Shared/`. A feature never references another feature; `ArchitectureTests` fails the build otherwise.
+- Each feature registers its own services in one extension method (`AddFlagsFeature()`, `AddHealthAnalysisFeature(config, env)`…), called from `Program.cs`.
+- Services and repositories are concrete classes. Add an interface only for two or more implementations (`IAiFlagAnalyzer`, `ITelemetryService`) or a test seam a real implementation can't give (`IPromptSanitizer`).
+- One service per feature area: `ProjectService` (Projects and Environments), `FlagService` (flag definitions), `FlagConfigService` (a Flag's config in one Environment), `FlagEvaluationService`, `FlagHealthService`. Add a method to the area's service rather than a handler per use case.
 
 ## Service boundary
 
-- `IBanderasService` speaks only in DTOs. `Flag` is constructed, mutated and mapped inside `BanderasService` and never leaves it.
-- Only the services map entities to response DTOs (`BanderasService` through `FlagMappings.ToResponse()`, `FlagManagementService` through its private `ToResponse` overloads). Controllers never see an entity.
-- `EnvironmentRules.RequireValid()` is the canonical `EnvironmentType.None` guard. Every service method that takes an `EnvironmentType` calls it.
-- `IFlagEvaluationService` takes the engine's `EvaluationContext` and returns `FlagEvaluationResponse`. It builds a Ruleset from the stored configs and calls `Evaluator.Evaluate`; the engine checks on/off itself. An unknown or archived Key is Reason Error / `FlagNotFound`, which the controller maps to 404.
-- Evaluation inputs are rejected, never cleaned: the validator rejects (400) a user ID or role when `InputSanitizer.Clean(value)` differs from the value, and the service passes the context to the engine unchanged, so the server and the SDK hash identical bytes (input security model, Phase 2 amendment). Log the user ID only through `UserIdFingerprint.Of()`.
-- Other persisted inputs (Names, descriptions, tags, keys) are cleaned again in the service, even though validators already checked the cleaned value.
-- Old `/api/evaluate` path until #94: `BanderasService` still rebuilds `FeatureEvaluationContext` from sanitized values and checks `Flag.IsEnabled` before calling `FeatureEvaluator` (KI-002).
+- Public service methods take route keys and request DTOs (or the engine's `EvaluationContext`) and return response DTOs. Entities are loaded, changed and mapped inside the service (`FlagDefinitionMappings`, `FlagMappings`, private `ToResponse` overloads), so a controller never sees one.
+- Use the repositories' "find or throw" lookups: `ProjectRepository.GetRequiredAsync` / `GetRequiredEnvironmentAsync` (404) and `FlagDefinitionRepository.GetRequiredAsync` (404) or `GetRequiredForUpdateAsync` (404, or 409 for an Archived Flag).
+- Work that decides which configs exist, or checks a config against the menu, runs inside `ProjectRepository.InProjectLockAsync` (see `persistence.md`).
 
-## Strategies
+## Evaluation
 
-A new strategy needs exactly three things:
-
-1. an `IRolloutStrategy` implementation;
-2. an `IStrategyConfigValidator` implementation;
-3. DI registration for both in `AddApplication()`.
-
-Nothing in `FeatureEvaluator`, `Flag`, `StrategyConfigFactory` or the EF converter changes. Strategies are stateless and fail closed: null, malformed or out-of-range config returns `false`.
+- `FlagEvaluationService` builds a `Ruleset` holding only the requested Flag's config for the Environment and calls `Evaluator.Evaluate`. The engine checks on/off, Off Variation, rollout and user ID itself; the service adds no evaluation logic of its own. An unknown or archived Key is Reason Error / `FlagNotFound`, which the controller maps to 404.
+- New evaluation behaviour comes from rules as data in the Ruleset, evaluated by `Banderas.Evaluation`, so the SDK gets it too. Server-only evaluation logic is out.
+- Evaluation inputs are rejected, never cleaned: `EvaluateFlagRequestValidator` returns 400 for a user ID or role that `InputSanitizer.Clean()` would change, and the service passes the context to the engine unchanged, so the server and the SDK hash identical bytes. Log the user ID only through `UserIdFingerprint.Of()`.
+- Telemetry goes through `ITelemetryService.TrackFlagEvaluation(projectKey, environmentKey, detail)` (`flag.evaluated.v1`).
 
 ## Validation
 
-- FluentValidation v12 has no `.Transform()`. Validate cleaned values inside `Must()` lambdas.
-- Don't use the `FluentValidation.AspNetCore` auto-validation package (deprecated).
-- Shared rule sets: `StrategyConfigRules` (delegates to `StrategyConfigFactory`) and `VariationMenuRules`. Reuse them rather than duplicating checks.
-- `StrategyConfig` is validated for length and structure only, never sanitized.
-- A Phase 2 rollout is validated with the engine (`Banderas.Evaluation.Rollout.Parse`), never with rules of its own: `RolloutRules` adds only the write-time rejection of fields the type doesn't define. The menu check needs the stored Flag, so the service runs `Rollout.Parse(json, menuKeys)` and throws `BanderasValidationException` with field errors. The rollout is stored in the engine's canonical form (`Rollout.ToJson()`) and never sanitized.
-- Variation keys (Off Variation, rollout `variation`/`otherwise`) match the menu exactly and case-sensitively. They aren't cleaned.
+- Controllers call `IValidator<T>.ValidateAsync()` manually; validators are registered explicitly in the feature's `Add…Feature()`.
+- FluentValidation v12 has no `.Transform()`. Validate cleaned values inside `Must()` lambdas, then clean again in the service before persisting (Names, descriptions, tags, new keys).
+- Reuse the shared rule sets: `ScopeRequestRules` (Project and Environment key and Name), `FlagMetadataRules` (Name, description, tags, with their length constants), `VariationMenuRules`.
+- A rollout is validated with the engine (`Banderas.Evaluation.Rollout.Parse`). `RolloutRules` adds only the write-time rejection of fields the type doesn't define and the 2,000-character cap. The menu check needs the stored Flag, so `FlagConfigService` runs `Rollout.Parse(json, menuKeys)` and throws `BanderasValidationException` with field errors. Store the rollout as `Rollout.ToJson()`; it is never sanitized.
+- Variation keys that refer to the menu (Off Variation, rollout `variation` / `otherwise`) match exactly and case-sensitively, uncleaned.
 
 ## DTOs
 
-- DTOs are `sealed record`s.
+- DTOs are `sealed record`s. Request DTOs carry `[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]`.
 - To evolve a positional record DTO, add init-only properties with body-level defaults. Don't add positional parameters. Collection defaults like `[]` and existing call sites keep working.
