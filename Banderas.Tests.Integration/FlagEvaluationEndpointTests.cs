@@ -209,6 +209,28 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         body.RootElement.GetProperty("errorMessage").GetString().ShouldNotBeNullOrWhiteSpace();
     }
 
+    [Fact]
+    public async Task Evaluate_MissingConfig_FailsClosedWith200AndParseErrorAsync()
+    {
+        await CreateFlagAsync();
+        using (IServiceScope scope = Factory.Services.CreateScope())
+        {
+            BanderasDbContext db = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
+            int deleted = await db.Database.ExecuteSqlAsync(
+                $"""
+                DELETE FROM environment_configs WHERE "EnvironmentId" = (
+                    SELECT e."Id" FROM environments e JOIN projects p ON p."Id" = e."ProjectId"
+                    WHERE p."Key" = 'default' AND e."Key" = 'staging')
+                """
+            );
+            deleted.ShouldBe(1);
+        }
+
+        using JsonDocument body = await EvaluateOkAsync("""{"userId":"user-1"}""");
+
+        AssertError(body.RootElement, "ParseError");
+    }
+
     // ---------------------------------------------------------------- Values
 
     [Theory]

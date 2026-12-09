@@ -69,22 +69,26 @@ public sealed class FlagEvaluationService : IFlagEvaluationService
 
     private static RulesetFlag ToRulesetFlag(FlagDefinition flag, Environment environment)
     {
-        // Eager configs: a live Flag has one in every Environment of its Project.
-        EnvironmentConfig config = flag.Configs.Single(c => c.EnvironmentId == environment.Id);
-        return new RulesetFlag(
-            flag.Key,
-            [
-                .. flag.Variations.Select(v => new RulesetVariation(
-                    v.Key,
-                    ToEngine(v.Kind),
-                    v.Value
-                )),
-            ],
-            flag.Salt,
-            config.IsOn,
-            config.OffVariation,
-            config.Rollout
+        List<RulesetVariation> variations =
+        [
+            .. flag.Variations.Select(v => new RulesetVariation(v.Key, ToEngine(v.Kind), v.Value)),
+        ];
+
+        // Eager configs: a live Flag has one in every Environment of its Project. If one is missing anyway,
+        // fail closed: an on Flag with no rollout, which the engine answers with Reason Error / ParseError.
+        EnvironmentConfig? config = flag.Configs.SingleOrDefault(c =>
+            c.EnvironmentId == environment.Id
         );
+        return config is null
+            ? new RulesetFlag(flag.Key, variations, flag.Salt, true, variations[0].Key, null)
+            : new RulesetFlag(
+                flag.Key,
+                variations,
+                flag.Salt,
+                config.IsOn,
+                config.OffVariation,
+                config.Rollout
+            );
     }
 
     private static EngineVariationKind ToEngine(DomainVariationKind kind) =>
