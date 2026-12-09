@@ -49,6 +49,31 @@ public sealed class EnvironmentConfig
         Rollout = rollout;
     }
 
+    /// <summary>
+    /// The Variation keys this config uses, by field: the Off Variation, and the rollout's <c>variation</c>
+    /// and <c>otherwise</c> when present. Field names are the API's.
+    /// </summary>
+    /// <remarks>
+    /// The rollout is stored in the engine's canonical form, validated on write, so only its two
+    /// Variation fields are read here. The Domain doesn't parse the rest of it.
+    /// </remarks>
+    internal IEnumerable<(string Field, string Variation)> UsedVariations()
+    {
+        yield return ("offVariation", OffVariation);
+
+        using JsonDocument rollout = JsonDocument.Parse(Rollout);
+        foreach (string field in (string[])["variation", "otherwise"])
+        {
+            if (
+                rollout.RootElement.TryGetProperty(field, out JsonElement value)
+                && value.ValueKind == JsonValueKind.String
+            )
+            {
+                yield return ($"rollout.{field}", value.GetString()!);
+            }
+        }
+    }
+
     private EnvironmentConfig() // EF Core target
     {
         OffVariation = string.Empty;

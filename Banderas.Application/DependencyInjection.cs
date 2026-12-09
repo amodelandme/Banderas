@@ -29,6 +29,10 @@ public static class DependencyInjection
             CreateFlagDefinitionRequestValidator
         >();
         services.AddScoped<
+            IValidator<DTOs.UpdateFlagDefinitionRequest>,
+            UpdateFlagDefinitionRequestValidator
+        >();
+        services.AddScoped<
             IValidator<DTOs.UpdateEnvironmentConfigRequest>,
             UpdateEnvironmentConfigRequestValidator
         >();

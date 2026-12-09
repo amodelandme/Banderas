@@ -143,6 +143,43 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
             .ValueKind.ShouldBe(JsonValueKind.String);
     }
 
+    [Fact]
+    public async Task VariationInUseConflict_ListsEachUseAsync()
+    {
+        await CreateContractFlagAsync();
+
+        // Every new config uses "control" as its Off Variation and in its everyone rollout.
+        HttpResponseMessage response = await Client.PutAsync(
+            $"{FlagsRoute}/contract.flag",
+            new StringContent(
+                """{"name":"Contract Flag","variations":[{"key":"treatment","kind":"String","value":"\"green\""}]}""",
+                System.Text.Encoding.UTF8,
+                "application/json"
+            )
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        AssertProblemContentType(response);
+        using JsonDocument body = await ReadRawJsonAsync(response);
+        body.RootElement.EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(
+                ["type", "title", "status", "detail", "instance", "variationsInUse"],
+                ignoreOrder: true
+            );
+        body.RootElement.GetProperty("status").GetInt32().ShouldBe(409);
+
+        JsonElement[] uses = [.. body.RootElement.GetProperty("variationsInUse").EnumerateArray()];
+        uses.Length.ShouldBe(6);
+        JsonElement use = uses[0];
+        use.EnumerateObject().Select(p => p.Name).ShouldBe(["environment", "field", "variation"]);
+        use.GetProperty("environment").ValueKind.ShouldBe(JsonValueKind.String);
+        uses.Select(u => u.GetProperty("field").GetString())
+            .Distinct()
+            .ShouldBe(["offVariation", "rollout.variation"], ignoreOrder: true);
+        uses.ShouldAllBe(u => u.GetProperty("variation").GetString() == "control");
+    }
+
     private async Task CreateContractFlagAsync() =>
         (
             await Client.PostAsJsonAsync(

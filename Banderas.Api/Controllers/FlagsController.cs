@@ -16,16 +16,19 @@ public sealed class FlagsController : ControllerBase
 {
     private readonly IFlagManagementService _service;
     private readonly IValidator<CreateFlagDefinitionRequest> _createValidator;
+    private readonly IValidator<UpdateFlagDefinitionRequest> _updateValidator;
     private readonly IValidator<UpdateEnvironmentConfigRequest> _configValidator;
 
     public FlagsController(
         IFlagManagementService service,
         IValidator<CreateFlagDefinitionRequest> createValidator,
+        IValidator<UpdateFlagDefinitionRequest> updateValidator,
         IValidator<UpdateEnvironmentConfigRequest> configValidator
     )
     {
         _service = service;
         _createValidator = createValidator;
+        _updateValidator = updateValidator;
         _configValidator = configValidator;
     }
 
@@ -118,6 +121,58 @@ public sealed class FlagsController : ControllerBase
         RouteParameterGuard.ValidateProjectKey(project);
         RouteParameterGuard.ValidateFlagKey(key);
         return Ok(await _service.GetFlagAsync(project, key, ct));
+    }
+
+    /// <summary>Updates a Flag's definition: Name, description, tags and Variations.</summary>
+    /// <remarks>
+    /// Renaming is safe: the Key and salt never change, so no user moves to another Bucket. Leave out (or send
+    /// <c>null</c> for) the description, tags or Variations to keep them; an empty description or tag list
+    /// removes them. Configs aren't changed, so the new menu must keep every Variation key a config uses, and
+    /// the kind can change only while the Flag is off in every Environment.
+    /// </remarks>
+    /// <param name="project">The Project key.</param>
+    /// <param name="key">The Flag Key.</param>
+    /// <param name="request">The Name, and optionally the description, tags and Variations.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="204">The definition was updated.</response>
+    /// <response code="400">Validation failed, or a key in the route is malformed.</response>
+    /// <response code="404">No Project or Flag has this key.</response>
+    /// <response code="409">
+    /// The Flag is archived; the update removes a Variation a config uses (listed in <c>variationsInUse</c>);
+    /// it changes the kind while the Flag is on; or the Flag was changed by another request.
+    /// </response>
+    [HttpPut("{key}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(
+        StatusCodes.Status400BadRequest,
+        "application/problem+json"
+    )]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status404NotFound,
+        "application/problem+json"
+    )]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status409Conflict,
+        "application/problem+json"
+    )]
+    public async Task<IActionResult> UpdateFlagAsync(
+        string project,
+        string key,
+        [FromBody] UpdateFlagDefinitionRequest request,
+        CancellationToken ct
+    )
+    {
+        RouteParameterGuard.ValidateProjectKey(project);
+        RouteParameterGuard.ValidateFlagKey(key);
+
+        ValidationResult validation = await _updateValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+        }
+
+        await _service.UpdateFlagAsync(project, key, request, ct);
+        return NoContent();
     }
 
     /// <summary>Archives a Flag in every Environment. Terminal: the Key is never reused.</summary>
