@@ -331,9 +331,9 @@ public sealed class EvaluatorTests
     [Fact]
     public void Evaluate_WhenRolloutHasSeveralErrors_ReportsThemAllSeparatedBySpaces()
     {
-        const string Rollout =
+        const string InvalidRollout =
             """{"type":"percentage","percentage":101,"variation":"","otherwise":"off"}""";
-        Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: Rollout));
+        Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: InvalidRollout));
 
         EvaluationDetail detail = Evaluator.Evaluate(ruleset, "checkout", AnyUser);
 
