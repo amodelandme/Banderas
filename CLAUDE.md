@@ -39,10 +39,10 @@ Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --pr
 
 ## Always-true rules
 
-Dependency direction is Api → Application → Domain ← Infrastructure. Request path: Controller → `IBanderasService` → `FeatureEvaluator` → `IRolloutStrategy`, with `IBanderasRepository` for persistence. Reasons: `Docs/architecture.md`.
+Dependency direction is Api → Application → Domain ← Infrastructure. Request path: Controller → `IBanderasService` → `FeatureEvaluator` → `IRolloutStrategy`, with `IBanderasRepository` for persistence. `/api/v1` evaluation: `FlagEvaluationController` → `IFlagEvaluationService` → Ruleset → `Banderas.Evaluation` engine. Reasons: `Docs/architecture.md`.
 
 - **DTO boundary.** `Flag` never appears in an `IBanderasService` signature. `FeatureEvaluationContext` is the one ratified exception.
-- **Fail closed.** Bad or missing strategy config evaluates to `false`. (From Phase 2, ADR-0005: it gives reason Error and the caller's default value.)
+- **Fail closed.** Bad or missing strategy config evaluates to `false`. (From Phase 2, ADR-0005: it gives reason Error with no value, and the caller serves its own default value; the API has no `defaultValue` field.)
 - **Sanitization.** Only through `InputSanitizer.Clean()` / `CleanCollection()`, never inline. Non-HTTP input surfaces (seeds, CLI, jobs) call it themselves. AI-bound text also goes through `IPromptSanitizer`. Never sanitize `StrategyConfig` JSON.
 - **Naming.** Until Phase 2 adds an immutable `Key` (ADR-0001), `Flag.Name` is both display label and programmatic key, so don't add a rename endpoint.
 - **Regex.** Prefer `[GeneratedRegex]` over `new Regex(...)`.
