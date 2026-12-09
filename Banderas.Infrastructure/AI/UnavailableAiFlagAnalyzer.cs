@@ -6,15 +6,6 @@ namespace Banderas.Infrastructure.AI;
 
 public sealed class UnavailableAiFlagAnalyzer : IAiFlagAnalyzer
 {
-    public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
-        IReadOnlyList<FlagHealthInput> flags,
-        int stalenessThresholdDays,
-        CancellationToken cancellationToken = default
-    ) =>
-        Task.FromException<ProjectHealthAnalysisResponse>(
-            new AiAnalysisUnavailableException(_message)
-        );
-
     private readonly string _message;
 
     public UnavailableAiFlagAnalyzer(string message)
@@ -32,4 +23,13 @@ public sealed class UnavailableAiFlagAnalyzer : IAiFlagAnalyzer
             new AiAnalysisUnavailableException(_message)
         );
     }
+
+    public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+        IReadOnlyList<FlagHealthInput> flags,
+        int stalenessThresholdDays,
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromException<ProjectHealthAnalysisResponse>(
+            new AiAnalysisUnavailableException(_message)
+        );
 }

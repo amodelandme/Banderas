@@ -18,7 +18,7 @@ public interface IFlagHealthService
     /// <exception cref="Exceptions.AiAnalysisUnavailableException">The AI analysis is unavailable.</exception>
     Task<ProjectHealthAnalysisResponse> AnalyzeAsync(
         string projectKey,
-        FlagHealthRequest request,
+        ProjectHealthAnalysisRequest request,
         CancellationToken ct = default
     );
 }

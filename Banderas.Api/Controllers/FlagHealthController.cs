@@ -13,9 +13,12 @@ namespace Banderas.Api.Controllers;
 public sealed class FlagHealthController : ControllerBase
 {
     private readonly IFlagHealthService _service;
-    private readonly IValidator<FlagHealthRequest> _validator;
+    private readonly IValidator<ProjectHealthAnalysisRequest> _validator;
 
-    public FlagHealthController(IFlagHealthService service, IValidator<FlagHealthRequest> validator)
+    public FlagHealthController(
+        IFlagHealthService service,
+        IValidator<ProjectHealthAnalysisRequest> validator
+    )
     {
         _service = service;
         _validator = validator;
@@ -50,7 +53,7 @@ public sealed class FlagHealthController : ControllerBase
     )]
     public async Task<IActionResult> AnalyzeAsync(
         string project,
-        [FromBody] FlagHealthRequest request,
+        [FromBody] ProjectHealthAnalysisRequest request,
         CancellationToken ct
     )
     {

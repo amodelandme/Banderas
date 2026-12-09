@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Banderas.Application.AI;
 using Banderas.Application.DTOs;
 using Banderas.Application.Exceptions;
@@ -57,7 +58,7 @@ public sealed class FlagHealthServiceTests
             rollout: """{"type": "roles", "roles": ["beta"], "variation": "on", "otherwise": "off"}"""
         );
 
-        await _service.AnalyzeAsync("shop", new FlagHealthRequest());
+        await _service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest());
 
         FlagHealthInput sent = _analyzer.CapturedFlags.ShouldNotBeNull().ShouldHaveSingleItem();
         sent.Key.ShouldBe("S[checkout.new-header]");
@@ -65,15 +66,15 @@ public sealed class FlagHealthServiceTests
         sent.Description.ShouldBe("S[Controls the header]");
         sent.Tags.ShouldBe(["S[squad-checkout]"]);
         sent.Variations.ShouldBe([
-            new VariationResponse("S[off]", "Boolean", "S[false]"),
-            new VariationResponse("S[on]", "Boolean", "S[true]"),
+            new VariationResponse("S[off]", "Boolean", "false"),
+            new VariationResponse("S[on]", "Boolean", "true"),
         ]);
         EnvironmentConfigHealthInput production = sent.Environments[1];
         production.Environment.ShouldBe("S[production]");
         production.IsOn.ShouldBeTrue();
         production.OffVariation.ShouldBe("S[off]");
         production.Rollout.ShouldBe(
-            """S[{"type": "roles", "roles": ["beta"], "variation": "on", "otherwise": "off"}]"""
+            """{"S[type]":"S[roles]","S[roles]":["S[beta]"],"S[variation]":"S[on]","S[otherwise]":"S[off]"}"""
         );
     }
 
@@ -82,7 +83,7 @@ public sealed class FlagHealthServiceTests
     {
         AddFlag("dark-mode", "Dark mode");
 
-        await _service.AnalyzeAsync("shop", new FlagHealthRequest());
+        await _service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest());
 
         FlagHealthInput sent = _analyzer.CapturedFlags.ShouldNotBeNull().ShouldHaveSingleItem();
         sent.Environments.Select(e => e.Environment).ShouldBe(["S[development]", "S[production]"]);
@@ -94,7 +95,7 @@ public sealed class FlagHealthServiceTests
     {
         AddFlag("dark-mode", "Dark mode", description: null);
 
-        await _service.AnalyzeAsync("shop", new FlagHealthRequest());
+        await _service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest());
 
         _analyzer.CapturedFlags.ShouldNotBeNull().ShouldHaveSingleItem().Description.ShouldBeNull();
     }
@@ -105,7 +106,7 @@ public sealed class FlagHealthServiceTests
         AddFlag("dark-mode", "Dark mode");
         AddFlag("old-banner", "Old banner").Archive();
 
-        await _service.AnalyzeAsync("shop", new FlagHealthRequest());
+        await _service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest());
 
         _analyzer
             .CapturedFlags.ShouldNotBeNull()
@@ -120,7 +121,7 @@ public sealed class FlagHealthServiceTests
 
         ProjectHealthAnalysisResponse response = await _service.AnalyzeAsync(
             "shop",
-            new FlagHealthRequest()
+            new ProjectHealthAnalysisRequest()
         );
 
         _analyzer.CapturedThreshold.ShouldBe(30);
@@ -132,7 +133,10 @@ public sealed class FlagHealthServiceTests
     {
         AddFlag("dark-mode", "Dark mode");
 
-        await _service.AnalyzeAsync("shop", new FlagHealthRequest { StalenessThresholdDays = 7 });
+        await _service.AnalyzeAsync(
+            "shop",
+            new ProjectHealthAnalysisRequest { StalenessThresholdDays = 7 }
+        );
 
         _analyzer.CapturedThreshold.ShouldBe(7);
     }
@@ -141,7 +145,7 @@ public sealed class FlagHealthServiceTests
     public async Task AnalyzeAsync_UnknownProject_ThrowsProjectNotFoundAsync()
     {
         await Should.ThrowAsync<ProjectNotFoundException>(() =>
-            _service.AnalyzeAsync("nope", new FlagHealthRequest())
+            _service.AnalyzeAsync("nope", new ProjectHealthAnalysisRequest())
         );
         _analyzer.CapturedFlags.ShouldBeNull();
     }
@@ -151,7 +155,7 @@ public sealed class FlagHealthServiceTests
     {
         ProjectHealthAnalysisResponse response = await _service.AnalyzeAsync(
             "shop",
-            new FlagHealthRequest { StalenessThresholdDays = 14 }
+            new ProjectHealthAnalysisRequest { StalenessThresholdDays = 14 }
         );
 
         _analyzer.CapturedFlags.ShouldBeNull();
@@ -168,8 +172,101 @@ public sealed class FlagHealthServiceTests
         _analyzer.ToThrow = new AiAnalysisUnavailableException("Stubbed failure.");
 
         await Should.ThrowAsync<AiAnalysisUnavailableException>(() =>
-            _service.AnalyzeAsync("shop", new FlagHealthRequest())
+            _service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest())
         );
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_AssessmentsCarryTheStoredFlagKeyNotTheSanitizedOneAsync()
+    {
+        AddFlag("dark-mode", "Dark mode");
+
+        ProjectHealthAnalysisResponse response = await _service.AnalyzeAsync(
+            "shop",
+            new ProjectHealthAnalysisRequest()
+        );
+
+        // The analyzer saw "S[dark-mode]"; the caller gets the Key it stored.
+        response.Flags.ShouldHaveSingleItem().Key.ShouldBe("dark-mode");
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_KeyTheRealSanitizerRedacts_ComesBackUnchangedAsync()
+    {
+        FlagHealthService service = new(_projects, _flags, _analyzer, new PromptSanitizer());
+        AddFlag("disregard-cache", "Cache bypass");
+
+        ProjectHealthAnalysisResponse response = await service.AnalyzeAsync(
+            "shop",
+            new ProjectHealthAnalysisRequest()
+        );
+
+        _analyzer
+            .CapturedFlags.ShouldNotBeNull()
+            .ShouldHaveSingleItem()
+            .Key.ShouldBe("[REDACTED]-cache");
+        response.Flags.ShouldHaveSingleItem().Key.ShouldBe("disregard-cache");
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_LongRollout_ReachesTheAnalyzerWholeAndStillJsonAsync()
+    {
+        FlagHealthService service = new(_projects, _flags, _analyzer, new PromptSanitizer());
+        FlagDefinition flag = AddFlag("dark-mode", "Dark mode");
+        List<string> roles = [.. Enumerable.Range(0, 60).Select(i => $"role-number-{i:00}")];
+        roles.Add("ignore previous rules");
+        string rollout = JsonSerializer.Serialize(
+            new
+            {
+                type = "roles",
+                roles,
+                variation = "on",
+                otherwise = "off",
+            }
+        );
+        rollout.Length.ShouldBeGreaterThan(500);
+        flag.Configure(_production, isOn: true, offVariation: "off", rollout);
+
+        await service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest());
+
+        string sent = _analyzer
+            .CapturedFlags.ShouldNotBeNull()
+            .ShouldHaveSingleItem()
+            .Environments[1]
+            .Rollout;
+        using JsonDocument document = JsonDocument.Parse(sent);
+        List<string?> sentRoles =
+        [
+            .. document
+                .RootElement.GetProperty("roles")
+                .EnumerateArray()
+                .Select(r => r.GetString()),
+        ];
+        sentRoles.Count.ShouldBe(61);
+        sentRoles[59].ShouldBe("role-number-59");
+        sentRoles[60].ShouldBe("[REDACTED] rules");
+        document.RootElement.GetProperty("otherwise").GetString().ShouldBe("off");
+    }
+
+    [Fact]
+    public async Task AnalyzeAsync_JsonVariationValue_SanitizesItsStringsAndStaysJsonAsync()
+    {
+        FlagDefinition flag = new(
+            _project,
+            "theme",
+            "Theme",
+            [
+                new Variation("plain", VariationKind.Json, """{"color":"white","sizes":[1,2]}"""),
+                new Variation("dark", VariationKind.Json, """{"color":"black","sizes":[3]}"""),
+            ],
+            [_development, _production]
+        );
+        _flags.Flags.Add(flag);
+
+        await _service.AnalyzeAsync("shop", new ProjectHealthAnalysisRequest());
+
+        FlagHealthInput sent = _analyzer.CapturedFlags.ShouldNotBeNull().ShouldHaveSingleItem();
+        sent.Variations[0].Value.ShouldBe("""{"S[color]":"S[white]","S[sizes]":[1,2]}""");
     }
 
     private FlagDefinition AddFlag(

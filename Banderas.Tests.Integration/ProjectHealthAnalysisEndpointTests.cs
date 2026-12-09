@@ -142,6 +142,22 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task PostHealthAnalysis_UnknownBodyField_Returns400Async()
+    {
+        HttpResponseMessage response = await Client.PostAsync(
+            HealthRoute(),
+            new StringContent(
+                """{"stalenessThresholdDays":7,"autoFix":true}""",
+                Encoding.UTF8,
+                "application/json"
+            )
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AssertProblemContentType(response);
+    }
+
+    [Fact]
     public async Task PostHealthAnalysis_MalformedProjectKey_Returns400Async()
     {
         HttpResponseMessage response = await Client.PostAsJsonAsync(

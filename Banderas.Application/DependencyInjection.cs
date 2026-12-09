@@ -37,6 +37,10 @@ public static class DependencyInjection
             UpdateEnvironmentConfigRequestValidator
         >();
         services.AddScoped<IValidator<DTOs.EvaluateFlagRequest>, EvaluateFlagRequestValidator>();
+        services.AddScoped<
+            IValidator<DTOs.ProjectHealthAnalysisRequest>,
+            ProjectHealthAnalysisRequestValidator
+        >();
 
         // AI — Prompt sanitizer lives in Application (pure string logic, no I/O)
         services.AddScoped<IPromptSanitizer, PromptSanitizer>();

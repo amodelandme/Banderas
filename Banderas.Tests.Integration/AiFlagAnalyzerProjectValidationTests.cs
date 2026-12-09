@@ -63,6 +63,26 @@ public sealed class AiFlagAnalyzerProjectValidationTests
     }
 
     [Fact]
+    public async Task AnalyzeProjectAsync_WhenKeyCaseDiffers_ThrowsUnavailableAsync()
+    {
+        AiFlagAnalyzer analyzer = CreateAnalyzer(
+            Serialize(
+                CreateResponse(
+                    flags:
+                    [
+                        CreateAssessment("checkout.new-header", "Healthy"),
+                        CreateAssessment("Search-Ranking", "Healthy"),
+                    ]
+                )
+            )
+        );
+
+        (
+            await Should.ThrowAsync<AiAnalysisUnavailableException>(() => AnalyzeAsync(analyzer))
+        ).Message.ShouldContain("search-ranking", Case.Sensitive);
+    }
+
+    [Fact]
     public async Task AnalyzeProjectAsync_WhenStatusIsInvalid_ThrowsUnavailableWithBadStatusAsync()
     {
         AiFlagAnalyzer analyzer = CreateAnalyzer(

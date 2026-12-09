@@ -131,7 +131,8 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
         ValidateResponse(
             response.Summary,
             response.Flags?.Select(f => ((string?)f.Name, (string?)f.Status)).ToList(),
-            flags.Select(f => f.Name)
+            flags.Select(f => f.Name),
+            StringComparer.OrdinalIgnoreCase
         );
 
         return response;
@@ -152,7 +153,9 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
         ValidateResponse(
             response.Summary,
             response.Flags?.Select(f => ((string?)f.Key, (string?)f.Status)).ToList(),
-            flags.Select(f => f.Key)
+            flags.Select(f => f.Key),
+            // Flag Keys are exact identifiers: the model must copy them, case included.
+            StringComparer.Ordinal
         );
 
         return response;
@@ -280,12 +283,13 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
 
     /// <summary>
     /// The semantic checks on the model's answer: a summary, one assessment for every Flag sent (matched by
-    /// <paramref name="expectedIds"/>, the Name or the Flag Key), and only known status values.
+    /// <paramref name="expectedIds"/> with <paramref name="idComparer"/>: the Name ignoring case, or the Flag Key exactly), and only known status values.
     /// </summary>
     private static void ValidateResponse(
         string? summary,
         List<(string? Id, string? Status)>? assessments,
-        IEnumerable<string> expectedIds
+        IEnumerable<string> expectedIds,
+        StringComparer idComparer
     )
     {
         if (string.IsNullOrWhiteSpace(summary))
@@ -306,11 +310,11 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
             .Select(a => a.Id)
             .OfType<string>()
             .Where(id => !string.IsNullOrWhiteSpace(id))
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(idComparer);
 
         List<string> missingIds = expectedIds
             .Where(id => !returnedIds.Contains(id))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Distinct(idComparer)
             .ToList();
 
         if (missingIds.Count > 0)
