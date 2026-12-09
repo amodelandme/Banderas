@@ -200,10 +200,11 @@ public sealed class DatabaseSeeder(
             {
                 if (reset)
                 {
-                    // The configs go with them (ON DELETE CASCADE).
+                    // The configs go with them (ON DELETE CASCADE). Archived ones stay: their Keys are never reused.
                     await db
                         .FlagDefinitions.Where(f =>
                             f.ProjectId == project.Id
+                            && !f.IsArchived
                             && EF.Property<bool>(f, FlagDefinitionConfiguration.IsSeededProperty)
                         )
                         .ExecuteDeleteAsync(ct);
@@ -229,7 +230,7 @@ public sealed class DatabaseSeeder(
                         if (reset)
                         {
                             logger.LogWarning(
-                                "Flag Key '{Key}' in Project '{Project}' is taken by a manual flag - skipping.",
+                                "Flag Key '{Key}' in Project '{Project}' is taken by a manual or archived flag - skipping.",
                                 key,
                                 projectKey
                             );
@@ -273,6 +274,13 @@ public sealed class DatabaseSeeder(
 
     private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 
+    /// <summary>Empty after cleaning means no description, as in Flag create.</summary>
+    private static string? CleanDescription(string description)
+    {
+        string? cleaned = InputSanitizer.Clean(description);
+        return string.IsNullOrEmpty(cleaned) ? null : cleaned;
+    }
+
     private async Task SeedMissingAsync(CancellationToken ct)
     {
         int insertedCount = 0;
@@ -299,7 +307,7 @@ public sealed class DatabaseSeeder(
             }
 
             EntityEntry<Flag> entry = await db.Flags.AddAsync(record.ToFlag(), ct);
-            entry.Property("IsSeeded").CurrentValue = true;
+            entry.Property(FlagConfiguration.IsSeededProperty).CurrentValue = true;
             insertedCount++;
         }
 
@@ -320,7 +328,9 @@ public sealed class DatabaseSeeder(
     {
         logger.LogWarning("SEED_RESET=true - deleting all seeded records before re-seeding.");
 
-        await db.Flags.Where(f => EF.Property<bool>(f, "IsSeeded")).ExecuteDeleteAsync(ct);
+        await db
+            .Flags.Where(f => EF.Property<bool>(f, FlagConfiguration.IsSeededProperty))
+            .ExecuteDeleteAsync(ct);
 
         int insertedCount = 0;
 
@@ -331,7 +341,7 @@ public sealed class DatabaseSeeder(
                     f.Name == record.Name
                     && f.Environment == record.Environment
                     && !f.IsArchived
-                    && !EF.Property<bool>(f, "IsSeeded"),
+                    && !EF.Property<bool>(f, FlagConfiguration.IsSeededProperty),
                 ct
             );
 
@@ -346,7 +356,7 @@ public sealed class DatabaseSeeder(
             }
 
             EntityEntry<Flag> entry = await db.Flags.AddAsync(record.ToFlag(), ct);
-            entry.Property("IsSeeded").CurrentValue = true;
+            entry.Property(FlagConfiguration.IsSeededProperty).CurrentValue = true;
             insertedCount++;
         }
 
@@ -409,7 +419,7 @@ public sealed class DatabaseSeeder(
                 Clean(Name),
                 Variations,
                 environments,
-                InputSanitizer.Clean(Description),
+                CleanDescription(Description),
                 [
                     .. InputSanitizer
                         .CleanCollection(Tags)

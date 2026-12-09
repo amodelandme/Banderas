@@ -58,49 +58,49 @@ public sealed class SeedDataStartupTests
 
     private const string DefaultFlagsRoute = "/api/v1/projects/default/flags";
 
-    /// <summary>One Environment's config as the API returns it: (isOn, offVariation, rollout JSON).</summary>
-    private static readonly Dictionary<
-        string,
-        Dictionary<string, (bool, string, string)>
-    > ExpectedConfigs = new()
-    {
-        ["beta-features"] = new()
+    /// <summary>One Environment's config as the API returns it.</summary>
+    private sealed record ExpectedConfig(bool IsOn, string OffVariation, string Rollout);
+
+    private static readonly Dictionary<string, Dictionary<string, ExpectedConfig>> ExpectedConfigs =
+        new()
         {
-            ["development"] = (
-                true,
-                "off",
-                """{"type":"roles","roles":["Admin","Beta"],"variation":"on","otherwise":"off"}"""
-            ),
-            ["staging"] = (false, "off", """{"type":"everyone","variation":"off"}"""),
-            ["production"] = (false, "off", """{"type":"everyone","variation":"off"}"""),
-        },
-        ["dark-mode"] = new()
-        {
-            ["development"] = (true, "off", """{"type":"everyone","variation":"on"}"""),
-            ["staging"] = (true, "off", """{"type":"everyone","variation":"on"}"""),
-            ["production"] = (false, "off", """{"type":"everyone","variation":"off"}"""),
-        },
-        ["maintenance-mode"] = new()
-        {
-            ["development"] = (false, "off", """{"type":"everyone","variation":"on"}"""),
-            ["staging"] = (false, "off", """{"type":"everyone","variation":"off"}"""),
-            ["production"] = (false, "off", """{"type":"everyone","variation":"off"}"""),
-        },
-        ["new-dashboard"] = new()
-        {
-            ["development"] = (
-                true,
-                "low",
-                """{"type":"percentage","percentage":30,"variation":"high","otherwise":"low"}"""
-            ),
-            ["staging"] = (
-                true,
-                "low",
-                """{"type":"percentage","percentage":50,"variation":"high","otherwise":"low"}"""
-            ),
-            ["production"] = (false, "low", """{"type":"everyone","variation":"low"}"""),
-        },
-    };
+            ["beta-features"] = new()
+            {
+                ["development"] = new(
+                    true,
+                    "off",
+                    """{"type":"roles","roles":["Admin","Beta"],"variation":"on","otherwise":"off"}"""
+                ),
+                ["staging"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+                ["production"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+            },
+            ["dark-mode"] = new()
+            {
+                ["development"] = new(true, "off", """{"type":"everyone","variation":"on"}"""),
+                ["staging"] = new(true, "off", """{"type":"everyone","variation":"on"}"""),
+                ["production"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+            },
+            ["maintenance-mode"] = new()
+            {
+                ["development"] = new(false, "off", """{"type":"everyone","variation":"on"}"""),
+                ["staging"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+                ["production"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+            },
+            ["new-dashboard"] = new()
+            {
+                ["development"] = new(
+                    true,
+                    "low",
+                    """{"type":"percentage","percentage":30,"variation":"high","otherwise":"low"}"""
+                ),
+                ["staging"] = new(
+                    true,
+                    "low",
+                    """{"type":"percentage","percentage":50,"variation":"high","otherwise":"low"}"""
+                ),
+                ["production"] = new(false, "low", """{"type":"everyone","variation":"low"}"""),
+            },
+        };
 
     [Fact]
     [Trait("Category", "Integration")]
@@ -124,7 +124,7 @@ public sealed class SeedDataStartupTests
             foreach (JsonElement flag in flags.RootElement.EnumerateArray())
             {
                 string key = flag.GetProperty("key").GetString()!;
-                Dictionary<string, (bool, string, string)> expected = ExpectedConfigs[key];
+                Dictionary<string, ExpectedConfig> expected = ExpectedConfigs[key];
 
                 List<JsonElement> configs = [.. flag.GetProperty("environments").EnumerateArray()];
                 configs
@@ -324,6 +324,35 @@ public sealed class SeedDataStartupTests
                 .EnumerateArray()
                 .Single(c => c.GetProperty("environment").GetString() == "development");
             darkModeInDevelopment.GetProperty("isOn").GetBoolean().ShouldBeTrue();
+        }
+        finally
+        {
+            await factory.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task SeedReset_LeavesAnArchivedSeededKeyTakenAsync()
+    {
+        var factory = new Fixtures.BanderasApiFactory();
+        await factory.InitializeAsync();
+
+        try
+        {
+            using HttpClient client = factory.CreateClient();
+            (await client.DeleteAsync($"{DefaultFlagsRoute}/dark-mode")).EnsureSuccessStatusCode();
+
+            using (IServiceScope scope = factory.Services.CreateScope())
+            {
+                await scope
+                    .ServiceProvider.GetRequiredService<DatabaseSeeder>()
+                    .SeedAsync(reset: true);
+            }
+
+            (await client.GetAsync($"{DefaultFlagsRoute}/dark-mode")).StatusCode.ShouldBe(
+                System.Net.HttpStatusCode.NotFound
+            );
         }
         finally
         {

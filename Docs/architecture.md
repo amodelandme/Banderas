@@ -207,7 +207,8 @@ putting it in the service means any future non-HTTP caller gets it automatically
   flag definitions in the `default` Project, whose rollouts the engine validates before they are
   stored. Seed provenance is an `IsSeeded` shadow property on both tables, so it stays out of
   the domain. A second start adds nothing; `SEED_RESET=true` deletes and re-creates seeded rows
-  and skips Keys a manual flag holds.
+  and skips Keys a manual flag holds. Archived seeded definitions are kept, so their Keys stay
+  taken.
 - **`AiFlagAnalyzer`** uses Semantic Kernel + Azure OpenAI.
   - All failures are wrapped as `AiAnalysisUnavailableException`.
   - It checks model output before returning: a non-empty summary, every input flag covered,
