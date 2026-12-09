@@ -1,14 +1,31 @@
+using Banderas.Application.Validators;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
+using Banderas.Domain.Interfaces;
 using Banderas.Domain.ValueObjects;
 using Banderas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.Extensions.Logging;
+using Environment = Banderas.Domain.Entities.Environment;
+using EveryoneRollout = Banderas.Evaluation.EveryoneRollout;
+using PercentageRollout = Banderas.Evaluation.PercentageRollout;
+using RolesRollout = Banderas.Evaluation.RolesRollout;
+using Rollout = Banderas.Evaluation.Rollout;
+using RolloutParseResult = Banderas.Evaluation.RolloutParseResult;
 
 namespace Banderas.Infrastructure.Seeding;
 
-public sealed class DatabaseSeeder(BanderasDbContext db, ILogger<DatabaseSeeder> logger)
+/// <summary>
+/// Development-only demo data. It seeds the demo Flags twice while both models exist: as old-model
+/// <see cref="Flag"/> rows for <c>/api/flags</c>, and as flag definitions with per-Environment configs in the
+/// default Project for <c>/api/v1</c>. #94 removes the old rows.
+/// </summary>
+public sealed class DatabaseSeeder(
+    BanderasDbContext db,
+    IProjectRepository projects,
+    ILogger<DatabaseSeeder> logger
+)
 {
     /// <summary>
     /// Default boolean variation menu shared by the migration backfill and most
@@ -101,16 +118,160 @@ public sealed class DatabaseSeeder(BanderasDbContext db, ILogger<DatabaseSeeder>
         ),
     ];
 
+    /// <summary>
+    /// The demo Flags in the new shape: one definition per Flag, with a config in each Environment the old
+    /// rows named. Every other Environment keeps the default config (off, serving the first Variation).
+    /// </summary>
+    private static readonly SeedFlagDefinition[] FlagDefinitionManifest =
+    [
+        new(
+            "dark-mode",
+            "Dark mode",
+            "Toggles the dark theme across the web app.",
+            ["squad-ui", "theme"],
+            DefaultBooleanMenu(),
+            [
+                new("development", true, "off", new EveryoneRollout("on")),
+                new("staging", true, "off", new EveryoneRollout("on")),
+            ]
+        ),
+        new(
+            "new-dashboard",
+            "New dashboard",
+            "Gradual rollout of the redesigned analytics dashboard.",
+            ["squad-analytics", "release-q2"],
+            ThreeVariationDemoMenu(),
+            [
+                new("development", true, "low", new PercentageRollout(30m, "high", "low")),
+                new("staging", true, "low", new PercentageRollout(50m, "high", "low")),
+            ]
+        ),
+        new(
+            "beta-features",
+            "Beta features",
+            "Opt-in surface for admins and beta testers to preview unreleased features.",
+            ["beta-program", "internal"],
+            DefaultBooleanMenu(),
+            [new("development", true, "off", new RolesRollout(["Admin", "Beta"], "on", "off"))]
+        ),
+        new(
+            "maintenance-mode",
+            "Maintenance mode",
+            "Kill switch that disables write paths during planned maintenance windows.",
+            ["ops", "killswitch"],
+            DefaultBooleanMenu(),
+            // Off, but ready: turning it on serves "on" to everyone.
+            [new("development", false, "off", new EveryoneRollout("on"))]
+        ),
+    ];
+
     public async Task SeedAsync(bool reset, CancellationToken ct = default)
     {
         if (reset)
         {
             await ResetSeedAsync(ct);
+        }
+        else
+        {
+            await SeedMissingAsync(ct);
+        }
+
+        await SeedFlagDefinitionsAsync(reset, ct);
+    }
+
+    private async Task SeedFlagDefinitionsAsync(bool reset, CancellationToken ct)
+    {
+        string projectKey = Clean(Project.DefaultKey);
+        Project? project = await projects.GetByKeyAsync(projectKey, ct);
+        if (project is null)
+        {
+            logger.LogWarning(
+                "Default Project '{Project}' not found - skipping demo flag definitions.",
+                projectKey
+            );
             return;
         }
 
-        await SeedMissingAsync(ct);
+        // Under the Project lock, like Flag create: an Environment created meanwhile either is read below or
+        // waits and then gives these Flags their configs.
+        int insertedCount = await projects.InProjectLockAsync(
+            project.Id,
+            async () =>
+            {
+                if (reset)
+                {
+                    // The configs go with them (ON DELETE CASCADE).
+                    await db
+                        .FlagDefinitions.Where(f =>
+                            f.ProjectId == project.Id
+                            && EF.Property<bool>(f, FlagDefinitionConfiguration.IsSeededProperty)
+                        )
+                        .ExecuteDeleteAsync(ct);
+                }
+
+                IReadOnlyList<Environment> environments = await projects.GetEnvironmentsAsync(
+                    project.Id,
+                    ct
+                );
+
+                // Archived Keys included: a Key is never reused.
+                List<string> takenKeys = await db
+                    .FlagDefinitions.Where(f => f.ProjectId == project.Id)
+                    .Select(f => f.Key)
+                    .ToListAsync(ct);
+
+                int inserted = 0;
+                foreach (SeedFlagDefinition seed in FlagDefinitionManifest)
+                {
+                    string key = Clean(seed.Key);
+                    if (takenKeys.Contains(key))
+                    {
+                        if (reset)
+                        {
+                            logger.LogWarning(
+                                "Flag Key '{Key}' in Project '{Project}' is taken by a manual flag - skipping.",
+                                key,
+                                projectKey
+                            );
+                        }
+                        else if (logger.IsEnabled(LogLevel.Debug))
+                        {
+                            logger.LogDebug(
+                                "Flag Key '{Key}' is taken in Project '{Project}' - skipping.",
+                                key,
+                                projectKey
+                            );
+                        }
+
+                        continue;
+                    }
+
+                    EntityEntry<FlagDefinition> entry = await db.FlagDefinitions.AddAsync(
+                        seed.ToFlagDefinition(project, environments),
+                        ct
+                    );
+                    entry.Property(FlagDefinitionConfiguration.IsSeededProperty).CurrentValue =
+                        true;
+                    inserted++;
+                }
+
+                await db.SaveChangesAsync(ct);
+                return inserted;
+            },
+            ct
+        );
+
+        if (logger.IsEnabled(LogLevel.Information))
+        {
+            logger.LogInformation(
+                "Seeded {Count} flag definition(s) in Project '{Project}'.",
+                insertedCount,
+                projectKey
+            );
+        }
     }
+
+    private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 
     private async Task SeedMissingAsync(CancellationToken ct)
     {
@@ -222,4 +383,77 @@ public sealed class DatabaseSeeder(BanderasDbContext db, ILogger<DatabaseSeeder>
             );
         }
     }
+
+    private sealed record SeedFlagDefinition(
+        string Key,
+        string Name,
+        string Description,
+        IReadOnlyList<string> Tags,
+        IReadOnlyList<Variation> Variations,
+        IReadOnlyList<SeedConfig> Configs
+    )
+    {
+        /// <summary>
+        /// Builds the definition from cleaned input, as Flag create does, then applies each config after the
+        /// engine has validated its rollout against the menu.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The manifest names a rollout the engine rejects.</exception>
+        public FlagDefinition ToFlagDefinition(
+            Project project,
+            IReadOnlyList<Environment> environments
+        )
+        {
+            FlagDefinition flag = new(
+                project,
+                Clean(Key),
+                Clean(Name),
+                Variations,
+                environments,
+                InputSanitizer.Clean(Description),
+                [
+                    .. InputSanitizer
+                        .CleanCollection(Tags)
+                        .Select(t => t.ToLowerInvariant())
+                        .Distinct(),
+                ]
+            );
+
+            string[] menu = [.. Variations.Select(v => v.Key)];
+            foreach (SeedConfig config in Configs)
+            {
+                Environment? environment = environments.FirstOrDefault(e =>
+                    e.Key == config.Environment
+                );
+                if (environment is null)
+                {
+                    continue; // The Project has no such Environment; nothing to configure.
+                }
+
+                RolloutParseResult rollout = Rollout.Parse(config.Rollout.ToJson(), menu);
+                if (rollout.Rollout is null)
+                {
+                    throw new InvalidOperationException(
+                        $"Seed Flag '{Key}' has an invalid rollout in '{config.Environment}': "
+                            + string.Join(" ", rollout.Errors)
+                    );
+                }
+
+                flag.Configure(
+                    environment,
+                    config.IsOn,
+                    config.OffVariation,
+                    rollout.Rollout.ToJson()
+                );
+            }
+
+            return flag;
+        }
+    }
+
+    private sealed record SeedConfig(
+        string Environment,
+        bool IsOn,
+        string OffVariation,
+        Rollout Rollout
+    );
 }
