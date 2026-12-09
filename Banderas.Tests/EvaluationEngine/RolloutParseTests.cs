@@ -109,6 +109,62 @@ public sealed class RolloutParseTests
         error.ShouldContain("$.percentage", Case.Sensitive);
     }
 
+    [Theory]
+    [InlineData("""{"type":"everyone","variation":null}""", "'variation' (a string)")]
+    [InlineData(
+        """{"type":"roles","roles":"admin","variation":"on","otherwise":"off"}""",
+        "'roles' (an array of strings)"
+    )]
+    public void Parse_WhenAFieldIsNullOrWronglyTyped_NamesThatTypesFields(
+        string json,
+        string fields
+    )
+    {
+        string error = Rollout.Parse(json).Errors.ShouldHaveSingleItem();
+
+        error.ShouldContain(fields, Case.Sensitive);
+    }
+
+    [Fact]
+    public void Parse_WhenTheProblemIsAtTheRoot_GivesNoPath()
+    {
+        // A missing field is reported at the root ("$"), which tells the reader nothing.
+        string error = Rollout.Parse("""{"type":"everyone"}""").Errors.ShouldHaveSingleItem();
+
+        error.ShouldEndWith("none of them null.", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Parse_WhenEveryoneVariationIsBlank_NamesTheField()
+    {
+        string error = Rollout
+            .Parse("""{"type":"everyone","variation":" "}""")
+            .Errors.ShouldHaveSingleItem();
+
+        error.ShouldBe("'variation' must name a Variation.");
+    }
+
+    // Only "otherwise" is blank, so the error can't come from "variation".
+    [Theory]
+    [InlineData("""{"type":"percentage","percentage":50,"variation":"on","otherwise":" "}""")]
+    [InlineData("""{"type":"roles","roles":["admin"],"variation":"on","otherwise":" "}""")]
+    public void Parse_WhenOtherwiseIsBlank_NamesTheField(string json)
+    {
+        string error = Rollout.Parse(json).Errors.ShouldHaveSingleItem();
+
+        error.ShouldBe("'otherwise' must name a Variation.");
+    }
+
+    [Fact]
+    public void Parse_WhenOneOfSeveralRolesIsEmpty_IsInvalid()
+    {
+        string error = Rollout
+            .Parse("""{"type":"roles","roles":["admin",""],"variation":"on","otherwise":"off"}""")
+            .Errors.ShouldHaveSingleItem();
+
+        error.ShouldContain("empty role", Case.Sensitive);
+    }
+
     [Fact]
     public void ToJson_WritesTheContractFieldNamesAndTypeDiscriminator()
     {

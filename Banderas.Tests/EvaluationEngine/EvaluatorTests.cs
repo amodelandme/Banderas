@@ -328,6 +328,20 @@ public sealed class EvaluatorTests
         );
     }
 
+    [Fact]
+    public void Evaluate_WhenRolloutHasSeveralErrors_ReportsThemAllSeparatedBySpaces()
+    {
+        const string Rollout =
+            """{"type":"percentage","percentage":101,"variation":"","otherwise":"off"}""";
+        Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: Rollout));
+
+        EvaluationDetail detail = Evaluator.Evaluate(ruleset, "checkout", AnyUser);
+
+        detail.ErrorMessage.ShouldBe(
+            "'percentage' must be from 0 to 100, but it is 101. 'variation' must name a Variation."
+        );
+    }
+
     private static void ShouldBeError(EvaluationDetail detail, EvaluationErrorCode code)
     {
         detail.Reason.ShouldBe(EvaluationReason.Error);
