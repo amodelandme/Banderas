@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Banderas.Application.DTOs;
-using Banderas.Application.Interfaces;
 using Banderas.Application.Telemetry;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
@@ -13,8 +12,12 @@ using Environment = Banderas.Domain.Entities.Environment;
 
 namespace Banderas.Application.Services;
 
-/// <inheritdoc cref="IFlagEvaluationService"/>
-public sealed class FlagEvaluationService : IFlagEvaluationService
+/// <summary>
+/// Evaluates Flags with the shared engine (ADR-0005): builds the Environment's Ruleset from the stored
+/// configs and calls <see cref="Evaluator"/>, so the server and the SDK share one implementation.
+/// Takes the engine's context type; no domain type crosses this boundary.
+/// </summary>
+public sealed class FlagEvaluationService
 {
     private readonly IProjectRepository _projects;
     private readonly IFlagDefinitionRepository _flags;
@@ -34,6 +37,16 @@ public sealed class FlagEvaluationService : IFlagEvaluationService
         _logger = logger;
     }
 
+    /// <summary>
+    /// Evaluates one Flag in one Environment. The context reaches the engine unchanged: the request
+    /// validator has already rejected values that cleaning would change.
+    /// </summary>
+    /// <returns>
+    /// The Evaluation Detail for every engine result, including Reason Error. An unknown or archived Flag
+    /// Key gives Reason Error with error code <see cref="EvaluationErrorCode.FlagNotFound"/>.
+    /// </returns>
+    /// <exception cref="ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="EnvironmentNotFoundException">The Project has no Environment with this key.</exception>
     public async Task<FlagEvaluationResponse> EvaluateAsync(
         string projectKey,
         string environmentKey,
@@ -44,16 +57,12 @@ public sealed class FlagEvaluationService : IFlagEvaluationService
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        Project project =
-            await _projects.GetByKeyAsync(projectKey, ct)
-            ?? throw new ProjectNotFoundException(projectKey);
-        IReadOnlyList<Environment> environments = await _projects.GetEnvironmentsAsync(
-            project.Id,
+        Project project = await _projects.GetRequiredAsync(projectKey, ct);
+        Environment environment = await _projects.GetRequiredEnvironmentAsync(
+            project,
+            environmentKey,
             ct
         );
-        Environment environment =
-            environments.FirstOrDefault(e => e.Key == environmentKey)
-            ?? throw new EnvironmentNotFoundException(project.Key, environmentKey);
 
         // The Ruleset holds only the Flag asked for: that is all the engine reads. Archived Flags are never
         // loaded, so an archived Key gives FlagNotFound, as an unknown one does.

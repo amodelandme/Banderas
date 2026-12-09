@@ -1,5 +1,4 @@
 using Banderas.Application.AI;
-using Banderas.Application.Interfaces;
 using Banderas.Application.Services;
 using Banderas.Application.Validators;
 using FluentValidation;
@@ -39,9 +38,11 @@ public static class DependencyInjection
         services.AddScoped<IPromptSanitizer, PromptSanitizer>();
 
         // Services: Scoped, because they depend on Scoped repositories
-        services.AddScoped<IFlagManagementService, FlagManagementService>();
-        services.AddScoped<IFlagEvaluationService, FlagEvaluationService>();
-        services.AddScoped<IFlagHealthService, FlagHealthService>();
+        services.AddScoped<ProjectService>();
+        services.AddScoped<FlagService>();
+        services.AddScoped<FlagConfigService>();
+        services.AddScoped<FlagEvaluationService>();
+        services.AddScoped<FlagHealthService>();
 
         return services;
     }

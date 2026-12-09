@@ -23,6 +23,11 @@ public sealed class ProjectRepository : IProjectRepository
     public async Task<Project?> GetByKeyAsync(string projectKey, CancellationToken ct = default) =>
         await _context.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Key == projectKey, ct);
 
+    public async Task<Project> GetRequiredAsync(
+        string projectKey,
+        CancellationToken ct = default
+    ) => await GetByKeyAsync(projectKey, ct) ?? throw new ProjectNotFoundException(projectKey);
+
     public async Task<bool> ExistsAsync(string projectKey, CancellationToken ct = default) =>
         await _context.Projects.AnyAsync(p => p.Key == projectKey, ct);
 
@@ -36,6 +41,20 @@ public sealed class ProjectRepository : IProjectRepository
             .OrderBy(e => e.CreatedAt)
             .ThenBy(e => e.Key)
             .ToListAsync(ct);
+
+    public async Task<Environment> GetRequiredEnvironmentAsync(
+        Project project,
+        string environmentKey,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(project);
+
+        return await _context
+                .Environments.AsNoTracking()
+                .FirstOrDefaultAsync(e => e.ProjectId == project.Id && e.Key == environmentKey, ct)
+            ?? throw new EnvironmentNotFoundException(project.Key, environmentKey);
+    }
 
     public async Task<bool> EnvironmentExistsAsync(
         Guid projectId,

@@ -37,6 +37,39 @@ public sealed class FlagDefinitionRepository : IFlagDefinitionRepository
         CancellationToken ct = default
     ) => await Active(projectId).FirstOrDefaultAsync(f => f.Key == flagKey, ct);
 
+    public async Task<FlagDefinition> GetRequiredAsync(
+        Project project,
+        string flagKey,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(project);
+
+        return await GetByKeyAsync(project.Id, flagKey, ct)
+            ?? throw new FlagNotFoundException(project.Key, flagKey);
+    }
+
+    public async Task<FlagDefinition> GetRequiredForUpdateAsync(
+        Project project,
+        string flagKey,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(project);
+
+        // Archived Flags are left out of every read, so only the Key check can tell them apart from a
+        // missing one.
+        return await GetByKeyForUpdateAsync(project.Id, flagKey, ct)
+            ?? throw (
+                await KeyExistsAsync(project.Id, flagKey, ct)
+                    ? (BanderasException)
+                        new FlagDomainException(
+                            $"Flag '{flagKey}' is archived and cannot be modified."
+                        )
+                    : new FlagNotFoundException(project.Key, flagKey)
+            );
+    }
+
     public async Task<bool> KeyExistsAsync(
         Guid projectId,
         string flagKey,

@@ -4,7 +4,8 @@ namespace Banderas.Domain.Interfaces;
 
 /// <summary>
 /// Persistence for flag definitions and their environment configs. Lookups are by Project and Flag Key.
-/// Every read except <see cref="KeyExistsAsync"/> skips archived Flags.
+/// Every read except <see cref="KeyExistsAsync"/> skips archived Flags (<see cref="GetRequiredForUpdateAsync"/>
+/// checks the Key only to tell an archived Flag from a missing one).
 /// </summary>
 public interface IFlagDefinitionRepository
 {
@@ -27,6 +28,26 @@ public interface IFlagDefinitionRepository
     /// <summary>The non-archived Flag with <paramref name="flagKey"/>, tracked for changes, or <see langword="null"/>.</summary>
     Task<FlagDefinition?> GetByKeyForUpdateAsync(
         Guid projectId,
+        string flagKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>The non-archived Flag with <paramref name="flagKey"/> and its configs. Read-only.</summary>
+    /// <exception cref="Exceptions.FlagNotFoundException">No non-archived Flag has this Key.</exception>
+    Task<FlagDefinition> GetRequiredAsync(
+        Project project,
+        string flagKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// The Flag with <paramref name="flagKey"/> and its configs, tracked for changes. For changes to a Flag:
+    /// a change to a retired Flag is a conflict, not a miss.
+    /// </summary>
+    /// <exception cref="Exceptions.FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
+    /// <exception cref="Exceptions.FlagDomainException">The Flag is archived.</exception>
+    Task<FlagDefinition> GetRequiredForUpdateAsync(
+        Project project,
         string flagKey,
         CancellationToken ct = default
     );

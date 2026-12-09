@@ -12,11 +12,23 @@ public interface IProjectRepository
     /// <summary>The Project with <paramref name="projectKey"/>, or <see langword="null"/>. Read-only.</summary>
     Task<Project?> GetByKeyAsync(string projectKey, CancellationToken ct = default);
 
+    /// <summary>The Project with <paramref name="projectKey"/>. Read-only.</summary>
+    /// <exception cref="Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    Task<Project> GetRequiredAsync(string projectKey, CancellationToken ct = default);
+
     Task<bool> ExistsAsync(string projectKey, CancellationToken ct = default);
 
     /// <summary>The Project's Environments, ordered by creation time.</summary>
     Task<IReadOnlyList<Environment>> GetEnvironmentsAsync(
         Guid projectId,
+        CancellationToken ct = default
+    );
+
+    /// <summary>The <paramref name="project"/>'s Environment with <paramref name="environmentKey"/>. Read-only.</summary>
+    /// <exception cref="Exceptions.EnvironmentNotFoundException">The Project has no Environment with this key.</exception>
+    Task<Environment> GetRequiredEnvironmentAsync(
+        Project project,
+        string environmentKey,
         CancellationToken ct = default
     );
 
