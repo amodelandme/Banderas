@@ -208,13 +208,13 @@ public sealed class FlagDefinition
                 config.EnvironmentId.ToString()
             );
 
-        HashSet<string> kept = new(variations.Select(v => v.Key), StringComparer.Ordinal);
+        HashSet<string> keptKeys = new(variations.Select(v => v.Key), StringComparer.Ordinal);
         List<VariationUsage> inUse =
         [
             .. _configs.SelectMany(config =>
                 config
                     .UsedVariations()
-                    .Where(use => !kept.Contains(use.Variation))
+                    .Where(use => !keptKeys.Contains(use.Variation))
                     .Select(use => new VariationUsage(
                         EnvironmentKey(config),
                         use.Field,
@@ -230,12 +230,12 @@ public sealed class FlagDefinition
         // Code reading the Flag as one type must not suddenly get another while it is served.
         if (variations[0].Kind != Variations[0].Kind)
         {
-            List<string> on = [.. _configs.Where(c => c.IsOn).Select(EnvironmentKey)];
-            if (on.Count > 0)
+            List<string> onIn = [.. _configs.Where(c => c.IsOn).Select(EnvironmentKey)];
+            if (onIn.Count > 0)
             {
                 throw new FlagDomainException(
                     $"Flag '{Key}' can't change its Variations from {Variations[0].Kind} to "
-                        + $"{variations[0].Kind} while it is on in: {string.Join(", ", on)}. "
+                        + $"{variations[0].Kind} while it is on in: {string.Join(", ", onIn)}. "
                         + "Turn it off there first."
                 );
             }
