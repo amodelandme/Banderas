@@ -21,6 +21,12 @@
           "Azure.Core": "1.53.0"
         }
       },
+      "FluentValidation": {
+        "type": "Direct",
+        "requested": "[12.*, )",
+        "resolved": "12.2.0",
+        "contentHash": "DR3lFbdnKucaaj1/8zMNOACMz/64igzox1yVZSFVsLxYB5mxAB+wFP1WZ8fjwrZnbU1KA1DoMzHKYKxUfuZ4wQ=="
+      },
       "Microsoft.ApplicationInsights.AspNetCore": {
         "type": "Direct",
         "requested": "[2.*, )",
@@ -62,6 +68,38 @@
           "Newtonsoft.Json": "13.0.3"
         }
       },
+      "Microsoft.SemanticKernel": {
+        "type": "Direct",
+        "requested": "[1.*, )",
+        "resolved": "1.83.0",
+        "contentHash": "K+sA+vy5Job/tiTRjSx5qyDL9SuI8ol0qWZ8v2kPYySw06z/a5ALmYdUCmF/r2nOjjNwl0Y7sLKvmpvE7/btoA==",
+        "dependencies": {
+          "Microsoft.SemanticKernel.Connectors.AzureOpenAI": "1.83.0",
+          "Microsoft.SemanticKernel.Core": "1.83.0"
+        }
+      },
+      "Microsoft.SemanticKernel.Connectors.AzureOpenAI": {
+        "type": "Direct",
+        "requested": "[1.*, )",
+        "resolved": "1.83.0",
+        "contentHash": "BiAOgHuxlf7jo5tnBRkItJF1YGdvdxZWG/p380WHfEiM+BSBJArpRMeMq8lQru1bb2V+VzryRjYoklV5olavHQ==",
+        "dependencies": {
+          "Azure.AI.OpenAI": "2.9.0-beta.1",
+          "Microsoft.SemanticKernel.Connectors.OpenAI": "1.83.0",
+          "Microsoft.SemanticKernel.Core": "1.83.0"
+        }
+      },
+      "Npgsql.EntityFrameworkCore.PostgreSQL": {
+        "type": "Direct",
+        "requested": "[10.0.1, )",
+        "resolved": "10.0.1",
+        "contentHash": "P6EwH0Q4xkaA264iNZDqCPhWt8pscfUGxXazDQg4noBfqjoOlk4hKWfvBjF9ZX3R/9JybRmmJfmxr2iBMj0EpA==",
+        "dependencies": {
+          "Microsoft.EntityFrameworkCore": "[10.0.4, 11.0.0)",
+          "Microsoft.EntityFrameworkCore.Relational": "[10.0.4, 11.0.0)",
+          "Npgsql": "10.0.2"
+        }
+      },
       "Scalar.AspNetCore": {
         "type": "Direct",
         "requested": "[2.*, )",
@@ -96,11 +134,6 @@
         "dependencies": {
           "Azure.Core": "1.54.0"
         }
-      },
-      "FluentValidation": {
-        "type": "Transitive",
-        "resolved": "12.2.0",
-        "contentHash": "DR3lFbdnKucaaj1/8zMNOACMz/64igzox1yVZSFVsLxYB5mxAB+wFP1WZ8fjwrZnbU1KA1DoMzHKYKxUfuZ4wQ=="
       },
       "Humanizer.Core": {
         "type": "Transitive",
@@ -330,51 +363,32 @@
         "resolved": "2.12.2",
         "contentHash": "ZkT7qiJe0Kj0+DTZOZo+xrDy1kNmdsWFQVPIQLNx9ZJ0T9cB2LG7r+Bi60so8/+yg1nkS7QCPadrzsTG4VPKrA=="
       },
-      "Microsoft.SemanticKernel": {
-        "type": "Transitive",
-        "resolved": "1.82.0",
-        "contentHash": "UDKkjhA+7qrQSMixU3+S2dVuVsceqvG5CafB4iawjZq2anIPEAh87yjw/3DezBPI+2rupXawWKdnpiWdJcgZCA==",
-        "dependencies": {
-          "Microsoft.SemanticKernel.Connectors.AzureOpenAI": "1.82.0",
-          "Microsoft.SemanticKernel.Core": "1.82.0"
-        }
-      },
       "Microsoft.SemanticKernel.Abstractions": {
         "type": "Transitive",
-        "resolved": "1.82.0",
-        "contentHash": "MakhNTjYI9s7WDkYxc4sA92kgKMWpESpzd2aYaV2XmaBtLui1KlGNK0QrOZJ+wU+o1THKpO6cQ8Hv5Nb8rEXZA==",
+        "resolved": "1.83.0",
+        "contentHash": "nMcXKIfx78t3jTzg1z6xXQK3P/l7OMeHSBYdOJgAOTDazurSlijVfmIodnWpmms2zZrExx0PyDHbMHyST078XA==",
         "dependencies": {
           "Microsoft.Bcl.HashCode": "1.1.1",
           "Microsoft.Extensions.AI": "10.5.0",
           "Microsoft.Extensions.VectorData.Abstractions": "10.5.2"
         }
       },
-      "Microsoft.SemanticKernel.Connectors.AzureOpenAI": {
-        "type": "Transitive",
-        "resolved": "1.82.0",
-        "contentHash": "cy6eDYtXJZpKnnwm5njU8ATsVCXoK0T3VKoTw6wPihs05jt1YmIcYg2RdMfzgcn5Gu1dGdkODemRqw2+d40NZA==",
-        "dependencies": {
-          "Azure.AI.OpenAI": "2.9.0-beta.1",
-          "Microsoft.SemanticKernel.Connectors.OpenAI": "1.82.0",
-          "Microsoft.SemanticKernel.Core": "1.82.0"
-        }
-      },
       "Microsoft.SemanticKernel.Connectors.OpenAI": {
         "type": "Transitive",
-        "resolved": "1.82.0",
-        "contentHash": "v0bmNNCCYyL7UcSk+WNnH3PC1tRZpFq5Zcr61QnevqUtxwFMiH4JbaQmuHC9PV5I+4qD1m+zKZJan0EFuO5/2Q==",
+        "resolved": "1.83.0",
+        "contentHash": "5XwKlCr9qtRHNjDy29ZAmOn6YqMSleEe227ThOGr00Vm7mhgabrI7ML41MBmUMOYufInr9iUeQw029Zs5XZ+hg==",
         "dependencies": {
           "Microsoft.Extensions.AI.OpenAI": "10.5.0",
-          "Microsoft.SemanticKernel.Core": "1.82.0",
+          "Microsoft.SemanticKernel.Core": "1.83.0",
           "OpenAI": "2.10.0"
         }
       },
       "Microsoft.SemanticKernel.Core": {
         "type": "Transitive",
-        "resolved": "1.82.0",
-        "contentHash": "RAu6V/RqwP9O44bj5mZuV32uwonKRoKN+SZHdbd36wKJTIfUL6plFQ2Px9PWNtr9d/JZvv17LNASzhPca6mhdg==",
+        "resolved": "1.83.0",
+        "contentHash": "HZJ9xNwJs8aHrAvyMUpLwvV6fXax8rmf5+gxkx8eoW/dvaemU6BO6wP0WpDEXKhspMRB+l4IZe4zKwUm9OLWwg==",
         "dependencies": {
-          "Microsoft.SemanticKernel.Abstractions": "1.82.0",
+          "Microsoft.SemanticKernel.Abstractions": "1.83.0",
           "System.Numerics.Tensors": "10.0.10"
         }
       },
@@ -405,16 +419,6 @@
         "type": "Transitive",
         "resolved": "10.0.2",
         "contentHash": "q5RfBI+wywJSFUNDE1L4ZbHEHCFTblo8Uf6A6oe4feOUFYiUQXyAf9GBh5qEZpvJaHiEbpBPkQumjEhXCJxdrg=="
-      },
-      "Npgsql.EntityFrameworkCore.PostgreSQL": {
-        "type": "Transitive",
-        "resolved": "10.0.1",
-        "contentHash": "P6EwH0Q4xkaA264iNZDqCPhWt8pscfUGxXazDQg4noBfqjoOlk4hKWfvBjF9ZX3R/9JybRmmJfmxr2iBMj0EpA==",
-        "dependencies": {
-          "Microsoft.EntityFrameworkCore": "[10.0.4, 11.0.0)",
-          "Microsoft.EntityFrameworkCore.Relational": "[10.0.4, 11.0.0)",
-          "Npgsql": "10.0.2"
-        }
       },
       "OpenAI": {
         "type": "Transitive",
@@ -546,31 +550,11 @@
           "System.Drawing.Common": "6.0.0"
         }
       },
-      "banderas.application": {
-        "type": "Project",
-        "dependencies": {
-          "Banderas.Domain": "[1.0.0, )",
-          "Banderas.Evaluation": "[1.0.0, )",
-          "FluentValidation": "[12.*, )"
-        }
-      },
       "banderas.domain": {
         "type": "Project"
       },
       "banderas.evaluation": {
         "type": "Project"
-      },
-      "banderas.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "Azure.Identity": "[1.*, )",
-          "Banderas.Application": "[1.0.0, )",
-          "Banderas.Domain": "[1.0.0, )",
-          "Microsoft.ApplicationInsights": "[2.*, )",
-          "Microsoft.SemanticKernel": "[1.*, )",
-          "Microsoft.SemanticKernel.Connectors.AzureOpenAI": "[1.*, )",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.1, )"
-        }
       }
     }
   }

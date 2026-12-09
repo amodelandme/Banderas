@@ -1,6 +1,6 @@
 ---
 paths:
-  - "Banderas.Infrastructure/**"
+  - "Banderas.Api/Infrastructure/Persistence/**"
 ---
 
 # Persistence rules (`Banderas.Infrastructure`)

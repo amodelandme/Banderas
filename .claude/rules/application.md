@@ -1,6 +1,7 @@
 ---
 paths:
-  - "Banderas.Application/**"
+  - "Banderas.Api/Features/**"
+  - "Banderas.Api/Shared/**"
 ---
 
 # Application rules (`Banderas.Application`)

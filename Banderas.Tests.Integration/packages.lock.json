@@ -1062,20 +1062,15 @@
         "dependencies": {
           "Azure.Extensions.AspNetCore.Configuration.Secrets": "[1.*, )",
           "Azure.Identity": "[1.*, )",
-          "Banderas.Application": "[1.0.0, )",
-          "Banderas.Infrastructure": "[1.0.0, )",
-          "Microsoft.ApplicationInsights.AspNetCore": "[2.*, )",
-          "Microsoft.AspNetCore.OpenApi": "[10.0.13, )",
-          "Scalar.AspNetCore": "[2.*, )"
-        }
-      },
-      "banderas.application": {
-        "type": "Project",
-        "dependencies": {
           "Banderas.Domain": "[1.0.0, )",
           "Banderas.Evaluation": "[1.0.0, )",
           "FluentValidation": "[12.*, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.5, )"
+          "Microsoft.ApplicationInsights.AspNetCore": "[2.*, )",
+          "Microsoft.AspNetCore.OpenApi": "[10.0.13, )",
+          "Microsoft.SemanticKernel": "[1.*, )",
+          "Microsoft.SemanticKernel.Connectors.AzureOpenAI": "[1.*, )",
+          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.1, )",
+          "Scalar.AspNetCore": "[2.*, )"
         }
       },
       "banderas.domain": {
@@ -1083,20 +1078,6 @@
       },
       "banderas.evaluation": {
         "type": "Project"
-      },
-      "banderas.infrastructure": {
-        "type": "Project",
-        "dependencies": {
-          "Azure.Identity": "[1.*, )",
-          "Banderas.Application": "[1.0.0, )",
-          "Banderas.Domain": "[1.0.0, )",
-          "Microsoft.ApplicationInsights": "[2.*, )",
-          "Microsoft.Extensions.Configuration.Abstractions": "[10.0.5, )",
-          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.5, )",
-          "Microsoft.SemanticKernel": "[1.*, )",
-          "Microsoft.SemanticKernel.Connectors.AzureOpenAI": "[1.*, )",
-          "Npgsql.EntityFrameworkCore.PostgreSQL": "[10.0.1, )"
-        }
       }
     }
   }

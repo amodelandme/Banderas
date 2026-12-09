@@ -1,9 +1,11 @@
 using Azure.Identity;
-using Banderas.Api.Extensions;
-using Banderas.Api.OpenApi;
-using Banderas.Application;
-using Banderas.Infrastructure;
-using Banderas.Infrastructure.Seeding;
+using Banderas.Api.Features.Flags;
+using Banderas.Api.Features.HealthAnalysis;
+using Banderas.Api.Features.Projects;
+using Banderas.Api.Features.RemoteEvaluation;
+using Banderas.Api.Infrastructure.Http;
+using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Scalar.AspNetCore;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -15,34 +17,18 @@ if (!string.IsNullOrWhiteSpace(keyVaultUri))
     builder.Configuration.AddAzureKeyVault(new Uri(keyVaultUri), new DefaultAzureCredential());
 }
 
-builder
-    .Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.Converters.Add(
-            new System.Text.Json.Serialization.JsonStringEnumConverter()
-        );
-
-        // A body the parser rejects gives a generic message under the field's path ("$.salt"). The
-        // parser's own message names internal .NET types (input security model §6).
-        options.AllowInputFormatterExceptionMessages = false;
-    });
-
-builder.Services.AddOpenApi(options =>
-{
-    options.AddSchemaTransformer<EnumSchemaTransformer>();
-    options.AddDocumentTransformer<ApiInfoTransformer>();
-    options.AddDocumentTransformer<RolloutSchemaTransformer>();
-});
-
+builder.Services.AddHttp();
 builder.Services.AddApplicationInsightsTelemetry();
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration, builder.Environment);
+builder.Services.AddPersistence(builder.Configuration);
+builder.Services.AddProjectsFeature();
+builder.Services.AddFlagsFeature();
+builder.Services.AddRemoteEvaluationFeature(builder.Environment);
+builder.Services.AddHealthAnalysisFeature(builder.Configuration, builder.Environment);
 
 WebApplication app = builder.Build();
 
 // Must be first — wraps the entire pipeline
-app.UseMiddleware<Banderas.Api.Middleware.GlobalExceptionMiddleware>();
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 if (app.Environment.IsDevelopment())
 {

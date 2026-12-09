@@ -1,6 +1,8 @@
 ---
 paths:
-  - "Banderas.Api/**"
+  - "Banderas.Api/Features/**/*Controller.cs"
+  - "Banderas.Api/Infrastructure/Http/**"
+  - "Banderas.Api/Program.cs"
 ---
 
 # API rules (`Banderas.Api`)

@@ -11,7 +11,11 @@
     <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" Version="1.*" />
     <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="2.*" />
     <PackageReference Include="Azure.Identity" Version="1.*" />
+    <PackageReference Include="FluentValidation" Version="12.*" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.13" />
+    <PackageReference Include="Microsoft.SemanticKernel" Version="1.*" />
+    <PackageReference Include="Microsoft.SemanticKernel.Connectors.AzureOpenAI" Version="1.*" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.1" />
     <PackageReference Include="Scalar.AspNetCore" Version="2.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.4">
       <PrivateAssets>all</PrivateAssets>
@@ -20,7 +24,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Banderas.Application\Banderas.Application.csproj" />
-    <ProjectReference Include="..\Banderas.Infrastructure\Banderas.Infrastructure.csproj" />
+    <ProjectReference Include="..\Banderas.Domain\Banderas.Domain.csproj" />
+    <!-- The config validator parses rollouts with the engine (ADR-0005), so server and SDK agree. -->
+    <ProjectReference Include="..\Banderas.Evaluation\Banderas.Evaluation.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Banderas.Tests.Integration" />
   </ItemGroup>
 </Project>

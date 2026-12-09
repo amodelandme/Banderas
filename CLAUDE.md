@@ -9,10 +9,8 @@ Banderas is an Azure-native, .NET-first feature flag service (ASP.NET Core on .N
 | Project | Holds |
 |---|---|
 | `Banderas.Domain` | `Flag` entity, value objects, enums, repository/strategy interfaces, exception hierarchy |
-| `Banderas.Application` | `BanderasService`, `FeatureEvaluator`, strategies, DTOs, validators, sanitizers, `IAiFlagAnalyzer` |
-| `Banderas.Infrastructure` | EF Core repository + converters + migrations, `DatabaseSeeder`, `AiFlagAnalyzer`, telemetry |
 | `Banderas.Evaluation` | Shared evaluation engine (ADR-0005), BCL only, no project references: frozen `Bucketing` (ADR-0006) |
-| `Banderas.Api` | Controllers, `GlobalExceptionMiddleware`, `RouteParameterGuard`, OpenAPI/Scalar, composition root |
+| `Banderas.Api` | Feature folders (`Features/<X>/`: controller, service, DTOs, validators), `Shared/`, persistence (`Infrastructure/Persistence`: DbContext, repositories, migrations, seeding) and HTTP plumbing (`Infrastructure/Http`), composition root. Layout: ADR-0010 |
 | `Banderas.Tests` / `Banderas.Tests.Integration` | xUnit unit tests / HTTP tests on Testcontainers Postgres |
 
 ## Commands
