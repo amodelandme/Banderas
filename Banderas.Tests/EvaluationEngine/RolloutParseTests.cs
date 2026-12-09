@@ -88,15 +88,25 @@ public sealed class RolloutParseTests
         error.ShouldContain("roles", Case.Sensitive);
     }
 
-    [Fact]
-    public void Parse_WhenAFieldIsMissingOrWronglyTyped_NamesTheTypesFields()
+    // Each type's own field list: a missing, null or wrongly typed field names them all.
+    [Theory]
+    [InlineData(
+        """{"type":"percentage","variation":"on","otherwise":"off"}""",
+        "'percentage' (a number from 0 to 100), 'variation' and 'otherwise' (strings)"
+    )]
+    [InlineData("""{"type":"everyone","variation":null}""", "'variation' (a string)")]
+    [InlineData(
+        """{"type":"roles","roles":"admin","variation":"on","otherwise":"off"}""",
+        "'roles' (an array of strings), 'variation' and 'otherwise' (strings)"
+    )]
+    public void Parse_WhenAFieldIsMissingNullOrWronglyTyped_NamesTheTypesFields(
+        string json,
+        string fields
+    )
     {
-        string error = Rollout
-            .Parse("""{"type":"percentage","variation":"on","otherwise":"off"}""")
-            .Errors.ShouldHaveSingleItem();
+        string error = Rollout.Parse(json).Errors.ShouldHaveSingleItem();
 
-        error.ShouldContain("'percentage' (a number", Case.Sensitive);
-        error.ShouldContain("'otherwise'", Case.Sensitive);
+        error.ShouldContain(fields, Case.Sensitive);
     }
 
     [Fact]
@@ -107,6 +117,46 @@ public sealed class RolloutParseTests
             .Errors.ShouldHaveSingleItem();
 
         error.ShouldContain("$.percentage", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Parse_WhenTheProblemIsAtTheRoot_EndsTheMessageWithoutAPath()
+    {
+        // A missing field is reported at the root ("$"), which tells the reader nothing.
+        string error = Rollout.Parse("""{"type":"everyone"}""").Errors.ShouldHaveSingleItem();
+
+        error.ShouldEndWith("none of them null.", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Parse_WhenEveryoneVariationIsBlank_NamesTheField()
+    {
+        string error = Rollout
+            .Parse("""{"type":"everyone","variation":" "}""")
+            .Errors.ShouldHaveSingleItem();
+
+        error.ShouldBe("'variation' must name a Variation.");
+    }
+
+    // Only "otherwise" is blank, so the error can't come from "variation".
+    [Theory]
+    [InlineData("""{"type":"percentage","percentage":50,"variation":"on","otherwise":" "}""")]
+    [InlineData("""{"type":"roles","roles":["admin"],"variation":"on","otherwise":" "}""")]
+    public void Parse_WhenOtherwiseIsBlank_NamesTheField(string json)
+    {
+        string error = Rollout.Parse(json).Errors.ShouldHaveSingleItem();
+
+        error.ShouldBe("'otherwise' must name a Variation.");
+    }
+
+    [Fact]
+    public void Parse_WhenOneOfSeveralRolesIsEmpty_IsInvalid()
+    {
+        string error = Rollout
+            .Parse("""{"type":"roles","roles":["admin",""],"variation":"on","otherwise":"off"}""")
+            .Errors.ShouldHaveSingleItem();
+
+        error.ShouldContain("empty role", Case.Sensitive);
     }
 
     [Fact]

@@ -1,0 +1,54 @@
+name: Mutation Testing
+
+# Stryker.NET against the shared evaluation engine (Banderas.Evaluation), on demand only (#95).
+# A run takes minutes, so it never runs on pull requests or pushes: start it from the Actions tab
+# (or `gh workflow run mutation.yml --ref <branch>`) after changing the engine or its tests.
+# The config is Banderas.Tests/stryker-config.json; the baseline score is in Docs/current-state.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Same opt-in as ci.yml: run the v4 actions on Node.js 24.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  stryker:
+    name: Stryker (Banderas.Evaluation)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Restore dotnet tools
+        # Installs Stryker.NET from .config/dotnet-tools.json.
+        run: dotnet tool restore
+
+      - name: Restore packages
+        run: dotnet restore Banderas.sln
+
+      - name: Run Stryker
+        # Run from the unit-test project: at the repo root Stryker picks up Banderas.sln and would also
+        # run the integration tests. There is no break threshold, so a low score doesn't fail the run.
+        working-directory: Banderas.Tests
+        env:
+          # Stryker's console writer printed nothing in some terminals during setup; a dumb terminal is reliable.
+          TERM: dumb
+        run: dotnet stryker
+
+      - name: Upload HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stryker-report
+          path: Banderas.Tests/StrykerOutput/*/reports/
+          if-no-files-found: error

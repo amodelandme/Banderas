@@ -44,10 +44,25 @@ Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
   Environment to `IAiFlagAnalyzer.AnalyzeProjectAsync`, every operator-written field through
   `IPromptSanitizer` first (rollout JSON included, never `InputSanitizer`). Assessments name the
   Flag by Key. A Project with no Flags gets no assessments, without calling the AI.
+- #95 — Stryker.NET mutation testing for `Banderas.Evaluation` (see the baseline below). On demand
+  only: the `Mutation Testing` workflow (`workflow_dispatch`) or `dotnet stryker` in `Banderas.Tests/`.
 
 The old `/api/flags`, `/api/flags/health` and `/api/evaluate` routes, the old
 `IAiFlagAnalyzer.AnalyzeAsync` and the `Flag` model still serve traffic until #94 removes them
 (expand–contract).
+
+### Engine mutation score (baseline)
+
+Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
+
+| Commit | Score | Killed | Survived | No coverage |
+|---|---|---|---|---|
+| `e9ec8ce` (`dev`, before #95) | 78.91% | 101 | 23 | 4 |
+| `ae52c45` (#95's new engine tests) | **98.44%** | 126 | 1 | 1 |
+
+The two mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
+(a null menu has already failed the Off Variation check) and the `UnreachableException` message.
+Re-run after changing the engine or its tests, and update this table when the score moves.
 
 ---
 
@@ -55,8 +70,7 @@ The old `/api/flags`, `/api/flags/health` and `/api/evaluate` routes, the old
 
 Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
 
-1. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; slot it in before #94.
-2. **#94** — remove the old model and routes (now unblocked), then **#96** (docs and rules for
+1. **#94** — remove the old model and routes (now unblocked), then **#96** (docs and rules for
    the new model).
 
 ---
