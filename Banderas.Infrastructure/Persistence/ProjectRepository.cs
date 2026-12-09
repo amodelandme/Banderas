@@ -2,6 +2,7 @@ using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Npgsql;
 using Environment = Banderas.Domain.Entities.Environment;
 
@@ -45,6 +46,30 @@ public sealed class ProjectRepository : IProjectRepository
             e => e.ProjectId == projectId && e.Key == environmentKey,
             ct
         );
+
+    public async Task<T> InProjectLockAsync<T>(
+        Guid projectId,
+        Func<Task<T>> work,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        // Rolled back on dispose unless committed.
+        await using IDbContextTransaction transaction =
+            await _context.Database.BeginTransactionAsync(ct);
+
+        // FOR NO KEY UPDATE conflicts only with itself and stronger locks, not with the KEY SHARE lock a
+        // foreign-key check takes, so inserts that only reference the Project aren't blocked.
+        await _context.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM projects WHERE "Id" = {projectId} FOR NO KEY UPDATE""",
+            ct
+        );
+
+        T result = await work();
+        await transaction.CommitAsync(ct);
+        return result;
+    }
 
     public async Task AddAsync(Project project, CancellationToken ct = default) =>
         await _context.Projects.AddAsync(project, ct);

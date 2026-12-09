@@ -26,6 +26,19 @@ public interface IProjectRepository
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Runs <paramref name="work"/> in one transaction that holds the Project's lock, and commits when it
+    /// returns. Operations that keep "one config per Flag and Environment" true (Flag create, Environment
+    /// create, archive) take this lock, so they take turns within a Project. Do every read the work depends
+    /// on inside <paramref name="work"/>, after the lock is held: only then does it see what the previous
+    /// holder committed.
+    /// </summary>
+    Task<T> InProjectLockAsync<T>(
+        Guid projectId,
+        Func<Task<T>> work,
+        CancellationToken ct = default
+    );
+
     Task AddAsync(Project project, CancellationToken ct = default);
 
     Task AddEnvironmentAsync(Environment environment, CancellationToken ct = default);

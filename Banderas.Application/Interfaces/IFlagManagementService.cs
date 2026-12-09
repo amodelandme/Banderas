@@ -3,8 +3,8 @@ using Banderas.Application.DTOs;
 namespace Banderas.Application.Interfaces;
 
 /// <summary>
-/// Management of Projects and Environments (and, from later Phase 2 tickets, flag definitions and
-/// environment configs). Speaks only DTOs: no domain type crosses this boundary.
+/// Management of Projects, Environments and Flags (flag definitions with their environment configs).
+/// Speaks only DTOs: no domain type crosses this boundary.
 /// </summary>
 public interface IFlagManagementService
 {
@@ -22,6 +22,10 @@ public interface IFlagManagementService
 
     /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
     /// <exception cref="Domain.Exceptions.DuplicateEnvironmentKeyException">The key is taken in the Project.</exception>
+    /// <remarks>
+    /// Every non-archived Flag in the Project gets a config in the new Environment: off, serving its first
+    /// Variation.
+    /// </remarks>
     Task<EnvironmentResponse> CreateEnvironmentAsync(
         string projectKey,
         CreateEnvironmentRequest request,
@@ -34,4 +38,40 @@ public interface IFlagManagementService
         string projectKey,
         CancellationToken ct = default
     );
+
+    /// <summary>
+    /// Creates a Flag and gives it a config in every Environment of the Project: off, with the first
+    /// Variation as the Off Variation and an <c>everyone</c> rollout serving it.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="Domain.Exceptions.DuplicateFlagKeyException">
+    /// The Key is taken in the Project, including by an archived Flag.
+    /// </exception>
+    Task<FlagDefinitionResponse> CreateFlagAsync(
+        string projectKey,
+        CreateFlagDefinitionRequest request,
+        CancellationToken ct = default
+    );
+
+    /// <summary>The Project's non-archived Flags, ordered by Key.</summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    Task<IReadOnlyList<FlagDefinitionResponse>> GetFlagsAsync(
+        string projectKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>One Flag with its config in every Environment.</summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagNotFoundException">No non-archived Flag has this Key.</exception>
+    Task<FlagDefinitionResponse> GetFlagAsync(
+        string projectKey,
+        string flagKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>Archives a Flag in every Environment. Terminal: its Key is never reused.</summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagNotFoundException">No non-archived Flag has this Key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagConcurrencyException">The Flag changed concurrently.</exception>
+    Task ArchiveFlagAsync(string projectKey, string flagKey, CancellationToken ct = default);
 }

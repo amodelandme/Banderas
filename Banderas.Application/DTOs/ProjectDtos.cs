@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace Banderas.Application.DTOs;
 
 /// <summary>Creates a Project.</summary>
 /// <param name="Key">Permanent key: lowercase letters, digits and hyphens, 1–50 characters.</param>
 /// <param name="Name">Display Name, 1–200 characters.</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateProjectRequest(string Key, string Name);
 
 /// <summary>A Project as returned by the API.</summary>
@@ -15,6 +18,7 @@ public sealed record ProjectResponse(string Key, string Name, DateTime CreatedAt
 /// <param name="Key">Permanent key, unique in the Project: lowercase letters, digits and hyphens, 1–50 characters.</param>
 /// <param name="Name">Display Name, 1–200 characters.</param>
 /// <param name="IsProduction">Marks a production Environment. No behaviour yet (Phase 3).</param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateEnvironmentRequest(string Key, string Name, bool IsProduction);
 
 /// <summary>An Environment as returned by the API.</summary>

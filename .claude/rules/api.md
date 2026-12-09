@@ -11,7 +11,7 @@ paths:
 - Mutating actions inject `IValidator<T>` and call `ValidateAsync()` manually at the top. An invalid request returns `400 ValidationProblemDetails` before any service code runs.
 - In a controller with several validators, use action-scoped field names (`_createValidator`, `_healthValidator`), never a bare `_validator`.
 - Don't add `EnvironmentType.None` checks to controllers. The service owns that guard.
-- `{name}`, `{project}` and `{environment}` route parameters go through `RouteParameterGuard`.
+- `{name}`, `{project}`, `{environment}` and Flag `{key}` route parameters go through `RouteParameterGuard`.
 
 ## Errors
 
@@ -20,6 +20,11 @@ paths:
   - `AiAnalysisUnavailableException` → 503;
   - anything else → 500 with no internal details.
 - ProblemDetails responses use `application/problem+json`, not `application/json`.
+- Request bodies the JSON parser rejects give a 400 with a generic message under the field's path (`$.salt`). `AllowInputFormatterExceptionMessages` is off because the parser's messages name internal .NET types. Don't turn it back on.
+
+## Request DTOs
+
+- Every `/api/v1` request DTO carries `[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]`: an unknown field is a 400, not silently dropped. This is how server-owned fields like the salt are refused without appearing in the request schema. The old `/api/flags` DTOs stay lenient until #94.
 
 ## Composition root and Azure
 

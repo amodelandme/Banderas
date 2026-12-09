@@ -24,6 +24,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
 
     private readonly BanderasApiFactory _factory;
 
+    /// <summary>The shared factory, for tests that need a <see cref="RepositoryScope"/>.</summary>
+    protected BanderasApiFactory Factory => _factory;
+
     protected IntegrationTestBase(BanderasApiFactory factory)
     {
         _factory = factory;
@@ -41,6 +44,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         using IServiceScope scope = _factory.Services.CreateScope();
         BanderasDbContext dbContext = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
         await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM flags");
+        await dbContext.Database.ExecuteSqlRawAsync(
+            "DELETE FROM environment_configs; DELETE FROM flag_definitions;"
+        );
 
         // Keep only the seeded default Project and its three Environments.
         await dbContext.Database.ExecuteSqlRawAsync(

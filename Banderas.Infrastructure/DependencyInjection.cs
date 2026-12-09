@@ -30,6 +30,7 @@ public static class DependencyInjection
 
         services.AddScoped<IBanderasRepository, BanderasRepository>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
+        services.AddScoped<IFlagDefinitionRepository, FlagDefinitionRepository>();
         services.AddScoped<DatabaseSeeder>();
 
         if (environment.IsEnvironment("Testing"))

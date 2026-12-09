@@ -7,7 +7,7 @@ namespace Banderas.Api.Helpers;
 /// <summary>
 /// Guards route parameters against values that do not conform to their
 /// allowlist. Called at the top of controller actions, before any service
-/// logic runs, for every {name}, {project} and {environment} route segment.
+/// logic runs, for every {name}, {project}, {environment} and {key} route segment.
 /// </summary>
 public static partial class RouteParameterGuard
 {
@@ -46,6 +46,20 @@ public static partial class RouteParameterGuard
     /// </summary>
     public static void ValidateEnvironmentKey(string environment) =>
         ValidateScopeKey(environment, "Environment");
+
+    /// <summary>
+    /// Throws <see cref="BanderasValidationException"/> (400) unless <paramref name="key"/> matches
+    /// <see cref="FlagKey.Pattern"/>, exactly as given.
+    /// </summary>
+    public static void ValidateFlagKey(string key)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        if (!FlagKey.IsValid(key))
+        {
+            throw new BanderasValidationException($"Flag Key must be {FlagKey.Description}.");
+        }
+    }
 
     private static void ValidateScopeKey(string key, string scope)
     {

@@ -203,6 +203,10 @@ properties — extra fields are silently ignored.
 ### 6. Structured Error Responses
 `ValidationProblemDetails` (RFC 9110 compliant) for all `400` responses. No
 stack traces, connection strings, or entity names in HTTP responses.
+A request body the JSON parser rejects gets a generic message under the field's
+path (`AllowInputFormatterExceptionMessages = false`), because the parser's own
+messages name internal .NET types. `/api/v1` request bodies reject unknown
+fields, so a server-owned field such as a Flag's salt can't be sent.
 
 ---
 

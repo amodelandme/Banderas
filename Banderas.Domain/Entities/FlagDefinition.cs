@@ -1,0 +1,164 @@
+using Banderas.Domain.Exceptions;
+using Banderas.Domain.ValueObjects;
+
+namespace Banderas.Domain.Entities;
+
+/// <summary>
+/// A Flag defined once for its whole Project (ADR-0001): the immutable Flag Key, the Flag Name,
+/// description, tags, the ordered Variation menu, the salt and the archived state. It owns one
+/// <see cref="EnvironmentConfig"/> per Environment of its Project.
+/// </summary>
+/// <remarks>
+/// The first Variation in the menu is the safe default: every new config starts off and serves it.
+/// </remarks>
+public sealed class FlagDefinition
+{
+    private readonly List<EnvironmentConfig> _configs = [];
+
+    public Guid Id { get; init; } = Guid.NewGuid();
+    public Guid ProjectId { get; private set; }
+
+    /// <summary>The permanent Flag Key, unique in the Project and never reused (<see cref="FlagKey"/>).</summary>
+    public string Key { get; private set; }
+
+    /// <summary>Free display text, 1–200 characters, not unique.</summary>
+    public string Name { get; private set; }
+
+    public string? Description { get; private set; }
+    public IReadOnlyList<string> Tags { get; private set; } = [];
+
+    /// <summary>The ordered Variation menu. The first entry is the safe default.</summary>
+    public IReadOnlyList<Variation> Variations { get; private set; } = [];
+
+    /// <summary>Server-generated, immutable bucketing salt (<see cref="FlagSalt"/>).</summary>
+    public string Salt { get; private set; }
+
+    public bool IsArchived { get; private set; }
+    public DateTime? ArchivedAt { get; private set; }
+    public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
+    public DateTime UpdatedAt { get; private set; } = DateTime.UtcNow;
+
+    /// <summary>Optimistic-concurrency token (Postgres <c>xmin</c>).</summary>
+    public uint Version { get; private set; }
+
+    /// <summary>The Flag's config in each Environment.</summary>
+    public IReadOnlyList<EnvironmentConfig> Configs => _configs;
+
+    /// <summary>
+    /// Defines a Flag and gives it a default config (see <see cref="AddDefaultConfig"/>) in each of
+    /// <paramref name="environments"/>, which should be every Environment of <paramref name="project"/>.
+    /// </summary>
+    /// <param name="project">The Project the Flag belongs to.</param>
+    /// <param name="key">Matches <see cref="FlagKey.Pattern"/>.</param>
+    /// <param name="name">Already cleaned by the caller; 1–200 characters.</param>
+    /// <param name="variations">The menu: 1–20 entries, one kind, unique keys and values.</param>
+    /// <param name="environments">The Project's Environments.</param>
+    /// <param name="description">Already cleaned by the caller, or <see langword="null"/>.</param>
+    /// <param name="tags">Already cleaned and normalized by the caller.</param>
+    /// <exception cref="BanderasValidationException">The Key or Name is invalid.</exception>
+    /// <exception cref="FlagDomainException">The menu breaks an invariant, or an Environment is invalid.</exception>
+    public FlagDefinition(
+        Project project,
+        string key,
+        string name,
+        IReadOnlyList<Variation> variations,
+        IEnumerable<Environment> environments,
+        string? description = null,
+        IReadOnlyList<string>? tags = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(environments);
+
+        if (!FlagKey.IsValid(key))
+        {
+            throw new BanderasValidationException(
+                $"Flag Key '{key}' is invalid. It must match {FlagKey.Pattern}."
+            );
+        }
+
+        VariationMenu.EnsureValid(variations);
+
+        ProjectId = project.Id;
+        Key = key;
+        Name = RequireValidName(name);
+        Variations = [.. variations];
+        Description = description;
+        Tags = tags ?? [];
+        Salt = FlagSalt.Generate();
+
+        foreach (Environment environment in environments)
+        {
+            AddDefaultConfig(environment);
+        }
+    }
+
+    private FlagDefinition() // EF Core target
+    {
+        Key = string.Empty;
+        Name = string.Empty;
+        Salt = string.Empty;
+    }
+
+    /// <summary>
+    /// Adds this Flag's config in a new <paramref name="environment"/>: off, with the first Variation as
+    /// the Off Variation and an <c>everyone</c> rollout serving it.
+    /// </summary>
+    /// <exception cref="FlagDomainException">
+    /// The Flag is archived, the Environment belongs to another Project, or the Flag already has a config there.
+    /// </exception>
+    public EnvironmentConfig AddDefaultConfig(Environment environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        EnsureNotArchived();
+
+        if (environment.ProjectId != ProjectId)
+        {
+            throw new FlagDomainException(
+                $"Environment '{environment.Key}' belongs to another Project than Flag '{Key}'."
+            );
+        }
+
+        if (_configs.Exists(c => c.EnvironmentId == environment.Id))
+        {
+            throw new FlagDomainException(
+                $"Flag '{Key}' already has a config in Environment '{environment.Key}'."
+            );
+        }
+
+        EnvironmentConfig config = new(Id, environment.Id, Variations[0].Key);
+        _configs.Add(config);
+        return config;
+    }
+
+    /// <summary>Retires the Flag in every Environment. Terminal: the Key stays taken.</summary>
+    /// <exception cref="FlagDomainException">The Flag is already archived.</exception>
+    public void Archive()
+    {
+        EnsureNotArchived();
+
+        IsArchived = true;
+        ArchivedAt = DateTime.UtcNow;
+        UpdatedAt = ArchivedAt.Value;
+    }
+
+    private void EnsureNotArchived()
+    {
+        if (IsArchived)
+        {
+            throw new FlagDomainException($"Flag '{Key}' is archived and cannot be modified.");
+        }
+    }
+
+    private static string RequireValidName(string name)
+    {
+        if (!FlagName.IsValid(name))
+        {
+            throw new BanderasValidationException(
+                $"Flag Name must be 1–{FlagName.MaxLength} characters and not blank."
+            );
+        }
+
+        return name;
+    }
+}

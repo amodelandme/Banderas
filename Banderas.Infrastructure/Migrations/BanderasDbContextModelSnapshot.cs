@@ -56,6 +56,46 @@ namespace Banderas.Infrastructure.Migrations
                     b.ToTable("environments", (string)null);
                 });
 
+            modelBuilder.Entity("Banderas.Domain.Entities.EnvironmentConfig", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("EnvironmentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("FlagDefinitionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsOn")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OffVariation")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Rollout")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EnvironmentId");
+
+                    b.HasIndex("FlagDefinitionId", "EnvironmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_environment_configs_flag_environment");
+
+                    b.ToTable("environment_configs", (string)null);
+                });
+
             modelBuilder.Entity("Banderas.Domain.Entities.Flag", b =>
                 {
                     b.Property<Guid>("Id")
@@ -128,6 +168,69 @@ namespace Banderas.Infrastructure.Migrations
                     b.ToTable("flags", (string)null);
                 });
 
+            modelBuilder.Entity("Banderas.Domain.Entities.FlagDefinition", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Salt")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character(32)")
+                        .IsFixedLength();
+
+                    b.Property<string>("Tags")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Variations")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProjectId", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ux_flag_definitions_project_key");
+
+                    b.ToTable("flag_definitions", (string)null);
+                });
+
             modelBuilder.Entity("Banderas.Domain.Entities.Project", b =>
                 {
                     b.Property<Guid>("Id")
@@ -163,6 +266,35 @@ namespace Banderas.Infrastructure.Migrations
                         .HasForeignKey("ProjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Banderas.Domain.Entities.EnvironmentConfig", b =>
+                {
+                    b.HasOne("Banderas.Domain.Entities.Environment", null)
+                        .WithMany()
+                        .HasForeignKey("EnvironmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Banderas.Domain.Entities.FlagDefinition", null)
+                        .WithMany("Configs")
+                        .HasForeignKey("FlagDefinitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Banderas.Domain.Entities.FlagDefinition", b =>
+                {
+                    b.HasOne("Banderas.Domain.Entities.Project", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Banderas.Domain.Entities.FlagDefinition", b =>
+                {
+                    b.Navigation("Configs");
                 });
 #pragma warning restore 612, 618
         }
