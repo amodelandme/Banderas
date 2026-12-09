@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Security.Cryptography;
-using System.Text;
 using Banderas.Application.AI;
 using Banderas.Application.DTOs;
 using Banderas.Application.Evaluation;
@@ -334,7 +332,7 @@ public sealed class BanderasService : IBanderasService
                         + "UserId={UserId} Reason={Reason}",
                     d.FlagName,
                     d.Environment,
-                    HashUserId(d.UserId),
+                    UserIdFingerprint.Of(d.UserId),
                     d.Reason
                 );
                 break;
@@ -345,7 +343,7 @@ public sealed class BanderasService : IBanderasService
                         + "UserId={UserId} Reason={Reason} Result={Result} Strategy={StrategyType}",
                     s.FlagName,
                     s.Environment,
-                    HashUserId(s.UserId),
+                    UserIdFingerprint.Of(s.UserId),
                     s.Reason,
                     s.IsEnabled ? "enabled" : "disabled",
                     s.StrategyType
@@ -358,15 +356,5 @@ public sealed class BanderasService : IBanderasService
                         + "Add a logging branch for every new EvaluationResult subtype."
                 );
         }
-    }
-
-    /// <summary>
-    /// Returns a short deterministic SHA256 fingerprint of the raw UserId.
-    /// Deterministic output enables correlation without logging the original value.
-    /// </summary>
-    private static string HashUserId(string userId)
-    {
-        byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(userId));
-        return Convert.ToHexString(bytes)[..8].ToLowerInvariant();
     }
 }

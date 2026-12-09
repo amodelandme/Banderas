@@ -16,7 +16,9 @@ internal sealed class EnumSchemaTransformer : IOpenApiSchemaTransformer
         CancellationToken cancellationToken
     )
     {
+        // A nullable enum property (EvaluationErrorCode?) gets its own schema, keyed by the enum's name.
         Type type = context.JsonTypeInfo.Type;
+        type = Nullable.GetUnderlyingType(type) ?? type;
 
         if (!type.IsEnum)
         {

@@ -17,12 +17,20 @@ Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
 
 - #85 — frozen bucketing and golden test vectors in `Banderas.Evaluation`.
 - #86 — the engine's evaluate call returns an Evaluation Detail; rollout documents are parsed
-  and validated by the engine. Not yet called by the server (#91).
+  and validated by the engine.
 - #87 — Projects and Environments on `/api/v1`. The default Project and its three Environments
   are seeded through EF Core's `UseSeeding`, wherever migrations run.
 - #88 — flag definitions with eager environment configs on `/api/v1/projects/{project}/flags`
   (create, list, get, archive). Creating a Flag or an Environment gives every pair an off config
   serving the first Variation.
+- #89 — get and set a Flag's config in one Environment on
+  `/api/v1/projects/{project}/flags/{key}/environments/{environment}`. Rollouts are validated
+  with the engine and never sanitized.
+- #91 — evaluation on `POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate`.
+  `IFlagEvaluationService` builds a Ruleset from the stored configs and calls the engine; the
+  response is the Evaluation Detail. An unknown or archived Key is a 404 with
+  `errorCode: FlagNotFound`. User IDs and roles that cleaning would change are rejected (400),
+  not cleaned.
 
 The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve traffic until
 #94 removes them (expand–contract).
@@ -33,11 +41,14 @@ The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve
 
 Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
 
-1. **#89** — set a Flag's config in one Environment. Unblocked; gates #90, #91 and #93.
-2. **#92** — AI health analysis for one Project. Unblocked.
-3. **#95** — Stryker.NET mutation baseline for the engine. Unblocked.
-4. Then #90, #91 and #93, then #94 (remove the old model and routes) and #96 (docs and rules for
-   the new model).
+1. **#90** — update a flag definition (rename, metadata, Variations). Unblocked; settles the
+   Flag's final shape before the seed.
+2. **#93** — seed demo Flags in the new shape. Unblocked.
+3. **#92** — AI health analysis for one Project. Unblocked.
+4. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; independent, slot it in
+   any time before #94.
+5. Then #94 (remove the old model and routes; blocked by #90, #92 and #93) and #96 (docs and
+   rules for the new model).
 
 ---
 

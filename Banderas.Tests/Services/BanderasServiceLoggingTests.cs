@@ -169,6 +169,15 @@ public sealed class BanderasServiceLoggingTests
             RolloutStrategy strategy,
             EnvironmentType environment
         ) => LastStrategy = strategy;
+
+        public void TrackFlagEvaluation(
+            string projectKey,
+            string environmentKey,
+            string flagKey,
+            Banderas.Evaluation.EvaluationReason reason,
+            string? variationKey,
+            Banderas.Evaluation.EvaluationErrorCode? errorCode
+        ) { }
     }
 
     private sealed class NullPromptSanitizer : IPromptSanitizer
