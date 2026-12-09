@@ -111,11 +111,12 @@ public sealed class FlagConfigRaceTests : IntegrationTestBase
     private static Task<Project> DefaultProjectAsync(RepositoryScope scope) =>
         scope.DbContext.Projects.SingleAsync(p => p.Key == "default");
 
-    private static async Task AssertWaitsAsync(Task<HttpResponseMessage> request)
-    {
-        Task first = await Task.WhenAny(request, Task.Delay(BlockedFor));
-        first.ShouldNotBe(request, "The request should wait for the Project lock.");
-    }
+    /// <summary>The request is still running after <see cref="BlockedFor"/>: it waits for the lock.</summary>
+    private static async Task AssertWaitsAsync(Task<HttpResponseMessage> request) =>
+        await Should.ThrowAsync<TimeoutException>(
+            () => request.WaitAsync(BlockedFor),
+            "The request should wait for the Project lock."
+        );
 
     private async Task<string?[]> ConfiguredEnvironmentsAsync(string flagKey)
     {

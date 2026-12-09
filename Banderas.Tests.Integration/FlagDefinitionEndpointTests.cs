@@ -269,11 +269,8 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
             }
         );
 
-        System.IO.File.WriteAllText(
-            "/tmp/claude-1000/s/114817898153/scratchpad/salt400.json",
-            await response.Content.ReadAsStringAsync()
-        );
-        await ReadValidationProblemDetailsAsync(response);
+        ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
+        body.Errors.Keys.ShouldContain("$.salt");
     }
 
     [Theory]
