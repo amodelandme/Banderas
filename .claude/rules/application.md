@@ -10,8 +10,10 @@ paths:
 - `IBanderasService` speaks only in DTOs. `Flag` is constructed, mutated and mapped inside `BanderasService` and never leaves it.
 - Only the services map entities to response DTOs (`BanderasService` through `FlagMappings.ToResponse()`, `FlagManagementService` through its private `ToResponse` overloads). Controllers never see an entity.
 - `EnvironmentRules.RequireValid()` is the canonical `EnvironmentType.None` guard. Every service method that takes an `EnvironmentType` calls it.
-- Sanitize again in the service before evaluating or persisting, even though validators already checked the cleaned value. Rebuild `FeatureEvaluationContext` from sanitized values so hashing and role lookups stay consistent.
-- Check `Flag.IsEnabled` before calling `FeatureEvaluator`. The evaluator doesn't check it (KI-002).
+- `IFlagEvaluationService` takes the engine's `EvaluationContext` and returns `FlagEvaluationResponse`. It builds a Ruleset from the stored configs and calls `Evaluator.Evaluate`; the engine checks on/off itself. An unknown or archived Key is Reason Error / `FlagNotFound`, which the controller maps to 404.
+- Evaluation inputs are rejected, never cleaned: the validator rejects (400) a user ID or role when `InputSanitizer.Clean(value)` differs from the value, and the service passes the context to the engine unchanged, so the server and the SDK hash identical bytes (input security model, Phase 2 amendment). Log the user ID only through `UserIdFingerprint.Of()`.
+- Other persisted inputs (Names, descriptions, tags, keys) are cleaned again in the service, even though validators already checked the cleaned value.
+- Old `/api/evaluate` path until #94: `BanderasService` still rebuilds `FeatureEvaluationContext` from sanitized values and checks `Flag.IsEnabled` before calling `FeatureEvaluator` (KI-002).
 
 ## Strategies
 

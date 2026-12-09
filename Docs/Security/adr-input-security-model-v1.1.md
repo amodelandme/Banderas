@@ -138,6 +138,15 @@ can mutate any flag with no record. Lowest probability, highest impact.
 | `FlagName` | Same as `Name` | `NotEmpty()`, max 100 chars |
 | `Environment` | Sentinel bypass | `NotEqual(EnvironmentType.None)` |
 
+### `POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate` — EvaluateFlagRequest (Phase 2, #91)
+
+| Field | Risk | Mitigation |
+|---|---|---|
+| `userId` | Log injection, oversized value, server and SDK hashing different bytes | Optional, max 256 chars. **Rejected (400) if `InputSanitizer.Clean(value) != value`**, never cleaned. Logged only as an 8-character SHA-256 fingerprint |
+| `roles` | Oversized array, injection via role strings | Optional, max 50 entries, each 1–100 chars, **rejected (400) if cleaning would change it** |
+| Unknown fields (e.g. `defaultValue`) | Mass assignment, silent typos | `JsonUnmappedMemberHandling.Disallow`: 400 |
+| `{project}`, `{environment}`, `{key}` route params | Unexpected characters | `RouteParameterGuard` allowlist regexes: 400 |
+
 ### `GET /api/flags/{name}` — Route parameter only
 
 | Field | Risk | Mitigation |
@@ -178,6 +187,18 @@ fail `NotEmpty`, and oversized strings with spaces are still too long after trim
 to the evaluator. `CreateFlagAsync` sanitizes `Name` before constructing the `Flag`
 entity. This ensures consistent SHA256 hashing in `PercentageStrategy` and HashSet
 lookups in `RoleStrategy`.
+
+**Phase 2 amendment (#91) — evaluation inputs are rejected, not cleaned.** The
+two-point pattern no longer applies to evaluation. `EvaluateFlagRequestValidator`
+rejects a user ID or role that `InputSanitizer.Clean()` would change (leading or
+trailing whitespace, control characters), and `FlagEvaluationService` passes the
+values to the engine (`Banderas.Evaluation`) exactly as sent. Reason: the engine
+hashes the user ID for percentage rollouts, and the SDK (Phase 5) runs the same
+engine in-process with no server to clean its inputs. If the server cleaned
+silently, the same user could land in different Buckets on the server and in the
+SDK. Rejecting makes the caller fix the value once, everywhere. Other inputs
+(Names, descriptions, tags, keys) keep the two-point pattern. The old
+`/api/evaluate` keeps cleaning until #94 removes it.
 
 **Scope:** HTTP boundary only. Not a substitute for prompt injection defense
 (Phase 1.5: `IPromptSanitizer`) or structured logging conventions (Phase 4).

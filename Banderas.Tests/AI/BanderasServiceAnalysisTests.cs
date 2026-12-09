@@ -245,5 +245,14 @@ public sealed class BanderasServiceAnalysisTests
             RolloutStrategy strategy,
             EnvironmentType environment
         ) { }
+
+        public void TrackFlagEvaluation(
+            string projectKey,
+            string environmentKey,
+            string flagKey,
+            Banderas.Evaluation.EvaluationReason reason,
+            string? variationKey,
+            Banderas.Evaluation.EvaluationErrorCode? errorCode
+        ) { }
     }
 }
