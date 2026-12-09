@@ -386,8 +386,6 @@ dotnet_diagnostic.CA1707.severity = none
 
 # CA1716: Identifiers should not match keywords
 dotnet_diagnostic.CA1716.severity = warning
-# Namespaces are left out: Banderas.Api.Shared (ADR-0010) matches the VB keyword, and no VB code consumes this app
-dotnet_code_quality.CA1716.analyzed_symbol_kinds = NamedType, Method, Property, Event, Parameter
 
 # CA1852: Seal internal types not designed for inheritance
 dotnet_diagnostic.CA1852.severity = suggestion
@@ -474,3 +472,11 @@ dotnet_diagnostic.CS8618.severity = suggestion
 # CA1806: exception-testing pattern — Action act = () => new X(...) — is intentional
 # The constructor is called for its side-effect (throwing), not to produce a value.
 dotnet_diagnostic.CA1806.severity = none
+
+# ------------------------------------------------------------
+# Banderas.Api only: CA1716 skips namespaces. Banderas.Api.Shared (ADR-0010) matches the VB
+# keyword, and no VB code consumes this app. Libraries that ship (Banderas.Evaluation in the
+# SDK) keep the full check.
+# ------------------------------------------------------------
+[Banderas.Api/**.cs]
+dotnet_code_quality.CA1716.analyzed_symbol_kinds = NamedType, Method, Property, Event, Parameter
