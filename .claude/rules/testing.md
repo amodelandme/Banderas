@@ -12,9 +12,9 @@ paths:
 - Assertions use Shouldly, not FluentAssertions (#78). Shouldly's string `ShouldContain` ignores case by default: pass `Case.Sensitive` unless the test means otherwise.
 - Integration tests are tagged `Category=Integration`, run on Testcontainers Postgres, and use `UseEnvironment("Testing")`.
 - `BanderasApiFactory` registers `StubAiFlagAnalyzer`. Never call live Azure from tests.
-- Build `Flag`s with `FlagBuilder.Build(...)`, passing the values the test depends on. The integration project compiles the unit project's `FlagBuilder` as a linked file.
+- Build engine inputs with `TestRulesets` (`Banderas.Tests/EvaluationEngine`). Integration tests create Flags through the `/api/v1` endpoints.
 - Use the shared `RecordingTelemetryService` (`Banderas.Tests/Helpers`) for `ITelemetryService`; don't write a private fake per test class. The integration project links it too.
-- In integration tests, get the DbContext and repository from `using var scope = new RepositoryScope(_factory.Services)`, and seed with `scope.SeedAsync(flag)`.
+- In integration tests, get the DbContext and repositories from `using var scope = new RepositoryScope(_factory.Services)`.
 - Shared test helpers use only public Domain APIs: `Banderas.Domain` grants `InternalsVisibleTo` to `Banderas.Tests` but not `Banderas.Tests.Integration`.
 
 ## Test the observable contract, not the mechanism

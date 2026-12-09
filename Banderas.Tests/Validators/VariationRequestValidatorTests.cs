@@ -1,45 +1,31 @@
 using Banderas.Application.DTOs;
 using Banderas.Application.Validators;
-using Banderas.Domain.Enums;
 using FluentValidation.Results;
 using Shouldly;
 
 namespace Banderas.Tests.Validators;
 
 /// <summary>
-/// Field-level validation rules for the <c>Variations</c> collection on
-/// <see cref="CreateFlagRequest"/> and <see cref="UpdateFlagRequest"/>.
-/// Each test exercises one of the seven DD-2 invariants from
-/// <c>flag-variations/spec.md</c>.
+/// Field-level validation rules for the <c>Variations</c> menu on
+/// <see cref="CreateFlagDefinitionRequest"/> and <see cref="UpdateFlagDefinitionRequest"/>
+/// (<c>VariationMenuRules</c>). Each test exercises one of the seven menu invariants.
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class VariationRequestValidatorTests
 {
-    private readonly CreateFlagRequestValidator _createValidator;
-    private readonly UpdateFlagRequestValidator _updateValidator;
-
-    public VariationRequestValidatorTests()
-    {
-        var factory = new StrategyConfigFactory([
-            new NoneConfigValidator(),
-            new PercentageConfigValidator(),
-            new RoleBasedConfigValidator(),
-        ]);
-        _createValidator = new CreateFlagRequestValidator(factory);
-        _updateValidator = new UpdateFlagRequestValidator(factory);
-    }
+    private readonly CreateFlagDefinitionRequestValidator _createValidator = new();
+    private readonly UpdateFlagDefinitionRequestValidator _updateValidator = new();
 
     private static IReadOnlyList<VariationRequest> DefaultMenu() =>
         [new("off", "Boolean", "false"), new("on", "Boolean", "true")];
 
-    private static CreateFlagRequest CreateWith(IReadOnlyList<VariationRequest> variations) =>
-        new("flag-name", EnvironmentType.Development, true, RolloutStrategy.None, null)
-        {
-            Variations = variations,
-        };
+    private static CreateFlagDefinitionRequest CreateWith(
+        IReadOnlyList<VariationRequest> variations
+    ) => new("flag-key", "Flag name", null, null, variations);
 
-    private static UpdateFlagRequest UpdateWith(IReadOnlyList<VariationRequest>? variations) =>
-        new(true, RolloutStrategy.None, null) { Variations = variations };
+    private static UpdateFlagDefinitionRequest UpdateWith(
+        IReadOnlyList<VariationRequest>? variations
+    ) => new("Flag name", Variations: variations);
 
     // -------- Invariant 1: non-empty --------
 

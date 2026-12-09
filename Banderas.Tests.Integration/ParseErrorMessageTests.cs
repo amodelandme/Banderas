@@ -34,21 +34,15 @@ public sealed class ParseErrorMessageTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UnconvertibleValueOnAnOldRoute_NamesTheFieldButNoTypeAsync()
+    public async Task UnconvertibleValue_NamesTheFieldButNoTypeAsync()
     {
         HttpResponseMessage response = await Client.PostAsJsonAsync(
-            "/api/flags",
-            new
-            {
-                name = "leaky",
-                environment = "Mars",
-                isEnabled = true,
-                strategyType = "None",
-            },
+            "/api/v1/projects",
+            new { key = 42, name = "Web App" },
             JsonOptions
         );
 
-        await AssertNoTypeNamesAsync(response, "$.environment");
+        await AssertNoTypeNamesAsync(response, "$.key");
     }
 
     private async Task AssertNoTypeNamesAsync(HttpResponseMessage response, string field)

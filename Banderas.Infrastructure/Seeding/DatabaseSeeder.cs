@@ -17,9 +17,7 @@ using RolloutParseResult = Banderas.Evaluation.RolloutParseResult;
 namespace Banderas.Infrastructure.Seeding;
 
 /// <summary>
-/// Development-only demo data. It seeds the demo Flags twice while both models exist: as old-model
-/// <see cref="Flag"/> rows for <c>/api/flags</c>, and as flag definitions with per-Environment configs in the
-/// default Project for <c>/api/v1</c>. #94 removes the old rows.
+/// Development-only demo data: flag definitions with per-Environment configs in the default Project.
 /// </summary>
 public sealed class DatabaseSeeder(
     BanderasDbContext db,
@@ -27,17 +25,13 @@ public sealed class DatabaseSeeder(
     ILogger<DatabaseSeeder> logger
 )
 {
-    /// <summary>
-    /// Default boolean variation menu shared by the migration backfill and most
-    /// seed flags. Defined here as the single source of truth so the seeder and
-    /// the migration stay in lockstep.
-    /// </summary>
+    /// <summary>The <c>off</c>/<c>on</c> Boolean menu most demo Flags use.</summary>
     private static IReadOnlyList<Variation> DefaultBooleanMenu() =>
         [new("off", VariationKind.Boolean, "false"), new("on", VariationKind.Boolean, "true")];
 
     /// <summary>
     /// Three-variation demo menu used by exactly one seed flag
-    /// (<c>new-dashboard</c> in Development) so smoke-test and the dev-loop
+    /// (<c>new-dashboard</c>) so smoke-test and the dev-loop
     /// can demonstrate multivariate menus from <c>docker compose up</c> onward.
     /// </summary>
     /// <remarks>
@@ -54,73 +48,9 @@ public sealed class DatabaseSeeder(
             new("high", VariationKind.Number, "100"),
         ];
 
-    private static readonly SeedRecord[] SeedManifest =
-    [
-        new(
-            "dark-mode",
-            EnvironmentType.Development,
-            true,
-            RolloutStrategy.None,
-            "{}",
-            "Toggles the dark theme across the web app.",
-            ["squad-ui", "theme"],
-            DefaultBooleanMenu()
-        ),
-        new(
-            "new-dashboard",
-            EnvironmentType.Development,
-            true,
-            RolloutStrategy.Percentage,
-            """{"percentage":30}""",
-            "Gradual rollout of the redesigned analytics dashboard.",
-            ["squad-analytics", "release-q2"],
-            ThreeVariationDemoMenu()
-        ),
-        new(
-            "beta-features",
-            EnvironmentType.Development,
-            true,
-            RolloutStrategy.RoleBased,
-            """{"roles":["Admin","Beta"]}""",
-            "Opt-in surface for admins and beta testers to preview unreleased features.",
-            ["beta-program", "internal"],
-            DefaultBooleanMenu()
-        ),
-        new(
-            "maintenance-mode",
-            EnvironmentType.Development,
-            false,
-            RolloutStrategy.None,
-            "{}",
-            "Kill switch that disables write paths during planned maintenance windows.",
-            ["ops", "killswitch"],
-            DefaultBooleanMenu()
-        ),
-        new(
-            "dark-mode",
-            EnvironmentType.Staging,
-            true,
-            RolloutStrategy.None,
-            "{}",
-            "Toggles the dark theme across the web app.",
-            ["squad-ui", "theme"],
-            DefaultBooleanMenu()
-        ),
-        new(
-            "new-dashboard",
-            EnvironmentType.Staging,
-            true,
-            RolloutStrategy.Percentage,
-            """{"percentage":50}""",
-            "Widened staging rollout of the redesigned analytics dashboard.",
-            ["squad-analytics", "release-q2", "staging-canary"],
-            DefaultBooleanMenu()
-        ),
-    ];
-
     /// <summary>
-    /// The demo Flags in the new shape: one definition per Flag, with a config in each Environment the old
-    /// rows named. Every other Environment keeps the default config (off, serving the first Variation).
+    /// The demo Flags: one definition per Flag, with a config in the Environments listed. Every other
+    /// Environment keeps the default config (off, serving the first Variation).
     /// </summary>
     private static readonly SeedFlagDefinition[] FlagDefinitionManifest =
     [
@@ -165,21 +95,11 @@ public sealed class DatabaseSeeder(
         ),
     ];
 
+    /// <summary>
+    /// Inserts each demo Flag whose Key is free. With <paramref name="reset"/>, first deletes the seeded,
+    /// non-archived Flags, so edited demo Flags return to their seeded state.
+    /// </summary>
     public async Task SeedAsync(bool reset, CancellationToken ct = default)
-    {
-        if (reset)
-        {
-            await ResetSeedAsync(ct);
-        }
-        else
-        {
-            await SeedMissingAsync(ct);
-        }
-
-        await SeedFlagDefinitionsAsync(reset, ct);
-    }
-
-    private async Task SeedFlagDefinitionsAsync(bool reset, CancellationToken ct)
     {
         string projectKey = Clean(Project.DefaultKey);
         Project? project = await projects.GetByKeyAsync(projectKey, ct);
@@ -200,6 +120,10 @@ public sealed class DatabaseSeeder(
             {
                 if (reset)
                 {
+                    logger.LogWarning(
+                        "SEED_RESET=true - deleting seeded flag definitions before re-seeding."
+                    );
+
                     // The configs go with them (ON DELETE CASCADE). Archived ones stay: their Keys are never reused.
                     await db
                         .FlagDefinitions.Where(f =>
@@ -279,119 +203,6 @@ public sealed class DatabaseSeeder(
     {
         string? cleaned = InputSanitizer.Clean(description);
         return string.IsNullOrEmpty(cleaned) ? null : cleaned;
-    }
-
-    private async Task SeedMissingAsync(CancellationToken ct)
-    {
-        int insertedCount = 0;
-
-        foreach (SeedRecord record in SeedManifest)
-        {
-            bool slotOccupied = await db.Flags.AnyAsync(
-                f => f.Name == record.Name && f.Environment == record.Environment && !f.IsArchived,
-                ct
-            );
-
-            if (slotOccupied)
-            {
-                if (logger.IsEnabled(LogLevel.Debug))
-                {
-                    logger.LogDebug(
-                        "Seed slot '{Name}' ({Environment}) is occupied - skipping.",
-                        record.Name,
-                        record.Environment
-                    );
-                }
-
-                continue;
-            }
-
-            EntityEntry<Flag> entry = await db.Flags.AddAsync(record.ToFlag(), ct);
-            entry.Property(FlagConfiguration.IsSeededProperty).CurrentValue = true;
-            insertedCount++;
-        }
-
-        if (insertedCount == 0)
-        {
-            logger.LogInformation("Seeding skipped - all seed slots are occupied.");
-            return;
-        }
-
-        await db.SaveChangesAsync(ct);
-        if (logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation("Seeded {Count} flag(s).", insertedCount);
-        }
-    }
-
-    private async Task ResetSeedAsync(CancellationToken ct)
-    {
-        logger.LogWarning("SEED_RESET=true - deleting all seeded records before re-seeding.");
-
-        await db
-            .Flags.Where(f => EF.Property<bool>(f, FlagConfiguration.IsSeededProperty))
-            .ExecuteDeleteAsync(ct);
-
-        int insertedCount = 0;
-
-        foreach (SeedRecord record in SeedManifest)
-        {
-            bool manualSlotOccupied = await db.Flags.AnyAsync(
-                f =>
-                    f.Name == record.Name
-                    && f.Environment == record.Environment
-                    && !f.IsArchived
-                    && !EF.Property<bool>(f, FlagConfiguration.IsSeededProperty),
-                ct
-            );
-
-            if (manualSlotOccupied)
-            {
-                logger.LogWarning(
-                    "Seed slot '{Name}' ({Environment}) is occupied by a manual flag - skipping. Delete the manual flag and re-run SEED_RESET=true to restore this baseline slot.",
-                    record.Name,
-                    record.Environment
-                );
-                continue;
-            }
-
-            EntityEntry<Flag> entry = await db.Flags.AddAsync(record.ToFlag(), ct);
-            entry.Property(FlagConfiguration.IsSeededProperty).CurrentValue = true;
-            insertedCount++;
-        }
-
-        await db.SaveChangesAsync(ct);
-        if (logger.IsEnabled(LogLevel.Information))
-        {
-            logger.LogInformation("Re-seeded {Count} flag(s).", insertedCount);
-        }
-    }
-
-    private sealed record SeedRecord(
-        string Name,
-        EnvironmentType Environment,
-        bool IsEnabled,
-        RolloutStrategy StrategyType,
-        string StrategyConfig,
-        string? Description,
-        IReadOnlyList<string>? Tags,
-        IReadOnlyList<Variation> Variations
-    )
-    {
-        public Flag ToFlag()
-        {
-            var config = new StrategyConfig(StrategyType, StrategyConfig);
-            return new Flag(
-                Name,
-                Environment,
-                IsEnabled,
-                StrategyType,
-                config,
-                Variations,
-                Description,
-                Tags
-            );
-        }
     }
 
     private sealed record SeedFlagDefinition(

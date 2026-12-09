@@ -16,7 +16,6 @@
 
   <ItemGroup>
     <!-- Shared with the unit test project so both build Flags the same way (#68). -->
-    <Compile Include="..\Banderas.Tests\Helpers\FlagBuilder.cs" Link="Helpers\FlagBuilder.cs" />
     <Compile
       Include="..\Banderas.Tests\Helpers\RecordingTelemetryService.cs"
       Link="Helpers\RecordingTelemetryService.cs"

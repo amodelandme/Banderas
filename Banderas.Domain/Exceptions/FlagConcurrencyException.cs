@@ -1,4 +1,3 @@
-using Banderas.Domain.Enums;
 using Microsoft.AspNetCore.Http;
 
 namespace Banderas.Domain.Exceptions;
@@ -9,12 +8,6 @@ namespace Banderas.Domain.Exceptions;
 /// </summary>
 public sealed class FlagConcurrencyException : BanderasException
 {
-    public FlagConcurrencyException(string flagName, EnvironmentType environment)
-        : base(
-            $"The feature flag '{flagName}' in {environment} was modified by another request. Reload and try again.",
-            StatusCodes.Status409Conflict
-        ) { }
-
     /// <summary>The Flag with <paramref name="flagKey"/>, or one of its configs, changed since it was read.</summary>
     public FlagConcurrencyException(string flagKey)
         : base(

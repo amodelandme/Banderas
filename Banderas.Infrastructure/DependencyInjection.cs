@@ -28,7 +28,6 @@ public static class DependencyInjection
                 .UseDefaultProjectSeeding()
         );
 
-        services.AddScoped<IBanderasRepository, BanderasRepository>();
         services.AddScoped<IProjectRepository, ProjectRepository>();
         services.AddScoped<IFlagDefinitionRepository, FlagDefinitionRepository>();
         services.AddScoped<DatabaseSeeder>();

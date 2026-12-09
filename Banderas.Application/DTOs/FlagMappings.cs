@@ -1,4 +1,3 @@
-using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 
@@ -6,24 +5,6 @@ namespace Banderas.Application.DTOs;
 
 public static class FlagMappings
 {
-    public static FlagResponse ToResponse(this Flag flag) =>
-        new(
-            flag.Id,
-            flag.Name,
-            flag.Environment,
-            flag.IsEnabled,
-            flag.IsArchived,
-            flag.StrategyType,
-            flag.StrategyConfig.RawJson,
-            flag.CreatedAt,
-            flag.UpdatedAt
-        )
-        {
-            Description = flag.Description,
-            Tags = flag.Tags,
-            Variations = flag.Variations.Select(ToResponse).ToList(),
-        };
-
     /// <summary>
     /// Maps a single domain <see cref="Variation"/> to its wire-form response.
     /// </summary>

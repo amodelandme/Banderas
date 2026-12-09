@@ -43,7 +43,6 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     {
         using IServiceScope scope = _factory.Services.CreateScope();
         BanderasDbContext dbContext = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        await dbContext.Database.ExecuteSqlRawAsync("DELETE FROM flags");
         await dbContext.Database.ExecuteSqlRawAsync(
             "DELETE FROM environment_configs; DELETE FROM flag_definitions;"
         );

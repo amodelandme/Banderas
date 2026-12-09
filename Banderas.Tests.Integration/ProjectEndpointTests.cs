@@ -278,12 +278,22 @@ public sealed class ProjectEndpointTests : IntegrationTestBase
         );
     }
 
-    [Fact]
-    public async Task OldFlagRoutes_StillWorkAsync()
+    [Theory]
+    [InlineData("GET", "/api/flags?environment=Development")]
+    [InlineData("GET", "/api/flags/dark-mode?environment=Development")]
+    [InlineData("POST", "/api/flags")]
+    [InlineData("POST", "/api/flags/health")]
+    [InlineData("POST", "/api/evaluate")]
+    public async Task OldRoutes_AreGoneAsync(string method, string route)
     {
-        HttpResponseMessage response = await Client.GetAsync("/api/flags?environment=Development");
+        using HttpRequestMessage request = new(new HttpMethod(method), route)
+        {
+            Content = method == "POST" ? JsonContent.Create(new { }) : null,
+        };
 
-        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        HttpResponseMessage response = await Client.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]
