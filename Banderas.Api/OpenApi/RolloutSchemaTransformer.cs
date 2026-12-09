@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Banderas.Application.DTOs;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -17,8 +18,8 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
     /// <summary>The schemas whose <c>rollout</c> property is the rollout object.</summary>
     private static readonly string[] SchemasWithRollout =
     [
-        "UpdateEnvironmentConfigRequest",
-        "EnvironmentConfigResponse",
+        nameof(UpdateEnvironmentConfigRequest),
+        nameof(EnvironmentConfigResponse),
     ];
 
     public Task TransformAsync(

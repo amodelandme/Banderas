@@ -14,6 +14,7 @@ The domain is never in an invalid state. Reasons: `Docs/architecture.md` → Dom
 - Every mutation:
   - guards on `IsArchived` and throws `FlagDomainException` (409). Archived is terminal;
   - bumps `UpdatedAt`.
+- Phase 2: `FlagDefinition.UpdatedAt` is the time the *definition* last changed. Config changes (`AddDefaultConfig`, `Configure`) don't bump it; each `EnvironmentConfig` has its own `Version`.
 - `Version` is the optimistic-concurrency token. A conflict raises `FlagConcurrencyException`.
 - `IsSeeded` is an EF shadow property. Don't add it (or any persistence concern) to the domain.
 

@@ -77,7 +77,8 @@ public sealed record EnvironmentConfigResponse(
 /// </param>
 /// <param name="Rollout">
 /// How the Flag picks a Variation while it is on: a JSON object with a <c>type</c> and that type's fields.
-/// Every Variation key it names must be in the Flag's menu. Validated, never sanitized.
+/// Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,
+/// never sanitized.
 /// <list type="bullet">
 /// <item><c>{"type":"everyone","variation":"on"}</c>: serves one Variation to everyone.</item>
 /// <item>

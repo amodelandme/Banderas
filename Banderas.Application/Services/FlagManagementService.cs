@@ -240,7 +240,6 @@ public sealed class FlagManagementService : IFlagManagementService
         ArgumentNullException.ThrowIfNull(request);
 
         Project project = await RequireProjectAsync(projectKey, ct);
-        Environment environment = await RequireEnvironmentAsync(project, environmentKey, ct);
 
         // Under the Project lock, because the menu check below reads the definition while writing only the
         // config: a menu edit (#90) committed in between would otherwise leave the config pointing at a
@@ -249,6 +248,11 @@ public sealed class FlagManagementService : IFlagManagementService
             project.Id,
             async () =>
             {
+                Environment environment = await RequireEnvironmentAsync(
+                    project,
+                    environmentKey,
+                    ct
+                );
                 FlagDefinition flag =
                     await _flags.GetByKeyForUpdateAsync(project.Id, flagKey, ct)
                     ?? throw await MissingFlagAsync(project, flagKey, ct);

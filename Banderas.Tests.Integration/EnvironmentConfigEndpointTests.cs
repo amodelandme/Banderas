@@ -205,6 +205,22 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task PutConfig_RolloutOver2000Characters_Returns400Async()
+    {
+        await CreateFlagAsync();
+        string roles = string.Join(",", Enumerable.Range(0, 250).Select(i => $"\"role-{i}\""));
+
+        HttpResponseMessage response = await PutConfigAsync(
+            ConfigJson(
+                rollout: $$"""{"type":"roles","roles":[{{roles}}],"variation":"on","otherwise":"off"}"""
+            )
+        );
+
+        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        problem.Errors["Rollout"].ShouldHaveSingleItem().ShouldContain("2000", Case.Sensitive);
+    }
+
+    [Fact]
     public async Task PutConfig_UnknownRolloutField_NamesItAsync()
     {
         await CreateFlagAsync();

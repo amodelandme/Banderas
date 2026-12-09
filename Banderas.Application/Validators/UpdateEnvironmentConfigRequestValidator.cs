@@ -41,6 +41,12 @@ public sealed class UpdateEnvironmentConfigRequestValidator
 /// </summary>
 internal static class RolloutRules
 {
+    /// <summary>
+    /// The longest rollout document accepted, in characters of its JSON text: the same cap as the strategy
+    /// config it replaces (input security model §5). It also bounds the number of roles.
+    /// </summary>
+    public const int MaxLength = 2000;
+
     /// <summary>Every reason <paramref name="rollout"/> can't be stored. Empty when it can.</summary>
     public static IEnumerable<string> Validate(JsonElement rollout)
     {
@@ -54,7 +60,13 @@ internal static class RolloutRules
             return ["'rollout' must be a JSON object with a 'type'."];
         }
 
-        RolloutParseResult result = Rollout.Parse(rollout.GetRawText());
+        string json = rollout.GetRawText();
+        if (json.Length > MaxLength)
+        {
+            return [$"'rollout' must be at most {MaxLength} characters of JSON."];
+        }
+
+        RolloutParseResult result = Rollout.Parse(json);
         return result.Rollout is null ? result.Errors : UnknownFields(rollout, result.Rollout);
     }
 
