@@ -8,7 +8,7 @@ paths:
 ## Service boundary
 
 - `IBanderasService` speaks only in DTOs. `Flag` is constructed, mutated and mapped inside `BanderasService` and never leaves it.
-- Only `BanderasService` calls `ToResponse()`.
+- Only the services map entities to response DTOs (`BanderasService` through `FlagMappings.ToResponse()`, `FlagManagementService` through its private `ToResponse` overloads). Controllers never see an entity.
 - `EnvironmentRules.RequireValid()` is the canonical `EnvironmentType.None` guard. Every service method that takes an `EnvironmentType` calls it.
 - Sanitize again in the service before evaluating or persisting, even though validators already checked the cleaned value. Rebuild `FeatureEvaluationContext` from sanitized values so hashing and role lookups stay consistent.
 - Check `Flag.IsEnabled` before calling `FeatureEvaluator`. The evaluator doesn't check it (KI-002).

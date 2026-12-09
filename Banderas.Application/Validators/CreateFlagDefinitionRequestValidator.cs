@@ -6,7 +6,7 @@ using FluentValidation;
 namespace Banderas.Application.Validators;
 
 /// <summary>
-/// Validates a create-Flag request. Key, Name and tags are checked on the value
+/// Validates a create-Flag request. Key, Name, description and tags are checked on the value
 /// <see cref="InputSanitizer.Clean"/> produces, which is what the service stores.
 /// </summary>
 public sealed partial class CreateFlagDefinitionRequestValidator
@@ -23,7 +23,7 @@ public sealed partial class CreateFlagDefinitionRequestValidator
             .WithMessage($"Flag Name must be 1–{FlagName.MaxLength} characters and not blank.");
 
         RuleFor(x => x.Description)
-            .MaximumLength(500)
+            .Must(description => (InputSanitizer.Clean(description)?.Length ?? 0) <= 500)
             .WithMessage(FlagValidationMessage.DescriptionTooLong.Message);
 
         RuleFor(x => x.Tags)
@@ -31,7 +31,7 @@ public sealed partial class CreateFlagDefinitionRequestValidator
             .WithMessage(FlagValidationMessage.TagsTooMany.Message);
 
         RuleForEach(x => x.Tags)
-            .MaximumLength(50)
+            .Must(tag => (InputSanitizer.Clean(tag)?.Length ?? 0) <= 50)
             .WithMessage(FlagValidationMessage.TagTooLong.Message)
             .Must(tag =>
                 TagPattern().IsMatch((InputSanitizer.Clean(tag) ?? string.Empty).ToLowerInvariant())

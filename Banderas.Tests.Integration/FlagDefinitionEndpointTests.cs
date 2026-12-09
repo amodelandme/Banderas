@@ -3,8 +3,10 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
+using Banderas.Domain.Exceptions;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Integration.Fixtures;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -519,5 +521,75 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
             await Client.DeleteAsync("/api/v1/projects/nope/flags/x"),
             HttpStatusCode.NotFound
         );
+    }
+
+    [Fact]
+    public async Task ArchiveFlag_ChangedSinceItWasRead_ThrowsTheConcurrency409Async()
+    {
+        (await CreateFlagAsync(FlagBody())).EnsureSuccessStatusCode();
+        using RepositoryScope scope = new(Factory.Services);
+        Project project = await scope.DbContext.Projects.SingleAsync(p => p.Key == "default");
+        FlagDefinition stale = (
+            await scope.Flags.GetByKeyForUpdateAsync(project.Id, "checkout.new-header")
+        )!;
+
+        (await Client.DeleteAsync($"{FlagsRoute}/checkout.new-header")).EnsureSuccessStatusCode();
+        stale.Archive();
+
+        FlagConcurrencyException ex = await Should.ThrowAsync<FlagConcurrencyException>(() =>
+            scope.Flags.SaveChangesAsync()
+        );
+        ex.StatusCode.ShouldBe(StatusCodes.Status409Conflict);
+    }
+
+    [Fact]
+    public async Task CreateFlag_DescriptionPaddedPast500Characters_IsAcceptedAfterCleaningAsync()
+    {
+        string description = "  " + new string('d', 500) + "  ";
+
+        HttpResponseMessage response = await CreateFlagAsync(
+            new
+            {
+                key = "padded",
+                name = "Padded",
+                description,
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "off",
+                        kind = "Boolean",
+                        value = "false",
+                    },
+                },
+            }
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task CreateFlag_A501CharacterDescription_Returns400Async()
+    {
+        HttpResponseMessage response = await CreateFlagAsync(
+            new
+            {
+                key = "long",
+                name = "Long",
+                description = new string('d', 501),
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "off",
+                        kind = "Boolean",
+                        value = "false",
+                    },
+                },
+            }
+        );
+
+        ValidationProblemDetails body = await ReadValidationProblemDetailsAsync(response);
+        body.Errors.Keys.ShouldContain("Description");
     }
 }
