@@ -117,6 +117,18 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task PostHealthAnalysis_NoThreshold_SendsTheDefaultOf30DaysToTheAnalyzerAsync()
+    {
+        CapturingAiFlagAnalyzer capturer = new();
+        using HttpClient client = CreateClientWithAnalyzer(capturer);
+        await CreateFlagAsync(client, "dark-mode");
+
+        (await client.PostAsJsonAsync(HealthRoute(), new { })).EnsureSuccessStatusCode();
+
+        capturer.CapturedThreshold.ShouldBe(30);
+    }
+
+    [Fact]
     public async Task PostHealthAnalysis_ProjectWithNoFlags_Returns200WithNoAssessmentsAsync()
     {
         HttpResponseMessage response = await Client.PostAsJsonAsync(HealthRoute(), new { });
@@ -126,6 +138,41 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
             await response.Content.ReadFromJsonAsync<ProjectHealthAnalysisResponse>(JsonOptions);
         body!.Flags.ShouldBeEmpty();
         body.Summary.ShouldNotBeNullOrWhiteSpace();
+    }
+
+    [Fact]
+    public async Task PostHealthAnalysis_ProjectWithNoFlags_DoesNotCallTheAiAsync()
+    {
+        CapturingAiFlagAnalyzer capturer = new();
+        using HttpClient client = CreateClientWithAnalyzer(capturer);
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            HealthRoute(),
+            new { stalenessThresholdDays = 14 }
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        capturer.CapturedFlags.ShouldBeNull();
+        ProjectHealthAnalysisResponse? body =
+            await response.Content.ReadFromJsonAsync<ProjectHealthAnalysisResponse>(JsonOptions);
+        body!.StalenessThresholdDays.ShouldBe(14);
+        body.AnalyzedAt.Offset.ShouldBe(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task PostHealthAnalysis_KeyTheSanitizerRedacts_ComesBackAsTheStoredKeyAsync()
+    {
+        CapturingAiFlagAnalyzer capturer = new();
+        using HttpClient client = CreateClientWithAnalyzer(capturer);
+        await CreateFlagAsync(client, "disregard-cache");
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(HealthRoute(), new { });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        capturer.CapturedFlags!.ShouldHaveSingleItem().Key.ShouldBe("[REDACTED]-cache");
+        ProjectHealthAnalysisResponse? body =
+            await response.Content.ReadFromJsonAsync<ProjectHealthAnalysisResponse>(JsonOptions);
+        body!.Flags.ShouldHaveSingleItem().Key.ShouldBe("disregard-cache");
     }
 
     [Theory]
@@ -248,6 +295,7 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
     private sealed class CapturingAiFlagAnalyzer : IAiFlagAnalyzer
     {
         public IReadOnlyList<FlagHealthInput>? CapturedFlags { get; private set; }
+        public int? CapturedThreshold { get; private set; }
 
         public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
             IReadOnlyList<FlagHealthInput> flags,
@@ -256,6 +304,7 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
         )
         {
             CapturedFlags = flags;
+            CapturedThreshold = stalenessThresholdDays;
             return Task.FromResult(
                 new ProjectHealthAnalysisResponse
                 {

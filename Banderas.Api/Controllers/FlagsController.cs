@@ -1,6 +1,6 @@
 using Banderas.Api.Helpers;
 using Banderas.Application.DTOs;
-using Banderas.Application.Interfaces;
+using Banderas.Application.Services;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -14,19 +14,22 @@ namespace Banderas.Api.Controllers;
 [Route("api/v1/projects/{project}/flags")]
 public sealed class FlagsController : ControllerBase
 {
-    private readonly IFlagManagementService _service;
+    private readonly FlagService _flags;
+    private readonly FlagConfigService _configs;
     private readonly IValidator<CreateFlagDefinitionRequest> _createValidator;
     private readonly IValidator<UpdateFlagDefinitionRequest> _updateValidator;
     private readonly IValidator<UpdateEnvironmentConfigRequest> _configValidator;
 
     public FlagsController(
-        IFlagManagementService service,
+        FlagService flags,
+        FlagConfigService configs,
         IValidator<CreateFlagDefinitionRequest> createValidator,
         IValidator<UpdateFlagDefinitionRequest> updateValidator,
         IValidator<UpdateEnvironmentConfigRequest> configValidator
     )
     {
-        _service = service;
+        _flags = flags;
+        _configs = configs;
         _createValidator = createValidator;
         _updateValidator = updateValidator;
         _configValidator = configValidator;
@@ -73,7 +76,7 @@ public sealed class FlagsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        FlagDefinitionResponse created = await _service.CreateFlagAsync(project, request, ct);
+        FlagDefinitionResponse created = await _flags.CreateFlagAsync(project, request, ct);
         return CreatedAtRoute(nameof(GetFlagAsync), new { project, key = created.Key }, created);
     }
 
@@ -96,7 +99,7 @@ public sealed class FlagsController : ControllerBase
     public async Task<IActionResult> GetFlagsAsync(string project, CancellationToken ct)
     {
         RouteParameterGuard.ValidateProjectKey(project);
-        return Ok(await _service.GetFlagsAsync(project, ct));
+        return Ok(await _flags.GetFlagsAsync(project, ct));
     }
 
     /// <summary>Gets one Flag: its definition and its config in every Environment.</summary>
@@ -120,7 +123,7 @@ public sealed class FlagsController : ControllerBase
     {
         RouteParameterGuard.ValidateProjectKey(project);
         RouteParameterGuard.ValidateFlagKey(key);
-        return Ok(await _service.GetFlagAsync(project, key, ct));
+        return Ok(await _flags.GetFlagAsync(project, key, ct));
     }
 
     /// <summary>Updates a Flag's definition: Name, description, tags and Variations.</summary>
@@ -171,7 +174,7 @@ public sealed class FlagsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        await _service.UpdateFlagAsync(project, key, request, ct);
+        await _flags.UpdateFlagAsync(project, key, request, ct);
         return NoContent();
     }
 
@@ -205,7 +208,7 @@ public sealed class FlagsController : ControllerBase
     {
         RouteParameterGuard.ValidateProjectKey(project);
         RouteParameterGuard.ValidateFlagKey(key);
-        await _service.ArchiveFlagAsync(project, key, ct);
+        await _flags.ArchiveFlagAsync(project, key, ct);
         return NoContent();
     }
 
@@ -239,7 +242,7 @@ public sealed class FlagsController : ControllerBase
         RouteParameterGuard.ValidateProjectKey(project);
         RouteParameterGuard.ValidateFlagKey(key);
         RouteParameterGuard.ValidateEnvironmentKey(environment);
-        return Ok(await _service.GetConfigAsync(project, key, environment, ct));
+        return Ok(await _configs.GetConfigAsync(project, key, environment, ct));
     }
 
     /// <summary>Replaces a Flag's config in one Environment. No other Environment changes.</summary>
@@ -294,7 +297,7 @@ public sealed class FlagsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        await _service.UpdateConfigAsync(project, key, environment, request, ct);
+        await _configs.UpdateConfigAsync(project, key, environment, request, ct);
         return NoContent();
     }
 }

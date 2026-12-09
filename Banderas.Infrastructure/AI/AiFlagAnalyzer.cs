@@ -159,7 +159,7 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
 
     /// <summary>
     /// Builds the user prompt for one Project's analysis. The input was sanitized upstream in
-    /// <c>FlagHealthService</c>; each rollout is sent as its (sanitized) JSON text, in a string.
+    /// <c>FlagHealthInputBuilder</c>; each rollout is sent as its (sanitized) JSON text, in a string.
     /// Internal so prompt-shape tests can exercise it without a live model.
     /// </summary>
     internal static string BuildProjectPrompt(

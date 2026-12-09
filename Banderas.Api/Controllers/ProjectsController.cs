@@ -1,6 +1,6 @@
 using Banderas.Api.Helpers;
 using Banderas.Application.DTOs;
-using Banderas.Application.Interfaces;
+using Banderas.Application.Services;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -12,12 +12,12 @@ namespace Banderas.Api.Controllers;
 [Route("api/v1/projects")]
 public sealed class ProjectsController : ControllerBase
 {
-    private readonly IFlagManagementService _service;
+    private readonly ProjectService _service;
     private readonly IValidator<CreateProjectRequest> _createProjectValidator;
     private readonly IValidator<CreateEnvironmentRequest> _createEnvironmentValidator;
 
     public ProjectsController(
-        IFlagManagementService service,
+        ProjectService service,
         IValidator<CreateProjectRequest> createProjectValidator,
         IValidator<CreateEnvironmentRequest> createEnvironmentValidator
     )

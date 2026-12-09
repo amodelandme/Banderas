@@ -40,6 +40,10 @@ _Avoid_: Deleted flag, disabled flag (a flag turned off in one Environment is no
 A **Flag** that has stopped doing useful work, for example no longer evaluated, or serving one **Variation** to everyone, but whose code paths remain.
 _Avoid_: Dead flag, zombie flag, unused flag
 
+**Health Analysis**:
+An AI review of the **Flags** in one **Project** that reports which ones look like **Stale Flags** or carry risk. It changes nothing.
+_Avoid_: Health check, flag audit, AI analysis
+
 **Off Variation**:
 The **Variation** a **Flag** serves in an **Environment** where it is turned off.
 _Avoid_: Disabled value, fallback

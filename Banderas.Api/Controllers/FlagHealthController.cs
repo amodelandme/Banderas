@@ -1,6 +1,6 @@
 using Banderas.Api.Helpers;
 using Banderas.Application.DTOs;
-using Banderas.Application.Interfaces;
+using Banderas.Application.Services;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
@@ -12,11 +12,11 @@ namespace Banderas.Api.Controllers;
 [Route("api/v1/projects/{project}/health-analysis")]
 public sealed class FlagHealthController : ControllerBase
 {
-    private readonly IFlagHealthService _service;
+    private readonly FlagHealthService _service;
     private readonly IValidator<ProjectHealthAnalysisRequest> _validator;
 
     public FlagHealthController(
-        IFlagHealthService service,
+        FlagHealthService service,
         IValidator<ProjectHealthAnalysisRequest> validator
     )
     {

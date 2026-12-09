@@ -1,6 +1,6 @@
 using Banderas.Api.Helpers;
 using Banderas.Application.DTOs;
-using Banderas.Application.Interfaces;
+using Banderas.Application.Services;
 using Banderas.Evaluation;
 using FluentValidation;
 using FluentValidation.Results;
@@ -16,11 +16,11 @@ public sealed class FlagEvaluationController : ControllerBase
     /// <summary>The ProblemDetails extension that carries the engine's error code on a 404.</summary>
     public const string ErrorCodeExtension = "errorCode";
 
-    private readonly IFlagEvaluationService _service;
+    private readonly FlagEvaluationService _service;
     private readonly IValidator<EvaluateFlagRequest> _validator;
 
     public FlagEvaluationController(
-        IFlagEvaluationService service,
+        FlagEvaluationService service,
         IValidator<EvaluateFlagRequest> validator
     )
     {
