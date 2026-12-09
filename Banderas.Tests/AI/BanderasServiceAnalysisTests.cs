@@ -209,6 +209,12 @@ public sealed class BanderasServiceAnalysisTests
 
     private sealed class StubAiFlagAnalyzer : IAiFlagAnalyzer
     {
+        public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+            IReadOnlyList<FlagHealthInput> flags,
+            int stalenessThresholdDays,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
         public bool ShouldThrow { get; set; }
         public int CapturedThreshold { get; private set; }
 

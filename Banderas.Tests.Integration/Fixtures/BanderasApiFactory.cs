@@ -68,6 +68,30 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     private sealed class StubAiFlagAnalyzer : IAiFlagAnalyzer
     {
+        public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+            IReadOnlyList<FlagHealthInput> flags,
+            int stalenessThresholdDays,
+            CancellationToken cancellationToken = default
+        ) =>
+            Task.FromResult(
+                new ProjectHealthAnalysisResponse
+                {
+                    Summary = $"{flags.Count} flag(s) analyzed.",
+                    Flags =
+                    [
+                        .. flags.Select(f => new ProjectFlagAssessment
+                        {
+                            Key = f.Key,
+                            Status = "Healthy",
+                            Reason = "Stub assessment.",
+                            Recommendation = "No action required.",
+                        }),
+                    ],
+                    AnalyzedAt = DateTimeOffset.UtcNow,
+                    StalenessThresholdDays = stalenessThresholdDays,
+                }
+            );
+
         public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
             IReadOnlyList<FlagResponse> flags,
             int stalenessThresholdDays,
@@ -96,6 +120,12 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
 
     private sealed class ThrowingAiFlagAnalyzer : IAiFlagAnalyzer
     {
+        public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+            IReadOnlyList<FlagHealthInput> flags,
+            int stalenessThresholdDays,
+            CancellationToken cancellationToken = default
+        ) => throw new AiAnalysisUnavailableException("Stub: AI analysis unavailable.");
+
         public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
             IReadOnlyList<FlagResponse> flags,
             int stalenessThresholdDays,

@@ -246,6 +246,12 @@ public sealed class BanderasServiceMetadataTests
 
     private sealed class ThrowingAiFlagAnalyzer : IAiFlagAnalyzer
     {
+        public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
+            IReadOnlyList<FlagHealthInput> flags,
+            int stalenessThresholdDays,
+            CancellationToken cancellationToken = default
+        ) => throw new NotSupportedException();
+
         public Task<FlagHealthAnalysisResponse> AnalyzeAsync(
             IReadOnlyList<FlagResponse> flags,
             int stalenessThresholdDays,

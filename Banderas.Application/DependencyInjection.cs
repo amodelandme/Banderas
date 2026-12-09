@@ -60,6 +60,7 @@ public static class DependencyInjection
         services.AddScoped<IBanderasService, BanderasService>();
         services.AddScoped<IFlagManagementService, FlagManagementService>();
         services.AddScoped<IFlagEvaluationService, FlagEvaluationService>();
+        services.AddScoped<IFlagHealthService, FlagHealthService>();
 
         return services;
     }
