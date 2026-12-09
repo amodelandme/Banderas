@@ -28,6 +28,8 @@ dotnet test Banderas.sln --filter "Category!=Integration"   # unit
 dotnet test Banderas.sln --filter "Category=Integration"    # integration — needs Docker
 ```
 
+Mutation testing of `Banderas.Evaluation` is on demand only (not in CI): `cd Banderas.Tests && dotnet stryker`, or the `Mutation Testing` workflow. Baseline: `Docs/current-state.md`.
+
 Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --project Banderas.Api --launch-profile http`. Smoke requests: `Requests/smoke-test.http`.
 
 - Analyzers and code style run in the build. A warning fails CI: fix it, don't suppress it without asking.
