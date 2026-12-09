@@ -69,6 +69,37 @@ public interface IFlagManagementService
         CancellationToken ct = default
     );
 
+    /// <summary>A Flag's config in one Environment.</summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="Domain.Exceptions.EnvironmentNotFoundException">The Project has no Environment with this key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagNotFoundException">No non-archived Flag has this Key.</exception>
+    Task<EnvironmentConfigResponse> GetConfigAsync(
+        string projectKey,
+        string flagKey,
+        string environmentKey,
+        CancellationToken ct = default
+    );
+
+    /// <summary>
+    /// Replaces a Flag's config in one Environment: on/off, the Off Variation and the rollout. No other
+    /// Environment changes. The request has passed its validator; this checks it against the Flag's menu.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="Domain.Exceptions.EnvironmentNotFoundException">The Project has no Environment with this key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagDomainException">The Flag is archived.</exception>
+    /// <exception cref="Domain.Exceptions.BanderasValidationException">
+    /// The Off Variation or a Variation the rollout serves isn't in the Flag's menu.
+    /// </exception>
+    /// <exception cref="Domain.Exceptions.FlagConcurrencyException">The config changed concurrently.</exception>
+    Task UpdateConfigAsync(
+        string projectKey,
+        string flagKey,
+        string environmentKey,
+        UpdateEnvironmentConfigRequest request,
+        CancellationToken ct = default
+    );
+
     /// <summary>Archives a Flag in every Environment. Terminal: its Key is never reused.</summary>
     /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
     /// <exception cref="Domain.Exceptions.FlagNotFoundException">No non-archived Flag has this Key.</exception>

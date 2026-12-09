@@ -50,6 +50,65 @@ public sealed class RolloutParseTests
         result.Errors.ShouldContain(e => e.Contains("'blue'", StringComparison.Ordinal));
     }
 
+    // The errors reach API clients (config 400s, evaluation error messages), so a malformed document
+    // must be described in contract terms, never with the parser's .NET type names (input security model §6).
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("[]")]
+    [InlineData("""{"variation":"on"}""")]
+    [InlineData("""{"type":5}""")]
+    [InlineData("""{"type":"nope","variation":"on"}""")]
+    [InlineData("""{"type":"everyone","variation":null}""")]
+    [InlineData("""{"type":"percentage","variation":"on","otherwise":"off"}""")]
+    [InlineData("""{"type":"percentage","percentage":"x","variation":"on","otherwise":"off"}""")]
+    [InlineData("""{"type":"roles","roles":"admin","variation":"on","otherwise":"off"}""")]
+    public void Parse_WhenMalformed_DescribesTheProblemWithoutDotNetTypeNames(string json)
+    {
+        RolloutParseResult result = Rollout.Parse(json);
+
+        result.IsValid.ShouldBeFalse();
+        string error = result.Errors.ShouldHaveSingleItem();
+        error.ShouldNotContain("Banderas.", Case.Sensitive);
+        error.ShouldNotContain("System.", Case.Sensitive);
+        error.ShouldNotContain("constructor", Case.Insensitive);
+        error.ShouldNotContain("LineNumber", Case.Sensitive);
+    }
+
+    [Theory]
+    [InlineData("""{"variation":"on"}""")]
+    [InlineData("""{"type":5}""")]
+    [InlineData("""{"type":"nope","variation":"on"}""")]
+    public void Parse_WithoutAKnownType_ListsTheRolloutTypes(string json)
+    {
+        string error = Rollout.Parse(json).Errors.ShouldHaveSingleItem();
+
+        error.ShouldContain("'type'", Case.Sensitive);
+        error.ShouldContain("everyone", Case.Sensitive);
+        error.ShouldContain("percentage", Case.Sensitive);
+        error.ShouldContain("roles", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Parse_WhenAFieldIsMissingOrWronglyTyped_NamesTheTypesFields()
+    {
+        string error = Rollout
+            .Parse("""{"type":"percentage","variation":"on","otherwise":"off"}""")
+            .Errors.ShouldHaveSingleItem();
+
+        error.ShouldContain("'percentage' (a number", Case.Sensitive);
+        error.ShouldContain("'otherwise'", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Parse_WhenAFieldHasTheWrongType_GivesItsPath()
+    {
+        string error = Rollout
+            .Parse("""{"type":"percentage","percentage":"x","variation":"on","otherwise":"off"}""")
+            .Errors.ShouldHaveSingleItem();
+
+        error.ShouldContain("$.percentage", Case.Sensitive);
+    }
+
     [Fact]
     public void ToJson_WritesTheContractFieldNamesAndTypeDiscriminator()
     {

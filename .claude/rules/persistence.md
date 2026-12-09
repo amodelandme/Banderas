@@ -13,7 +13,7 @@ paths:
   - `GetByNameReadOnlyAsync` (`AsNoTracking`) for evaluation and GETs;
   - `GetByNameForUpdateAsync` (tracked) for mutation paths that end in `SaveChangesAsync`.
 - Phase 2 flag definitions (`FlagDefinitionRepository`) are read with their configs (`Include`). `KeyExistsAsync` is the one read that includes archived Flags, because a Key is never reused. The unique index `ux_flag_definitions_project_key` on (Project, Key) is plain, not partial, for the same reason.
-- Operations that decide which configs exist (Flag create, Environment create, archive) run inside `IProjectRepository.InProjectLockAsync`: one transaction holding a `FOR NO KEY UPDATE` lock on the Project row. Do the reads they depend on inside the callback, after the lock is held, or two concurrent requests can each miss the other's row (#88).
+- Operations that decide which configs exist (Flag create, Environment create, archive), or check a config against the menu (config update, #89), run inside `IProjectRepository.InProjectLockAsync`: one transaction holding a `FOR NO KEY UPDATE` lock on the Project row. Do the reads they depend on inside the callback, after the lock is held, or two concurrent requests can each miss the other's row (#88).
 - Name uniqueness: check `ExistsAsync` first, and translate a unique-constraint violation into `DuplicateFlagNameException`. The partial unique index is `(Name, Environment) WHERE IsArchived = false`.
 
 ## Mapping

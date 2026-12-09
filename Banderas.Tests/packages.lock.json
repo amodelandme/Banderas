@@ -264,6 +264,7 @@
         "type": "Project",
         "dependencies": {
           "Banderas.Domain": "[1.0.0, )",
+          "Banderas.Evaluation": "[1.0.0, )",
           "FluentValidation": "[12.*, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.5, )"
         }

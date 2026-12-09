@@ -66,3 +66,35 @@ public sealed record EnvironmentConfigResponse(
     string OffVariation,
     JsonElement Rollout
 );
+
+/// <summary>
+/// Replaces a Flag's config in one Environment. Every field is required: a PUT sets the whole config.
+/// Other Environments are never affected.
+/// </summary>
+/// <param name="IsOn">Whether the Flag is on in this Environment. Required.</param>
+/// <param name="OffVariation">
+/// The key of the Variation served while the Flag is off. Must be in the Flag's menu (exact match).
+/// </param>
+/// <param name="Rollout">
+/// How the Flag picks a Variation while it is on: a JSON object with a <c>type</c> and that type's fields.
+/// Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,
+/// never sanitized.
+/// <list type="bullet">
+/// <item><c>{"type":"everyone","variation":"on"}</c>: serves one Variation to everyone.</item>
+/// <item>
+/// <c>{"type":"percentage","percentage":25.5,"variation":"on","otherwise":"off"}</c>: serves
+/// <c>variation</c> to <c>percentage</c>% of users (0–100, at most two decimal places) by their Bucket, and
+/// <c>otherwise</c> to the rest. Needs a user ID at evaluation.
+/// </item>
+/// <item>
+/// <c>{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}</c>: serves <c>variation</c> to
+/// users with any listed role (case-insensitive; at least one role) and <c>otherwise</c> to the rest.
+/// </item>
+/// </list>
+/// </param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record UpdateEnvironmentConfigRequest(
+    bool? IsOn,
+    string? OffVariation,
+    JsonElement Rollout
+);

@@ -36,6 +36,20 @@ public sealed class GlobalExceptionMiddleware
         {
             await _next(context);
         }
+        catch (BanderasValidationException ex) when (ex.Errors.Count > 0)
+        {
+            // Field errors found after loading stored data take the validators' 400 shape.
+            await WriteProblemAsync(
+                context,
+                new ValidationProblemDetails(ex.Errors.ToDictionary(e => e.Key, e => e.Value))
+                {
+                    Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                    Status = ex.StatusCode,
+                    Detail = ex.Message,
+                    Instance = context.Request.Path,
+                }
+            );
+        }
         catch (BanderasException ex)
         {
             await WriteProblemDetailsAsync(
@@ -97,10 +111,18 @@ public sealed class GlobalExceptionMiddleware
             Instance = context.Request.Path,
         };
 
-        context.Response.StatusCode = statusCode;
+        await WriteProblemAsync(context, problem);
+    }
+
+    private static async Task WriteProblemAsync(HttpContext context, ProblemDetails problem)
+    {
+        context.Response.StatusCode = problem.Status!.Value;
         context.Response.ContentType = "application/problem+json";
 
-        await context.Response.WriteAsync(JsonSerializer.Serialize(problem, JsonOptions));
+        // Serialized as its runtime type, so a ValidationProblemDetails keeps its "errors".
+        await context.Response.WriteAsync(
+            JsonSerializer.Serialize(problem, problem.GetType(), JsonOptions)
+        );
     }
 
     private static string GetTitleForStatusCode(int statusCode) =>
