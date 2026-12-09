@@ -22,6 +22,10 @@ builder
         options.JsonSerializerOptions.Converters.Add(
             new System.Text.Json.Serialization.JsonStringEnumConverter()
         );
+
+        // A body the parser rejects gives a generic message under the field's path ("$.salt"). The
+        // parser's own message names internal .NET types (input security model §6).
+        options.AllowInputFormatterExceptionMessages = false;
     });
 
 builder.Services.AddOpenApi(options =>

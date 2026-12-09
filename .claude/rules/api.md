@@ -20,6 +20,11 @@ paths:
   - `AiAnalysisUnavailableException` → 503;
   - anything else → 500 with no internal details.
 - ProblemDetails responses use `application/problem+json`, not `application/json`.
+- Request bodies the JSON parser rejects give a 400 with a generic message under the field's path (`$.salt`). `AllowInputFormatterExceptionMessages` is off because the parser's messages name internal .NET types. Don't turn it back on.
+
+## Request DTOs
+
+- Every `/api/v1` request DTO carries `[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]`: an unknown field is a 400, not silently dropped. This is how server-owned fields like the salt are refused without appearing in the request schema. The old `/api/flags` DTOs stay lenient until #94.
 
 ## Composition root and Azure
 
