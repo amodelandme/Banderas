@@ -106,6 +106,30 @@ public sealed class FlagDefinitionUpdateTests
     }
 
     [Fact]
+    public void Update_RejectedMenu_LeavesTheDefinitionUnchanged()
+    {
+        FlagDefinition flag = Create();
+        IReadOnlyList<Variation> before = flag.Variations;
+        DateTime updatedAt = flag.UpdatedAt;
+
+        Should.Throw<FlagDomainException>(() =>
+            Update(
+                flag,
+                name: "Renamed",
+                variations:
+                [
+                    new("off", VariationKind.Boolean, "false"),
+                    new("one", VariationKind.Number, "1"),
+                ]
+            )
+        );
+
+        flag.Variations.ShouldBe(before);
+        flag.Name.ShouldNotBe("Renamed");
+        flag.UpdatedAt.ShouldBe(updatedAt);
+    }
+
+    [Fact]
     public void Update_RejectsAnArchivedFlag()
     {
         FlagDefinition flag = Create();

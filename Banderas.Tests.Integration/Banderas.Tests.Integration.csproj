@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared with the unit test project so both build Flags the same way (#68). -->
+    <!-- Shared with the unit test project so both use one telemetry test double. -->
     <Compile
       Include="..\Banderas.Tests\Helpers\RecordingTelemetryService.cs"
       Link="Helpers\RecordingTelemetryService.cs"

@@ -18,6 +18,8 @@ namespace Banderas.Tests.Integration;
 public sealed class AiStartupResilienceTests
     : IClassFixture<AiStartupResilienceTests.MissingAzureOpenAiEndpointFactory>
 {
+    private const string ProjectKey = "resilience";
+
     private readonly HttpClient _client;
 
     public AiStartupResilienceTests(MissingAzureOpenAiEndpointFactory factory)
@@ -30,8 +32,6 @@ public sealed class AiStartupResilienceTests
             }
         );
     }
-
-    private const string ProjectKey = "resilience";
 
     [Fact]
     [Trait("Category", "Integration")]

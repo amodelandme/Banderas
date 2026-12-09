@@ -115,7 +115,9 @@ public sealed class FlagDefinitionMetadataValidatorTests
         ValidationResult result = await ValidateAsync(operation, tags: [new string('a', 51)]);
 
         result.IsValid.ShouldBeFalse();
-        result.Errors.ShouldContain(e => e.PropertyName.StartsWith("Tags"));
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Tags", StringComparison.Ordinal)
+        );
     }
 
     [Theory]
@@ -130,7 +132,9 @@ public sealed class FlagDefinitionMetadataValidatorTests
         ValidationResult result = await ValidateAsync(operation, tags: [tag]);
 
         result.IsValid.ShouldBeFalse();
-        result.Errors.ShouldContain(e => e.PropertyName.StartsWith("Tags"));
+        result.Errors.ShouldContain(e =>
+            e.PropertyName.StartsWith("Tags", StringComparison.Ordinal)
+        );
     }
 
     [Theory]

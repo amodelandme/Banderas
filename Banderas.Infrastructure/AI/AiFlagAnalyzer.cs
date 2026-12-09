@@ -19,6 +19,9 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
         PropertyNameCaseInsensitive = true,
     };
 
+    /// <summary>Flag Keys are exact identifiers: the model must copy them, case included.</summary>
+    private static readonly StringComparer FlagKeyComparer = StringComparer.Ordinal;
+
     private static readonly HashSet<string> ValidStatusValues = new(
         StringComparer.OrdinalIgnoreCase
     )
@@ -205,11 +208,11 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
             .Select(a => a.Id)
             .OfType<string>()
             .Where(id => !string.IsNullOrWhiteSpace(id))
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet(FlagKeyComparer);
 
         List<string> missingIds = expectedIds
             .Where(id => !returnedIds.Contains(id))
-            .Distinct(StringComparer.Ordinal)
+            .Distinct(FlagKeyComparer)
             .ToList();
 
         if (missingIds.Count > 0)

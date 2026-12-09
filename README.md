@@ -368,7 +368,7 @@ The exception hierarchy follows the **Open/Closed Principle** — new exception 
 
 ## 🧪 Testing
 
-### Test Suite — 588 Tests
+### Test Suite — 592 Tests
 
 Unit tests live in `Banderas.Tests/` and cover pure logic: the evaluation engine (golden bucketing vectors, rollout parsing, every Reason), the domain entities and value objects, validators, prompt sanitization and AI analysis orchestration.
 
@@ -376,9 +376,9 @@ Integration tests live in `Banderas.Tests.Integration/` and run the HTTP stack a
 
 | Suite | Count | Coverage |
 |-------|------:|----------|
-| Unit | 366 | Engine, bucketing, domain, validators, prompt sanitization, AI analysis |
-| Integration | 222 | API endpoints, ProblemDetails, archived and concurrent edits, seed data, AI health, startup resilience, contract tests, migrations |
-| **Total** | **588** | |
+| Unit | 369 | Engine, bucketing, domain, validators, prompt sanitization, AI analysis |
+| Integration | 223 | API endpoints, ProblemDetails, archived and concurrent edits, seed data, AI health, startup resilience, contract tests, migrations |
+| **Total** | **592** | |
 
 ### A Bug Story Worth Telling
 

@@ -2,7 +2,6 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Banderas.Evaluation;
-using Banderas.Infrastructure.Persistence;
 using Banderas.Infrastructure.Seeding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,12 +21,10 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using IServiceScope scope = factory.Services.CreateScope();
-            BanderasDbContext dbContext =
-                scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
+            using var scope = new Fixtures.RepositoryScope(factory.Services);
 
-            List<string> tables = await dbContext
-                .Database.SqlQueryRaw<string>(
+            List<string> tables = await scope
+                .DbContext.Database.SqlQueryRaw<string>(
                     "SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public'"
                 )
                 .ToListAsync();
