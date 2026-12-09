@@ -31,6 +31,10 @@ Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
   response is the Evaluation Detail. An unknown or archived Key is a 404 with
   `errorCode: FlagNotFound`. User IDs and roles that cleaning would change are rejected (400),
   not cleaned.
+- #90 — update a flag definition on `PUT /api/v1/projects/{project}/flags/{key}`: Name (rename keeps
+  the Key and salt, so no Bucket moves), description, tags and Variations. Removing a Variation a
+  config uses is a 409 that lists each use in `variationsInUse`. Changing the kind while any config
+  is on is a 409.
 
 The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve traffic until
 #94 removes them (expand–contract).
@@ -41,13 +45,11 @@ The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve
 
 Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
 
-1. **#90** — update a flag definition (rename, metadata, Variations). Unblocked; settles the
-   Flag's final shape before the seed.
-2. **#93** — seed demo Flags in the new shape. Unblocked.
-3. **#92** — AI health analysis for one Project. Unblocked.
-4. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; independent, slot it in
+1. **#93** — seed demo Flags in the new shape. Unblocked.
+2. **#92** — AI health analysis for one Project. Unblocked.
+3. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; independent, slot it in
    any time before #94.
-5. Then #94 (remove the old model and routes; blocked by #90, #92 and #93) and #96 (docs and
+4. Then #94 (remove the old model and routes; blocked by #90, #92 and #93) and #96 (docs and
    rules for the new model).
 
 ---
@@ -70,4 +72,5 @@ Ordered by the sub-issues' "blocked by" links. Check them on GitHub before start
 - No caching beyond the in-memory Ruleset planned for Phase 5; no Redis before v1.0
 - No UI work (Phase 8)
 - No AI action that changes a flag (ADR-0009)
-- No flag rename endpoint until the Flag Key lands (ADR-0001)
+- No rename on the old `/api/flags` routes: there `Flag.Name` is still the key. Rename only through
+  `/api/v1` (#90)

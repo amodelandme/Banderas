@@ -12,6 +12,13 @@ public abstract class BanderasException : Exception
     /// </summary>
     public int StatusCode { get; }
 
+    /// <summary>
+    /// Extra members for the ProblemDetails response, by JSON name. Empty unless the error carries data a
+    /// client acts on.
+    /// </summary>
+    public virtual IReadOnlyDictionary<string, object?> ProblemExtensions { get; } =
+        new Dictionary<string, object?>();
+
     protected BanderasException(string message, int statusCode)
         : base(message)
     {

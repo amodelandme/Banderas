@@ -171,6 +171,83 @@ public sealed class FlagDefinition
         config.Replace(isOn, offVariation, rollout);
     }
 
+    /// <summary>
+    /// Replaces the definition: Name, description, tags and Variations. The Key and salt never change, so a
+    /// rename leaves every user's Bucket where it was. Configs are left as they are, so the new menu must
+    /// still hold every Variation key they use.
+    /// </summary>
+    /// <param name="name">Already cleaned by the caller; 1–200 characters.</param>
+    /// <param name="description">Already cleaned by the caller, or <see langword="null"/>.</param>
+    /// <param name="tags">Already cleaned and normalized by the caller.</param>
+    /// <param name="variations">The new menu: 1–20 entries, one kind, unique keys and values.</param>
+    /// <param name="environments">The Project's Environments, to name them in errors.</param>
+    /// <exception cref="BanderasValidationException">The Name is invalid.</exception>
+    /// <exception cref="VariationInUseException">A config uses a Variation key the new menu removes.</exception>
+    /// <exception cref="FlagDomainException">
+    /// The Flag is archived, the menu breaks an invariant, or the kind changes while a config is on.
+    /// </exception>
+    public void UpdateDefinition(
+        string name,
+        string? description,
+        IReadOnlyList<string> tags,
+        IReadOnlyList<Variation> variations,
+        IEnumerable<Environment> environments
+    )
+    {
+        ArgumentNullException.ThrowIfNull(tags);
+        ArgumentNullException.ThrowIfNull(environments);
+        EnsureNotArchived();
+
+        string validName = RequireValidName(name);
+        VariationMenu.EnsureValid(variations);
+
+        Dictionary<Guid, string> environmentKeys = environments.ToDictionary(e => e.Id, e => e.Key);
+        string EnvironmentKey(EnvironmentConfig config) =>
+            environmentKeys.GetValueOrDefault(
+                config.EnvironmentId,
+                config.EnvironmentId.ToString()
+            );
+
+        HashSet<string> keptKeys = new(variations.Select(v => v.Key), StringComparer.Ordinal);
+        List<VariationUsage> inUse =
+        [
+            .. _configs.SelectMany(config =>
+                config
+                    .UsedVariations()
+                    .Where(use => !keptKeys.Contains(use.Variation))
+                    .Select(use => new VariationUsage(
+                        EnvironmentKey(config),
+                        use.Field,
+                        use.Variation
+                    ))
+            ),
+        ];
+        if (inUse.Count > 0)
+        {
+            throw new VariationInUseException(Key, inUse);
+        }
+
+        // Code reading the Flag as one type must not suddenly get another while it is served.
+        if (variations[0].Kind != Variations[0].Kind)
+        {
+            List<string> onIn = [.. _configs.Where(c => c.IsOn).Select(EnvironmentKey)];
+            if (onIn.Count > 0)
+            {
+                throw new FlagDomainException(
+                    $"Flag '{Key}' can't change its Variations from {Variations[0].Kind} to "
+                        + $"{variations[0].Kind} while it is on in: {string.Join(", ", onIn)}. "
+                        + "Turn it off there first."
+                );
+            }
+        }
+
+        Name = validName;
+        Description = description;
+        Tags = [.. tags];
+        Variations = [.. variations];
+        UpdatedAt = DateTime.UtcNow;
+    }
+
     /// <summary>Retires the Flag in every Environment. Terminal: the Key stays taken.</summary>
     /// <exception cref="FlagDomainException">The Flag is already archived.</exception>
     public void Archive()

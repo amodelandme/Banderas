@@ -53,7 +53,13 @@ public sealed class GlobalExceptionMiddleware
         }
         catch (BanderasException ex)
         {
-            await WriteProblemDetailsAsync(context, statusCode: ex.StatusCode, detail: ex.Message);
+            ProblemDetails problem = ProblemResponses.Create(context, ex.StatusCode, ex.Message);
+            foreach ((string name, object? value) in ex.ProblemExtensions)
+            {
+                problem.Extensions[name] = value;
+            }
+
+            await WriteProblemAsync(context, problem);
         }
         catch (AiAnalysisUnavailableException ex)
         {

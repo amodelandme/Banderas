@@ -98,3 +98,30 @@ public sealed record UpdateEnvironmentConfigRequest(
     string? OffVariation,
     JsonElement Rollout
 );
+
+/// <summary>
+/// Updates a Flag's definition: Name, description, tags and Variations. The Key and salt never change, so a
+/// rename doesn't move any user to another Bucket. Configs aren't changed: the new menu must keep every
+/// Variation key a config uses.
+/// </summary>
+/// <param name="Name">Display Name, 1–200 characters. Required.</param>
+/// <param name="Description">
+/// At most 500 characters. <see langword="null"/> or absent leaves it unchanged; an empty string removes it.
+/// </param>
+/// <param name="Tags">
+/// The new tag set, replacing the old one: at most 20, each at most 50 characters matching
+/// <c>^[a-z0-9\-_]+$</c> after normalization. <see langword="null"/> or absent leaves the tags unchanged;
+/// an empty list removes them.
+/// </param>
+/// <param name="Variations">
+/// The new ordered menu: 1–20 entries of one kind, with unique keys and values. <see langword="null"/> or
+/// absent leaves it unchanged. Removing a key that a config uses (as its Off Variation or in its rollout) is
+/// a 409 listing each use, and so is changing the kind while the Flag is on in any Environment.
+/// </param>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+public sealed record UpdateFlagDefinitionRequest(
+    string Name,
+    string? Description = null,
+    IReadOnlyList<string>? Tags = null,
+    IReadOnlyList<VariationRequest>? Variations = null
+);

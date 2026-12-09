@@ -69,6 +69,27 @@ public interface IFlagManagementService
         CancellationToken ct = default
     );
 
+    /// <summary>
+    /// Updates a Flag's definition: Name, description, tags and Variations. A <see langword="null"/>
+    /// description, tag list or menu leaves it unchanged. The Key and salt never change. The request has
+    /// passed its validator.
+    /// </summary>
+    /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="Domain.Exceptions.FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
+    /// <exception cref="Domain.Exceptions.VariationInUseException">
+    /// A config uses a Variation key the new menu removes.
+    /// </exception>
+    /// <exception cref="Domain.Exceptions.FlagDomainException">
+    /// The Flag is archived, or the Variations' kind changes while the Flag is on in an Environment.
+    /// </exception>
+    /// <exception cref="Domain.Exceptions.FlagConcurrencyException">The Flag changed concurrently.</exception>
+    Task UpdateFlagAsync(
+        string projectKey,
+        string flagKey,
+        UpdateFlagDefinitionRequest request,
+        CancellationToken ct = default
+    );
+
     /// <summary>A Flag's config in one Environment.</summary>
     /// <exception cref="Domain.Exceptions.ProjectNotFoundException">No Project has this key.</exception>
     /// <exception cref="Domain.Exceptions.EnvironmentNotFoundException">The Project has no Environment with this key.</exception>

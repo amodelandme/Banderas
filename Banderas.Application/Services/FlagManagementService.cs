@@ -185,6 +185,50 @@ public sealed class FlagManagementService : IFlagManagementService
         return ToResponse(flag, environments);
     }
 
+    public async Task UpdateFlagAsync(
+        string projectKey,
+        string flagKey,
+        UpdateFlagDefinitionRequest request,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Project project = await RequireProjectAsync(projectKey, ct);
+
+        // Under the Project lock, because the Variation-in-use check reads the configs while writing only the
+        // definition: a config update committed in between could otherwise start using a removed Variation.
+        await _projects.InProjectLockAsync(
+            project.Id,
+            async () =>
+            {
+                FlagDefinition flag =
+                    await _flags.GetByKeyForUpdateAsync(project.Id, flagKey, ct)
+                    ?? throw await MissingFlagAsync(project, flagKey, ct);
+                IReadOnlyList<Environment> environments = await _projects.GetEnvironmentsAsync(
+                    project.Id,
+                    ct
+                );
+
+                // Null means no change for description, tags and Variations.
+                flag.UpdateDefinition(
+                    Clean(request.Name),
+                    request.Description is null
+                        ? flag.Description
+                        : CleanDescription(request.Description),
+                    request.Tags is null ? flag.Tags : NormalizeTags(request.Tags),
+                    request.Variations is null
+                        ? flag.Variations
+                        : [.. request.Variations.Select(v => v.ToDomain())],
+                    environments
+                );
+                await _flags.SaveChangesAsync(ct);
+                return true;
+            },
+            ct
+        );
+    }
+
     public async Task ArchiveFlagAsync(
         string projectKey,
         string flagKey,
