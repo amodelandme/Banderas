@@ -1,17 +1,13 @@
 # CLAUDE.md — Banderas
 
-<!-- Root file = facts needed in EVERY session. Rules for one project live in
-     .claude/rules/ (path-scoped, load only when matching files are touched).
-     Multi-step procedures belong in skills. Keep this file under ~60 lines. -->
-
-Banderas is an Azure-native, .NET-first feature flag service (ASP.NET Core on .NET 10, EF Core + Postgres, Semantic Kernel + Azure OpenAI for AI health analysis). Clean Architecture, six projects:
+Banderas is an Azure-native, .NET-first feature flag service (ASP.NET Core on .NET 10, EF Core + Postgres, Semantic Kernel + Azure OpenAI for AI Health Analysis). Hybrid vertical slices (ADR-0010), five projects:
 
 | Project | Holds |
 |---|---|
-| `Banderas.Domain` | `Flag` entity, value objects, enums, repository/strategy interfaces, exception hierarchy |
-| `Banderas.Evaluation` | Shared evaluation engine (ADR-0005), BCL only, no project references: frozen `Bucketing` (ADR-0006) |
+| `Banderas.Domain` | `Project`, `Environment`, `FlagDefinition` (owns its `EnvironmentConfig`s), value objects (`FlagKey`, `FlagName`, `FlagSalt`, `ScopeKey`, `VariationMenu`…), exception hierarchy. References nothing |
+| `Banderas.Evaluation` | The shared evaluation engine (ADR-0005): `Evaluator`, `Ruleset`, `Rollout`, frozen `Bucketing` (ADR-0006). BCL only, references nothing; ships inside customers' apps in Phase 5 |
 | `Banderas.Api` | Feature folders (`Features/<X>/`: controller, service, DTOs, validators), `Shared/`, persistence (`Infrastructure/Persistence`: DbContext, repositories, migrations, seeding) and HTTP plumbing (`Infrastructure/Http`), composition root. Layout: ADR-0010 |
-| `Banderas.Tests` / `Banderas.Tests.Integration` | xUnit unit tests / HTTP tests on Testcontainers Postgres |
+| `Banderas.Tests` / `Banderas.Tests.Integration` | xUnit unit tests (engine, domain, validators, architecture tests) / HTTP tests on Testcontainers Postgres |
 
 ## Commands
 
@@ -39,15 +35,16 @@ Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --pr
 
 ## Always-true rules
 
-Dependency direction is Api → Application → Domain ← Infrastructure. Request path: Controller → `IBanderasService` → `FeatureEvaluator` → `IRolloutStrategy`, with `IBanderasRepository` for persistence. `/api/v1` evaluation: `FlagEvaluationController` → `IFlagEvaluationService` → Ruleset → `Banderas.Evaluation` engine. Reasons: `Docs/architecture.md`.
+Dependency direction: `Banderas.Api` → `Banderas.Domain` and `Banderas.Api` → `Banderas.Evaluation`; Domain and Evaluation reference nothing, not even each other. Inside `Banderas.Api`, no feature folder references another, and only `Infrastructure/Persistence` touches `BanderasDbContext` (architecture tests in `Banderas.Tests/Architecture`). Request path: controller → feature service (`ProjectService`, `FlagService`, `FlagConfigService`, `FlagEvaluationService`, `FlagHealthService`) → `ProjectRepository` / `FlagDefinitionRepository`. Evaluation: `FlagEvaluationService` builds a `Ruleset` and calls `Evaluator.Evaluate`. Reasons: `Docs/architecture.md`.
 
-- **DTO boundary.** `Flag` never appears in an `IBanderasService` signature. `FeatureEvaluationContext` is the one ratified exception.
-- **Fail closed.** Bad or missing strategy config evaluates to `false`. (From Phase 2, ADR-0005: it gives reason Error with no value, and the caller serves its own default value; the API has no `defaultValue` field.)
-- **Sanitization.** Only through `InputSanitizer.Clean()` / `CleanCollection()`, never inline. Non-HTTP input surfaces (seeds, CLI, jobs) call it themselves. AI-bound text also goes through `IPromptSanitizer`. Never sanitize `StrategyConfig` JSON.
-- **Naming.** Until Phase 2 adds an immutable `Key` (ADR-0001), `Flag.Name` is both display label and programmatic key, so don't add a rename endpoint.
+- **DTO boundary.** No Domain entity appears in a controller signature or a service's public signature: services take request DTOs or route keys and return response DTOs. `FlagEvaluationService` takes the engine's `EvaluationContext`, which is engine input, not an entity.
+- **Fail closed.** A broken or missing config evaluates to Reason Error with an error code and no Variation and no value; the caller serves its own Default Value (the API has no `defaultValue` field). The engine never throws for bad data.
+- **Sanitization.** Through `InputSanitizer.Clean()` / `CleanCollection()` only, never inline. Names, descriptions, tags and new keys are cleaned and validated on the cleaned value. Evaluation inputs (user ID, roles) are rejected (400) when cleaning would change them, and reach the engine unchanged. Non-HTTP input surfaces (seeds, CLI, jobs) call it themselves. AI-bound text also goes through `IPromptSanitizer`. Never sanitize rollout JSON or Variation keys that refer to the menu.
+- **Naming.** The Flag Key is the permanent programmatic identity: immutable, unique per Project, never reused after archiving, and an input to bucketing. The Flag Name is free display text, and renaming it (`PUT …/flags/{key}`) moves no Bucket.
+- **Bucketing is frozen** (ADR-0006). Any change to `Bucketing` needs a new ADR and a versioned scheme; the golden vectors in `Banderas.Tests/EvaluationEngine` must keep passing.
 - **Regex.** Prefer `[GeneratedRegex]` over `new Regex(...)`.
 - **`var`.** Only when the type is apparent from a `new` expression. Factory and validator calls get explicit types (IDE0008, fails CI).
-- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no auth, targeting, SDK endpoints, Redis or UI yet).
+- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no auth, targeting, SDK or Ruleset endpoints, Redis or UI yet).
 
 ## Gotcha
 

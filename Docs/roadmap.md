@@ -46,7 +46,7 @@ The plan was re-sequenced after the December 2026 architecture review. Decisions
 | 0 | Foundation | ✅ Complete |
 | 1 | MVP Completion | ✅ Complete |
 | 1.5 | Azure Foundation + AI Integration | ✅ Complete |
-| 2 | Model Reset & Shared Evaluation Engine | 🚧 In progress |
+| 2 | Model Reset & Shared Evaluation Engine | ✅ Complete |
 | 3 | Two Security Planes | Planned |
 | 4 | Targeting | Planned |
 | 5 | Delivery to Apps (SDK) | ⭐ Key milestone |
@@ -79,12 +79,12 @@ The plan was re-sequenced after the December 2026 architecture review. Decisions
 
 ---
 
-## 🧪 Phase 2 — Model Reset & Shared Evaluation Engine
+## ✅ Phase 2 — Model Reset & Shared Evaluation Engine
 
 The one API break: every model and contract change lands here, before anyone depends on the
 API.
 
-**Shipped so far:**
+**Shipped before the spec (#84):**
 - AI response semantic validation;
 - archived state made terminal (PR #59);
 - `IsSeeded` moved out of the domain;
@@ -96,24 +96,30 @@ API.
 - the `Variation` value object (definition layer).
 
 **Before the model work:**
-* [ ] Migrate FluentAssertions to Shouldly (#78)
-* [ ] Cleanup: telemetry strategy label for disabled evaluations, `[GeneratedRegex]` in
+* [x] Migrate FluentAssertions to Shouldly (#78)
+* [x] Cleanup: telemetry strategy label for disabled evaluations, `[GeneratedRegex]` in
       `Variation` and `CreateFlagRequestValidator`, stale converter comment, README phase
       and contract-test lines, one solution file
 
-**Model and engine:**
-* [ ] Projects and Environments as data; remove `EnvironmentType` (ADR-0002)
-* [ ] `FlagDefinition` / `FlagEnvironmentConfig` split, with the immutable Flag Key, archive on
-      the definition, and keys never reused (ADR-0001). Migration resets and reseeds
-* [ ] `Banderas.Evaluation` engine returning an Evaluation Detail (variation, value, reason);
-      off variation when disabled, reason Error on bad config (ADR-0005)
-* [ ] Frozen bucketing: Key + salt, specified byte order, 10,000 buckets, golden test
-      vectors (ADR-0006)
-* [ ] Rollouts stored as one self-describing `jsonb` document, parsed into typed records
-* [ ] Split `IBanderasService` into management, evaluation and health services
-* [ ] `/api/v1/projects/{project}/...` routes; contract tests rewritten
-* [ ] Environment-specific edge-case tests
-* [ ] Mutation-testing baseline (Stryker.NET) on the engine
+**Model and engine** (spec #84, sub-issues #85–#96):
+* [x] Projects and Environments as data; remove `EnvironmentType` (ADR-0002) — #87
+* [x] `FlagDefinition` / `EnvironmentConfig` split, with the immutable Flag Key, archive on
+      the definition, and keys never reused (ADR-0001). Migrations expand, then drop the old
+      table; the seeder repopulates — #88, #90, #93, #94
+* [x] `Banderas.Evaluation` engine returning an Evaluation Detail (variation, value, reason);
+      off variation when disabled, reason Error on bad config (ADR-0005) — #86
+* [x] Frozen bucketing: Key + salt, specified byte order, 10,000 buckets, golden test
+      vectors (ADR-0006) — #85
+* [x] Rollouts stored as one self-describing `jsonb` document, parsed into typed records — #89
+* [x] Split `IBanderasService` into management, evaluation and health services — #89–#92,
+      then concrete per-feature services after the restructure (ADR-0010, #111)
+* [x] `/api/v1/projects/{project}/...` routes; contract tests rewritten — #87–#92, #94
+* [x] Environment-specific edge-case tests — #91
+* [x] Mutation-testing baseline (Stryker.NET) on the engine — #95
+* [x] Docs and agent rules for the new model — #96
+
+**Also shipped:** the restructure from five Clean Architecture projects to hybrid vertical
+slices with architecture tests (ADR-0010, #111–#113).
 
 **Done when:** evaluation returns a variation and a reason, the API break has shipped, and a
 mutation score is recorded.

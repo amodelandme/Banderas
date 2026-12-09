@@ -1,240 +1,256 @@
 # Architecture — Banderas
 
 > Why the system is shaped the way it is. The enforceable rules are summarized in
-> `CLAUDE.md`. Diagrams live in `Docs/c4/`; the threat model is in
+> `CLAUDE.md` and `.claude/rules/`. Diagrams live in `Docs/c4/`; the threat model is in
 > `Docs/Security/adr-input-security-model-v1.1.md`. Product vision: `Docs/roadmap.md`.
 > Numbered decisions: `Docs/Decisions/adr/`. Domain terms: `GLOSSARY.md`.
 >
-> This file describes the system as built. Phase 2 reshapes much of it; see "Planned
-> evolution" below.
+> This file describes the system as built at the end of Phase 2. What comes next is under
+> "Planned evolution".
 
 ---
 
 ## Overview
 
-Banderas evaluates feature flags deterministically, per environment, through pluggable
-rollout strategies. It follows Clean Architecture with one-way dependencies:
+Banderas stores Flags per **Project**, configures them per **Environment**, and evaluates them
+with a shared engine that the coming SDK will run too. The code is laid out as hybrid vertical
+slices (ADR-0010): two small projects that protect a real boundary, and one API project
+organised by feature.
 
 ```text
-Banderas.Api ──▶ Banderas.Application ──▶ Banderas.Domain ◀── Banderas.Infrastructure
+                    ┌───────────────────────── Banderas.Api ─────────────────────────┐
+                    │ Features/Projects   Features/Flags   Features/RemoteEvaluation │
+                    │ Features/HealthAnalysis                Shared/                 │
+                    │ Infrastructure/Http      Infrastructure/Persistence ──▶ Postgres│
+                    └───────────────┬───────────────────────────────┬────────────────┘
+                                    ▼                               ▼
+                         Banderas.Domain                  Banderas.Evaluation
+                  entities, value objects,          engine: Ruleset → Evaluation Detail
+                  exceptions. No references.        BCL only. No references. Ships in the SDK.
 ```
 
-The old `/api/evaluate` path (left) stays until #94 removes it. `/api/v1` evaluation (right) runs the
-shared engine.
+- `Banderas.Domain` keeps entities free of EF Core and ASP.NET, and the compiler guards it.
+- `Banderas.Evaluation` references nothing, not even Domain, because it will run inside
+  customers' apps (ADR-0005). `EngineDependencyTests` checks both the assembly and the project
+  file.
+- Inside `Banderas.Api`, the boundaries are architecture tests (ArchUnitNET, in
+  `Banderas.Tests/Architecture`): no feature folder references another, only
+  `Infrastructure/Persistence` uses `BanderasDbContext`, and no endpoint returns a Domain type.
+
+One request, end to end:
 
 ```text
 [ Client ]
-    ↓  HTTP
-[ API — controllers, validation, ProblemDetails middleware ]   DTOs only
+    ↓  HTTP  /api/v1/projects/...
+[ Infrastructure/Http — GlobalExceptionMiddleware, RouteParameterGuard, OpenAPI ]
     ↓
-[ Application — IBanderasService ]   [ Application — IFlagEvaluationService ]   DTO ↔ domain mapping
-    ↓                  ↘                   ↓ builds a Ruleset
-[ FeatureEvaluator ]  [ IAiFlagAnalyzer ]  [ Banderas.Evaluation — Evaluator ]   shared with the SDK
-  → IRolloutStrategy    → Azure OpenAI
-    ↓                                      ↓
-[ IBanderasRepository / IProjectRepository / IFlagDefinitionRepository → EF Core → Postgres ]
+[ Features/<X> — controller → validator → service ]          DTOs in, DTOs out
+    ↓                         ↓                      ↓
+[ ProjectRepository /     [ Evaluator (engine) ]   [ IAiFlagAnalyzer → Azure OpenAI ]
+  FlagDefinitionRepository ]
+    ↓  EF Core + Npgsql
+[ Postgres ]
 ```
 
 ---
 
-## Layers
+## Domain (`Banderas.Domain`)
 
-### API (`Banderas.Api`)
+```text
+Project (key, name) ──1:n── Environment (key, name, isProduction)
+   │
+   └──1:n── FlagDefinition (Flag Key, Name, description, tags, Variations, salt, archived)
+                 │
+                 └──1:n── EnvironmentConfig (one per Environment: isOn, Off Variation, rollout JSON)
+```
 
-- Thin controllers: `BanderasController` (`/api/flags` CRUD plus `POST /api/flags/health`)
-  and `EvaluationController` (`POST /api/evaluate`, removed in #94), plus the `/api/v1` controllers,
-  among them `FlagEvaluationController`
-  (`POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate`). No business
-  logic and no domain knowledge.
-- Mutating actions call `IValidator<T>.ValidateAsync()` manually at the top. An invalid
-  request returns `400 ValidationProblemDetails` before any service code runs.
-- `RouteParameterGuard` applies an allowlist to `{name}` route parameters.
+- **Project and Environment** (ADR-0002). Each has an immutable lowercase key (`ScopeKey`,
+  `^[a-z0-9][a-z0-9-]{0,49}$`) and a display name. A Project key is unique in the installation,
+  an Environment key within its Project. `IsProduction` is stored and returned only; Phase 3
+  permissions will read it. A fresh install has Project `default` with `development`,
+  `staging` and `production`.
+- **`FlagDefinition`** is the aggregate root (ADR-0001). The **Flag Key**
+  (`^[a-z0-9][a-z0-9._-]{0,99}$`) is immutable, unique per Project and never reused, even after
+  archiving. The **Flag Name** is free display text (1–200 characters) and can change at any
+  time. The **salt** is 16 random bytes, stored as 32 hex characters, generated by the server
+  and never accepted in a request.
+- **`EnvironmentConfig`** holds a Flag's state in one Environment. Configs are created
+  eagerly: creating a Flag adds one in every Environment, creating an Environment adds one for
+  every non-archived Flag. A new config is off, serves the first Variation, and has an
+  `everyone` rollout serving it, so the first Variation in the menu is every new config's Off
+  Variation: operators put their "off" value first.
+- **Mutations are named by concern:** `UpdateDefinition` (Name, description, tags, Variations),
+  `Configure` (one Environment's config), `AddDefaultConfig`, `Archive`. Each guards against an
+  Archived Flag (`FlagDomainException`, 409). Archiving is terminal and retires the Flag in every
+  Environment.
+- **Menu edits are checked against the configs.** Removing a Variation any config uses is a
+  `VariationInUseException` (409) that lists each use; changing the Variations' kind while any
+  config is on is a 409.
+- **Concurrency:** both the definition and each config carry `Version` (Postgres `xmin`). A
+  conflict raises `FlagConcurrencyException` (409). `UpdatedAt` tracks the definition only.
+- **Exceptions** extend `BanderasException`, which carries the status code and optional
+  ProblemDetails extensions.
+- **Principle:** the domain is never in an invalid state.
+
+---
+
+## Evaluation engine (`Banderas.Evaluation`)
+
+The one implementation of rollout logic, for the server now and the SDK in Phase 5
+(ADR-0005).
+
+```text
+Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
+  1. Key not in Ruleset            → Error / FlagNotFound      (archived Flags are never in one)
+  2. Off Variation not in menu     → Error / ParseError        (checked whether on or off)
+  3. Flag off                      → Off Variation, Disabled
+  4. Rollout invalid / bad Variation, or percentage without salt → Error / ParseError
+  5. Percentage rollout, no userId → Error / TargetingKeyMissing
+  6. Rollout decides:  everyone → Default
+                       percentage → Split (both sides)
+                       roles → Targeting Match / Default
+  ⇒ EvaluationDetail { flagKey, variationKey?, value?, reason, errorCode?, errorMessage? }
+```
+
+- **Never throws for bad data.** Every input, including a missing Key or a broken config,
+  gives an Evaluation Detail. On Reason Error there is no Variation and no value: the caller
+  serves its own **Default Value**. Reasons and error codes match OpenFeature (ADR-0004).
+- **Rollouts are data.** Each config's rollout is one self-describing JSON document with a
+  `type` discriminator (`everyone`, `percentage`, `roles`), read into typed records by
+  System.Text.Json polymorphism. `Rollout.Parse` reports every error, and `Rollout.ToJson()`
+  is the canonical stored form. New behaviour arrives as new rule data in the Ruleset, never
+  as server-only plug-ins, so the SDK can evaluate everything the server can.
+- **Inputs are used exactly as given.** The engine never trims or cleans the user ID or roles.
+  Role matching is case-insensitive.
+- **Frozen bucketing** (ADR-0006). `Bucketing.GetBucket(flagKey, salt, userId)`: SHA-256 of the
+  UTF-8 bytes of `{flagKey}:{salt}:{userId}`, bytes 0–3 read big-endian, modulo 10,000. A user
+  is included when `bucket < percentage × 100` (a `decimal`, so `0.29%` is exact). The
+  Environment and the Flag Name aren't inputs, so a user has the same Bucket in every
+  Environment and a rename moves nobody. The golden vectors and the formula for SDK authors
+  are in `Banderas.Tests/EvaluationEngine/` (`bucketing-golden-vectors.json`,
+  `bucketing-formula.md`).
+- **Mutation-tested.** Stryker.NET runs on demand; the baseline is in `Docs/current-state.md`.
+
+---
+
+## API (`Banderas.Api`)
+
+### Feature folders
+
+| Feature | Routes under `/api/v1/projects` | Service | Notes |
+|---|---|---|---|
+| `Projects` | `POST /`, `GET /`, `GET /{project}`, `POST`/`GET /{project}/environments` | `ProjectService` | Environment create adds a config for every non-archived Flag |
+| `Flags` | `POST`/`GET /{project}/flags`, `GET`/`PUT`/`DELETE /{project}/flags/{key}`, `GET`/`PUT /{project}/flags/{key}/environments/{environment}` | `FlagService`, `FlagConfigService` | `DELETE` archives |
+| `RemoteEvaluation` | `POST /{project}/environments/{environment}/flags/{key}/evaluate` | `FlagEvaluationService` | Telemetry (`ITelemetryService`) lives here |
+| `HealthAnalysis` | `POST /{project}/health-analysis` | `FlagHealthService` | Azure OpenAI analyzer lives here |
+
+- A class one feature uses lives in its folder; a class two features use lives in `Shared/`
+  (today `InputSanitizer` and `VariationResponse`). Each feature registers itself with one
+  `Add…Feature()` method.
+- **Interfaces earn their place** (ADR-0010). Services and repositories are concrete classes.
+  `IAiFlagAnalyzer` and `ITelemetryService` have two implementations each; `IPromptSanitizer`
+  is a test seam that proves every operator-written field is sanitized.
+- **DTO boundary.** Services take route keys and request DTOs and return response DTOs; the
+  evaluation service also takes the engine's `EvaluationContext`. Entities are mapped inside
+  the services and never reach a controller.
+
+### HTTP plumbing (`Infrastructure/Http`)
+
+- Thin controllers. Mutating actions call `IValidator<T>.ValidateAsync()` manually at the top:
+  an invalid request returns `400 ValidationProblemDetails` before any service code runs.
+- `RouteParameterGuard` checks `{project}`, `{environment}` and `{key}` against their key
+  patterns (400).
 - `GlobalExceptionMiddleware` maps exceptions to RFC 9457 ProblemDetails
-  (`application/problem+json`):
-  - `BanderasException` subtypes go to 400, 404 or 409;
-  - `AiAnalysisUnavailableException` goes to 503;
-  - anything else goes to 500 with no internal details.
-- `ProblemResponses` builds every error ProblemDetails, so the middleware and a controller that
-  answers an error itself (the evaluate 404 with its `errorCode` extension) share one shape.
-- OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`.
+  (`application/problem+json`): `BanderasException` subtypes to their status code with their
+  extensions (such as `variationsInUse`), `AiAnalysisUnavailableException` to 503, anything
+  else to 500 with no internal details. `ProblemResponses` builds every error body, so the
+  evaluate 404 (`errorCode: FlagNotFound`) has the same shape.
+- Request DTOs reject unknown fields (`JsonUnmappedMemberHandling.Disallow`), so a `salt` or a
+  `defaultValue` is a 400. Parser errors give a generic message under the field's path.
+- OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`. Transformers document
+  enums as strings and the `Rollout` schema as a `oneOf` on `type`.
 
-### Validation + sanitization (`Banderas.Application/Validators`)
+### Validation and sanitization
 
-- **Request validators:** `CreateFlagRequestValidator`, `UpdateFlagRequestValidator`,
-  `EvaluationRequestValidator` and `FlagHealthRequestValidator`.
-- **Shared rule sets:**
-  - `StrategyConfigRules` delegates to `StrategyConfigFactory`;
-  - `VariationMenuRules` checks the variation menu invariants.
-- **Strategy config validators:** one `IStrategyConfigValidator` per strategy (None,
-  Percentage, RoleBased).
-- **`InputSanitizer`** is the single source of truth for string cleanup. It trims and strips
-  ASCII control characters below 0x20, except tab.
+**Two input models.**
 
-**Two input models.** Most inputs are cleaned twice (below). Evaluation inputs on `/api/v1` are
-**rejected, never cleaned**: `EvaluateFlagRequestValidator` returns 400 for a user ID or role that
-`InputSanitizer.Clean()` would change, and the engine gets the exact value. The SDK runs the same
-engine with no server to clean its input, so silent cleaning on the server would bucket a user
-differently there and in the SDK (input security model, Phase 2 amendment).
+```text
+Names, descriptions, tags, new keys:   validator checks Clean(value) ─▶ service cleans again ─▶ stored
+User ID, roles (evaluate):             validator: Clean(value) != value ─▶ 400   else ─▶ engine, unchanged
+Rollout JSON, menu Variation keys:     validated, never cleaned
+```
 
-**Why sanitize in two places (everything else).** FluentValidation v12 removed `.Transform()`, so validators
-clean values inside `Must()` lambdas. That validates the cleaned value but doesn't change the
-DTO. Without a second pass in the service, `" Admin "` would pass validation but reach
-`RoleStrategy` unchanged, and the `HashSet` lookup would fail. Users who should get the
-feature would silently be denied. So `BanderasService` cleans values again before persisting
-(and before evaluating on the old `/api/evaluate`). Both places call the same helper. The cost is negligible: O(n) work with
-no I/O.
-
-**What sanitization does not cover:**
-- **AI prompts:** these have their own layer, `IPromptSanitizer`.
-- **Non-HTTP input surfaces** (seeds, CLI, jobs): each must call `InputSanitizer` itself.
-- **`StrategyConfig` JSON:** never sanitized. It is stored verbatim, and only its length and
-  structure are validated.
-
-**Environment validity is guarded in the service on purpose.** Every service method that
-takes an `EnvironmentType` calls `EnvironmentRules.RequireValid()`, which rejects the
-`None = 0` sentinel. On the evaluation path, the `FeatureEvaluationContext` constructor
-enforces the same rule.
-- GET endpoints bind the environment from the query string with no validator, so this guard
-  is the only enforcement there.
-- The request DTO validators also carry a `NotEqual(None)` rule as defense in depth.
-
-This is a deliberate exception to "validate at the boundary". The check is one line, and
-putting it in the service means any future non-HTTP caller gets it automatically.
+- **Cleaned twice.** FluentValidation v12 removed `.Transform()`, so validators clean values
+  inside `Must()` lambdas. That validates the cleaned value but doesn't change the DTO, so the
+  service cleans again before persisting. Both call `InputSanitizer`, which trims and strips
+  ASCII control characters below 0x20 except tab.
+- **Rejected, never cleaned.** The SDK runs the same engine with no server to clean its input.
+  If the server cleaned `" user-123 "` silently, the same user could land in different Buckets
+  on the server and in the SDK. A 400 makes the caller fix the value once, everywhere.
+- **Never cleaned.** The rollout is validated with the engine (`Rollout.Parse`, plus
+  `RolloutRules` for unknown fields and the 2,000-character cap) and stored as
+  `Rollout.ToJson()`. Variation keys that refer to the menu must match it exactly.
+- **Non-HTTP surfaces** (the seeder, future CLI or jobs) call `InputSanitizer` themselves.
+  **AI prompts** have their own layer, `IPromptSanitizer`.
 
 **Input limits:**
 
 | Field | Limit |
 |---|---|
-| `Name` | 100 chars, `^[a-zA-Z0-9\-_]+$` |
-| `StrategyConfig` | 2,000 chars |
-| `Description` | 500 chars |
-| `Tags` | 20 entries × 50 chars, `^[a-z0-9\-_]+$` after lowercasing |
-| `UserId` | 256 chars |
-| `UserRoles` | 50 entries × 100 chars |
-| Variations | 1–20 per flag; key `^[a-z0-9\-_]+$` ≤ 50 chars; value ≤ 2,000 chars |
+| Project / Environment key | `^[a-z0-9][a-z0-9-]{0,49}$`, immutable |
+| Project / Environment name, Flag Name | 1–200 chars |
+| Flag Key | `^[a-z0-9][a-z0-9._-]{0,99}$`, immutable, never reused |
+| Description | 500 chars |
+| Tags | 20 entries × 50 chars, `^[a-z0-9\-_]+$` after lowercasing |
+| Variations | 1–20 per Flag, one kind; key `^[a-z0-9\-_]+$` ≤ 50 chars; value ≤ 2,000 chars |
+| Rollout | 2,000 chars of JSON; percentage 0–100 with at most two decimals; roles non-empty |
+| `userId` | 256 chars, optional |
+| `roles` | 50 entries × 1–100 chars, optional |
 
-### Application (`IBanderasService`)
+### Persistence (`Infrastructure/Persistence`)
 
-- Orchestrates the use cases: CRUD, evaluation and AI health analysis. It works with the
-  repository, the evaluator, telemetry and the AI analyzer.
-- **Boundary rule:** `IBanderasService` speaks only in DTOs.
-  - `Flag` is constructed, mutated and mapped (`FlagMappings.ToResponse()`) inside
-    `BanderasService`, and never leaves it.
-  - The one ratified exception is `IsEnabledAsync(flagName, FeatureEvaluationContext)`. The
-    context is an immutable domain value object, not an entity.
-- Rebuilds `FeatureEvaluationContext` from sanitized values before evaluating, so hashing
-  and role lookups stay consistent.
-- Checks `Flag.IsEnabled` before calling the evaluator. The evaluator doesn't check this
-  itself (see below).
+- **Repositories without interfaces:** `ProjectRepository` and `FlagDefinitionRepository` over
+  EF Core + Npgsql. Only parameterized queries are allowed. They hold the rules every caller
+  needs:
+  - reads skip Archived Flags, except `KeyExistsAsync`, so archived Keys stay taken;
+  - read-only (`AsNoTracking`) and `…ForUpdate` (tracked) loads are separate methods;
+  - "find or throw" lookups (`GetRequiredAsync`, `GetRequiredEnvironmentAsync`,
+    `GetRequiredForUpdateAsync`) give 404, or 409 for a change to an Archived Flag;
+  - `SaveChangesAsync` translates a unique violation (23505) into the duplicate-key exceptions
+    and a concurrency conflict into `FlagConcurrencyException`.
+- **The Project lock.** Flag create, Environment create, archive, definition update, config
+  update and seeding run in `InProjectLockAsync`: one transaction that first takes
+  `SELECT … FOR NO KEY UPDATE` on the Project row, then does its reads. Without it, a Flag and
+  an Environment created at the same moment could each miss the other's row and leave a pair
+  with no config, or a config update could start using a Variation a concurrent definition
+  update removes.
+- **Schema:** `projects`, `environments`, `flag_definitions`, `environment_configs`. Unique
+  indexes on the Project key, (Project, Environment key), (Project, Flag Key) and
+  (Flag, Environment). The Flag Key index is plain, not partial, so it includes archived rows.
+  Enums are strings; tags, Variations and the rollout are `jsonb`.
+- **Migrations preserve data** (expand–contract). Phase 2 added the new tables next to the old
+  `flags` table, ran both models side by side while `/api/v1` was built, then dropped `flags`
+  (`DropOldFlagsTable`).
+- **Seeding.** `DefaultProjectSeeding` creates the `default` Project and its Environments through
+  EF Core's `UseSeeding`, wherever migrations run. `DatabaseSeeder` adds four demo Flags in
+  Development that cover every rollout type and a three-Variation Number Flag. Provenance is an
+  `IsSeeded` shadow property, so it stays out of the domain. `SEED_RESET=true` re-creates
+  seeded, non-archived Flags and skips Keys a manual or archived Flag holds.
 
-### Application (`IFlagEvaluationService`, Phase 2)
+### Outside systems
 
-- Takes the engine's `EvaluationContext` (no `FeatureEvaluationContext`, no `Flag` in its
-  signature) and returns `FlagEvaluationResponse`, the Evaluation Detail as a DTO.
-- Resolves the Project and Environment (unknown → 404), loads the non-archived
-  `FlagDefinition`, and builds a Ruleset holding only that Flag's config for the Environment.
-- Calls `Evaluator.Evaluate` with the context unchanged. The engine checks on/off itself.
-- Logs and tracks Flag Key, Environment, Reason, Variation key and error code. The user ID is
-  logged only through `UserIdFingerprint.Of()`.
-
-### Evaluation engine (`FeatureEvaluator`)
-
-- A pure strategy dispatcher: `Dictionary<RolloutStrategy, IRolloutStrategy>`. No I/O and no
-  side effects.
-- **Precondition (KI-002):** callers must check `Flag.IsEnabled` first. This is documented in
-  XML comments but not enforced by a guard clause. If a second caller is ever added,
-  reconsider adding the guard.
-
-### Strategies (`IRolloutStrategy`)
-
-- **The three strategies:**
-  - `NoneStrategy` always returns true;
-  - `PercentageStrategy` uses SHA-256 bucketing into 100 buckets;
-  - `RoleStrategy` does a case-insensitive role match.
-- They are stateless singletons. Each one is paired with an `IStrategyConfigValidator` that
-  defines its config shape.
-- All strategies **fail closed**: null, malformed or out-of-range config evaluates to
-  `false`.
-
-### Domain (`Banderas.Domain`)
-
-- **`Flag`** has private setters and is changed only through concern-named mutations:
-  - `Reconfigure` atomically replaces enabled state, strategy type and config;
-  - `UpdateName`;
-  - `UpdateMetadata` sets description and tags;
-  - `UpdateVariations` replaces the whole variation menu at once;
-  - `Archive`.
-
-  Every mutation guards against an archived flag (archived is terminal and throws
-  `FlagDomainException`, which maps to 409) and bumps `UpdatedAt`. `Version` is an
-  optimistic-concurrency token; a conflict raises `FlagConcurrencyException`.
-- **Value objects:**
-  - `StrategyConfig` (`ValidatedFor` + `RawJson`). `Flag` requires
-    `config.ValidatedFor == StrategyType`, so a config can't be attached to the wrong
-    strategy.
-  - `Variation` (`Key`, `Kind`, `Value`). Validates itself when constructed. `Flag` checks
-    the menu as a whole: non-empty, at most 20, a single `Kind`, unique keys and unique
-    values.
-  - `FeatureEvaluationContext`: immutable, with guard clauses.
-- **Enums:**
-  - `RolloutStrategy`;
-  - `EnvironmentType` (`None = 0` is a sentinel);
-  - `VariationKind`. Its names are the wire contract, so CA1720 is suppressed.
-- **Principle:** the domain is never in an invalid state.
-
-### Infrastructure (`Banderas.Infrastructure`)
-
-- **Repository:** `BanderasRepository` over EF Core + Npgsql. Reads filter out archived
-  flags. Only parameterized queries are allowed.
-  - Retrieval is split by intent. `GetByNameReadOnlyAsync` (`AsNoTracking`) serves
-    evaluation and GETs. `GetByNameForUpdateAsync` returns a tracked entity for mutation
-    paths that end in `SaveChangesAsync`.
-- **Column mapping:**
-  - enums are stored as strings;
-  - `StrategyConfig`, `Tags` and `Variations` are `jsonb` columns, using value converters;
-  - `Description` is `varchar(500)`.
-- **Backing fields for converters:** EF value converters can't read sibling properties. So
-  `StrategyConfig` maps through a named backing field, and its getter fixes up
-  `ValidatedFor` from `StrategyType`.
-- **Uniqueness:** a partial unique index on `(Name, Environment) WHERE IsArchived = false`.
-  - Archived flags don't block reusing a name.
-  - `ExistsAsync` is checked first, and a constraint violation raises
-    `DuplicateFlagNameException`. Together these make name uniqueness safe against races
-    (TOCTOU).
-- **Migrations are zero-downtime.** For example, `AddFlagVariations` adds the column with a
-  temporary default, backfills an `[off, on]` Boolean menu, then drops the default.
-- **`DatabaseSeeder`** seeds demo flags in Development: six old-model rows (until #94) and four
-  flag definitions in the `default` Project, whose rollouts the engine validates before they are
-  stored. Seed provenance is an `IsSeeded` shadow property on both tables, so it stays out of
-  the domain. A second start adds nothing; `SEED_RESET=true` deletes and re-creates seeded rows
-  and skips Keys a manual flag holds. Archived seeded definitions are kept, so their Keys stay
-  taken.
-- **`AiFlagAnalyzer`** uses Semantic Kernel + Azure OpenAI.
-  - All failures are wrapped as `AiAnalysisUnavailableException`.
-  - It checks model output before returning: a non-empty summary, every input flag covered,
-    and only documented status values.
-  - `UnavailableAiFlagAnalyzer` is registered when no endpoint is configured, so the app
-    still starts and only the AI endpoint returns 503.
-- **Azure:** Key Vault supplies secrets through `DefaultAzureCredential`. Application
-  Insights receives a `flag.evaluated` custom event per old-route evaluation, and
-  `flag.evaluated.v1` per `/api/v1` evaluation.
+- **Azure OpenAI** through Semantic Kernel (`AiFlagAnalyzer`). All failures are wrapped as
+  `AiAnalysisUnavailableException`. Output is checked before returning: a non-empty summary,
+  every input Flag covered, only documented status values. `UnavailableAiFlagAnalyzer` is
+  registered when no endpoint is configured, so the app still starts and only health analysis
+  returns 503.
+- **Application Insights** receives a `flag.evaluated.v1` custom event per evaluation
+  (Project, Environment, Flag Key, Reason, Variation key, error code).
+- **Key Vault** supplies secrets through `DefaultAzureCredential`.
 
 ---
 
 ## Request flows
-
-### Evaluate — `POST /api/evaluate`
-
-1. `EvaluationController` validates `EvaluationRequest`. If invalid, it returns 400.
-2. The controller builds `FeatureEvaluationContext`, which guards the environment, and calls
-   `IBanderasService.IsEnabledAsync`.
-3. The service sanitizes `UserId` and `UserRoles` and loads the `Flag` for
-   `(name, environment)`. If it isn't found, the response is 404.
-4. If the flag is disabled, the result is `false`, and it is logged and tracked.
-5. Otherwise `FeatureEvaluator` dispatches on `Flag.StrategyType` and the strategy returns a
-   bool.
-6. The result is logged and sent as telemetry, and the controller returns
-   `{ "isEnabled": bool }`.
 
 ### Evaluate — `POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate`
 
@@ -245,7 +261,7 @@ FlagEvaluationController ─ RouteParameterGuard, EvaluateFlagRequestValidator (
 FlagEvaluationService ─ Project / Environment unknown ─▶ 404
         │ Ruleset { the Flag + this Environment's config }   (missing config → on, no rollout)
         ▼
-Evaluator.Evaluate ─▶ Evaluation Detail ─▶ log + telemetry
+Evaluator.Evaluate ─▶ Evaluation Detail ─▶ log + telemetry (user ID as an 8-char SHA-256 fingerprint)
         │
         ▼
 ErrorCode FlagNotFound ─▶ 404 ProblemDetails { errorCode: "FlagNotFound" }
@@ -254,33 +270,41 @@ anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), re
 
 - On Reason Error the response has no Variation and no value: the calling application serves
   its own **Default Value**. The request has no `defaultValue` field (OFREP shape).
+- The Ruleset holds only the requested Flag: the engine reads nothing else. Phase 5's cached
+  per-Environment Ruleset replaces this load.
 - A Flag with no config in the Environment fails closed: it is evaluated as on with no
   rollout, which the engine answers with Reason Error / `ParseError`.
 
-### Create — `POST /api/flags`
+### Create a Flag — `POST /api/v1/projects/{project}/flags`
 
-1. `BanderasController` validates `CreateFlagRequest`, including the strategy-config and
-   variation-menu rules. If invalid, it returns 400.
-2. The service checks the environment and sanitizes the name. It normalizes tags (cleaned,
-   lowercased, deduplicated) and the description (blank becomes null).
-3. `StrategyConfigFactory.Create()` builds the typed config. The `Flag` constructor enforces
-   the invariants.
-4. The repository runs `AddAsync` + `SaveChangesAsync`. A duplicate name gives 409.
-5. The service maps the result to `FlagResponse`. The controller returns `201 Created`.
+1. `FlagsController` guards `{project}` and validates `CreateFlagDefinitionRequest` (Key, Name,
+   description, tags, Variations, all checked on the cleaned value). If invalid, 400.
+2. `FlagService` resolves the Project (404) and, inside the Project lock, checks the Key
+   against every Flag, archived included (409), and reads the Environments.
+3. The `FlagDefinition` constructor enforces the invariants, generates the salt and adds a
+   default config in every Environment.
+4. The repository saves; a Key race that slips past the check is still a 409 from the index.
+5. The controller returns `201 Created` with the Flag and its config in every Environment.
 
-### AI health — `POST /api/flags/health`
+### Set a Flag's config — `PUT /api/v1/projects/{project}/flags/{key}/environments/{environment}`
 
-1. The service loads non-archived flags across all environments
-   (`GetAllAsync(environment: null)`).
-2. Every operator-authored string goes through `IPromptSanitizer` before being added to the
-   prompt payload:
-   - name, `StrategyConfig`, description, tags;
-   - variation keys and values.
+1. The validator checks the shape and the rollout with the engine (`RolloutRules`). If invalid,
+   400.
+2. `FlagConfigService`, inside the Project lock, loads the Environment and the Flag (404, or 409
+   if archived) and runs `Rollout.Parse(json, menuKeys)` against the stored menu. A Variation
+   key outside the menu is a 400 with field errors.
+3. `FlagDefinition.Configure` replaces that one config; other Environments are untouched.
 
-   The sanitizer normalizes newlines, redacts override phrases, strips role markers and
-   caps length.
-3. The system prompt declares all flag data inert, and the model's output is validated
-   before a 200 is returned.
+### AI health — `POST /api/v1/projects/{project}/health-analysis`
+
+1. `FlagHealthService` resolves the Project and loads its Environments and non-archived Flags. A
+   Project with no Flags returns 200 with no assessments, without calling the AI.
+2. `FlagHealthInputBuilder` builds each Flag's definition and its config in every Environment.
+   Every operator-written string goes through `IPromptSanitizer` first: Key, Name, description,
+   tags, Variation keys and values, Environment keys, Off Variations and rollout JSON. JSON is
+   sanitized one string value at a time, so it stays valid.
+3. The system prompt declares all flag data inert, and the model's output is validated before a
+   200 is returned. Assessments are mapped back to the stored Flag Key.
 
 ---
 
@@ -297,13 +321,15 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 | Threat | Mitigation in place |
 |---|---|
 | Malformed / oversized input | Manual FluentValidation, length and count limits |
-| Whitespace / control characters | `InputSanitizer` in validators and the service; on `/api/v1` evaluate, rejected (400) |
+| Whitespace / control characters | `InputSanitizer` in validators and services; on evaluate, rejected (400) |
+| Unexpected route values | `RouteParameterGuard` key patterns |
 | SQL injection | EF Core parameterized queries only |
-| Mass assignment | `sealed record` DTOs |
-| StrategyConfig injection | Per-strategy structural validation + 2,000-char cap |
-| Env sentinel bypass | `EnvironmentRules` / `FeatureEvaluationContext` guard |
+| Mass assignment, server-owned fields | `sealed record` DTOs that reject unknown fields |
+| Rollout injection | Engine parsing + unknown-field rejection + 2,000-char cap; never executed as code |
+| Key reuse after archiving | Plain unique index on (Project, Flag Key) |
 | Prompt injection | `IPromptSanitizer` + an inert-data system prompt + output validation |
-| Error leakage | ProblemDetails with no stack traces |
+| Error leakage | ProblemDetails with no stack traces or .NET type names |
+| Personal data in logs | User ID logged only as a SHA-256 fingerprint |
 
 | Deferred | Phase | Why |
 |---|---|---|
@@ -316,44 +342,40 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 
 ## Design principles and tradeoffs
 
+- **Hybrid vertical slices over Clean Architecture layers** (ADR-0010).
+  - *Benefit:* one change touches one feature folder; no "which project?" question; no
+    interface that mirrors a single class.
+  - *Cost:* compile-time layer enforcement is gone inside `Banderas.Api`. Architecture tests
+    replace it, and they only catch what they check.
+  - Clean Architecture's benefits (swappable layers, a fake for every dependency) went unused:
+    there is one database, and the code is tested against real Postgres in Testcontainers.
+- **Repositories, but no `DbContext` in services.** Query rules (skip archived, the lock,
+  "find or throw") live in one place instead of in every service or in silent global filters.
 - **DTO boundary at the service.**
   - *Benefit:* controllers stay stable while the domain evolves, and mapping lives in one
     place.
-  - *Cost:* mapping overhead, and the `EnvironmentType` enum still appears on the interface.
-- **Strategy pattern with registry dispatch.**
-  - *Benefit:* a new strategy is one `IRolloutStrategy`, one `IStrategyConfigValidator` and
-    a DI registration. The evaluator, `Flag`, the factory and the converter don't change.
-- **Typed `StrategyConfig` stored as `jsonb`.**
-  - *Benefit:* each strategy owns its config shape, so a config change needs no schema
-    migration. Mismatches are rejected in the domain.
-  - *Cost:* the backing-field reconciliation pattern. Strategies still fail closed at
-    evaluation time as defense in depth.
-- **Deterministic evaluation.**
-  - SHA-256 bucketing gives the same result across restarts and servers.
-  - On the old route, sanitization means `" user-123 "` and `"user-123"` hash to the same
-    bucket. On `/api/v1`, `" user-123 "` is rejected, so the server and the SDK always hash the
-    same bytes.
-- **Fail closed.**
-  - A misconfigured flag disables the feature rather than granting it by mistake.
-  - Missing a feature is better than receiving one the user shouldn't have.
-- **One record per environment.** *(Replaced in Phase 2 by a flag definition plus a config
-  per Environment: ADR-0001, ADR-0002.)*
-  - `(Name, Environment)` is a flag's identity. Evaluation is a single-row lookup and the
-    schema stays flat.
-  - *Cost:* cross-environment views and promotion workflows have to coordinate several rows.
-  - LaunchDarkly instead embeds all environments in one document, optimizing for dashboards.
-    We optimize for evaluation, the main read path.
-  - Environment-agnostic metadata (`Description`, `Tags`, and eventually `Variations`)
-    currently lives on each per-environment row. It moves to `FlagDefinition` with the
-    planned aggregate split.
-- **Repository over direct `DbContext`, and layering over simplicity.**
-  - *Cost:* more boilerplate.
-  - *Benefit:* testability and independent evolution of each layer. The cost is accepted for
-    long-term maintainability.
-- **Testability.**
-  - Strategies and validators are pure, so no DI is needed to test them.
-  - The repository and service are interfaces.
-  - Integration tests replace AI with stubs and run against a real Postgres in a container.
+  - *Cost:* mapping code.
+- **One engine, rules as data.**
+  - *Benefit:* the server and the SDK can't drift; users land in the same Bucket everywhere.
+  - *Cost:* the engine can't reference Domain, so it has its own `VariationKind` and the
+    server maps between them. New behaviour needs a Ruleset change, not a DI registration.
+- **Rollouts as one `jsonb` document per config.**
+  - *Benefit:* a new rollout type needs no schema migration; old SDKs ignore unknown fields.
+  - *Cost:* structure is enforced in code, not the database. `EnvironmentConfig.UsedVariations()`
+    reads the JSON in the Domain, which can't call the engine.
+- **Flag definition plus a config per Environment** (ADR-0001, ADR-0002).
+  - *Benefit:* one Flag across Environments: a Staging user is in the same Bucket in Production,
+    and promotion compares configs of one Flag.
+  - *Cost:* evaluation loads a definition with its configs, and eager configs need the Project
+    lock to keep "exactly one per pair" true.
+- **Deterministic evaluation.** Frozen bucketing gives the same result across restarts,
+  servers and, from Phase 5, SDKs in other languages.
+- **Fail closed.** A misconfigured Flag gives Reason Error and the caller's own Default Value,
+  never a value it didn't choose. Missing a feature is better than receiving one the user
+  shouldn't have.
+- **Testability.** The engine, domain and validators are pure and unit-tested; the engine is
+  mutation-tested. Everything with a database is tested over HTTP against Postgres in a
+  container, with AI replaced by stubs. Contract tests pin the JSON wire shapes.
 
 ---
 
@@ -362,46 +384,21 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 These aren't built yet. Phases are tracked in `Docs/roadmap.md`, and the reasons are in the
 ADRs.
 
-- **Model reset (Phase 2).**
-  - Flags belong to a Project, and Environments are per-project rows with an "is
-    production" marker. `EnvironmentType` and `EnvironmentRules.RequireValid()` go away
-    (ADR-0002).
-  - `FlagDefinition` (Key, Name, description, tags, variations, salt, archived) is split from
-    `FlagEnvironmentConfig` (on/off, off variation, rollout, version) (ADR-0001).
-  - An immutable Flag Key, `^[a-z0-9][a-z0-9._-]{0,99}$`, unique per Project and never
-    reused. Name becomes free display text of up to 200 characters. Archiving retires the
-    whole flag.
-  - Each environment's rollout is one self-describing `jsonb` document with a `"type"`
-    discriminator, read into typed records by System.Text.Json polymorphism. The
-    `StrategyType` column, `StrategyConfigConverter` placeholder and the reconciling getter
-    in `Flag.StrategyConfig` go away.
-  - Routes move to `/api/v1/projects/{project}/...`.
-- **Shared evaluation engine (Phase 2).**
-  - `Banderas.Evaluation` has no EF Core, ASP.NET or Azure dependency. It evaluates a
-    Ruleset and returns an Evaluation Detail (variation, value, reason, error code). The
-    server and the SDK both use it (ADR-0005).
-  - The engine checks on/off itself. Disabled serves the off variation; a bad config gives
-    reason Error with no value, and the caller serves its own default value (over HTTP, the
-    client application does this: the API has no `defaultValue` field).
-  - Bucketing is frozen: SHA-256 of Key + salt + user ID, a specified byte order, 10,000
-    buckets, and golden test vectors (ADR-0006).
-- **Service split (Phase 2).** `IBanderasService` becomes `IFlagManagementService`,
-  `IFlagEvaluationService` and `IFlagHealthService`, each with only its own dependencies.
-  Evaluation takes the engine's context type, which retires the `FeatureEvaluationContext`
-  exception to the DTO boundary.
 - **Security planes (Phase 3).** JWTs from any OIDC provider for people (Entra ID by
-  default); per-Environment Server Keys and Client Keys for applications; rate limits
-  partitioned by identity or key; an audit log written in the same transaction
-  (ADR-0007, ADR-0008).
+  default); per-Environment Server Keys and Client Keys for applications; `IsProduction`
+  drives permissions; rate limits partitioned by identity or key; an audit log written in the
+  same transaction (ADR-0007, ADR-0008).
 - **Targeting (Phase 4).** Attribute rules (`in`, `notIn`, `startsWith`, `endsWith`,
   `contains`, `greaterThan`, `lessThan`; clauses ANDed, rules ORed), user ID lists and
   weighted splits, all as Ruleset data evaluated by the shared engine.
 - **Delivery (Phase 5).** Server SDKs download a versioned Ruleset with ETags and evaluate
   locally. Browsers and mobile apps use OFREP bulk evaluation. SDKs send Evaluation
   Summaries. The server keeps one in-memory Ruleset per Environment, invalidated on write
-  (ADR-0003, ADR-0004).
+  (ADR-0003, ADR-0004). Phase 5 also decides whether the engine targets more than `net10.0`.
 - **Insight and AI (Phase 6).** Flag-debt signals are computed in code; the model only ranks
   and explains candidates. A Roslyn-based CLI proposes cleanup PRs. AI never changes flags
   (ADR-0009).
 - **Devcontainer (Phase 7).** Docker Compose starts the devcontainer and Postgres together,
   which removes the network-join workaround (KI-007).
+- **Minimal APIs** (deferred by ADR-0010). Can come one feature at a time;
+  `EndpointReturnTypeTests` already covers lambda endpoints.
