@@ -2,7 +2,7 @@ namespace Banderas.Api.Shared;
 
 /// <summary>
 /// Wire-form of a single variation as returned by the API.
-/// Distinct type from <see cref="VariationRequest"/> by design — same fields today,
+/// Distinct type from VariationRequest by design — same fields today,
 /// but the request carries operator intent (pre-validation) while the response
 /// carries a validated, canonicalized projection of the domain VO.
 /// </summary>

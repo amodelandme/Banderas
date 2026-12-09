@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Banderas.Api.Shared;
 using Banderas.Domain.Enums;
 using FluentValidation;
 

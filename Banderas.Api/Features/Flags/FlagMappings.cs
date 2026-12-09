@@ -1,7 +1,8 @@
+using Banderas.Api.Shared;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 
-namespace Banderas.Api.Shared;
+namespace Banderas.Api.Features.Flags;
 
 public static class FlagMappings
 {

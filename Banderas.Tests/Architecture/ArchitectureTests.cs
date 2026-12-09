@@ -25,10 +25,8 @@ public sealed class ArchitectureTests
         .LoadAssemblies(ApiAssembly, typeof(Banderas.Domain.Entities.Project).Assembly)
         .Build();
 
-    /// <summary>Every ordered pair of feature folders, found from the namespaces in the assembly.</summary>
-    public static TheoryData<string, string> FeaturePairs()
-    {
-        string[] features =
+    /// <summary>The feature folders, found from the namespaces in the assembly.</summary>
+    private static string[] Features() =>
         [
             .. ApiAssembly
                 .GetTypes()
@@ -40,6 +38,10 @@ public sealed class ArchitectureTests
                 .Order(StringComparer.Ordinal),
         ];
 
+    /// <summary>Every ordered pair of feature folders.</summary>
+    public static TheoryData<string, string> FeaturePairs()
+    {
+        string[] features = Features();
         TheoryData<string, string> pairs = new();
         foreach (string from in features)
         {
@@ -53,10 +55,12 @@ public sealed class ArchitectureTests
     }
 
     [Fact]
-    public void FeaturePairs_FindsEveryFeatureFolder()
+    public void Features_FindsTheKnownFeatureFolders()
     {
-        // Guards the discovery above: if it found nothing, the theory below would pass vacuously.
-        FeaturePairs().Count.ShouldBe(4 * 3);
+        // Guards the discovery above: if it missed a folder, the theory below would skip it silently.
+        // A new feature folder is picked up without editing this list.
+        string[] known = ["Flags", "HealthAnalysis", "Projects", "RemoteEvaluation"];
+        known.ShouldBeSubsetOf(Features());
     }
 
     [Theory]

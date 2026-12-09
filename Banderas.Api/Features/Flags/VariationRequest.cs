@@ -1,4 +1,4 @@
-namespace Banderas.Api.Shared;
+namespace Banderas.Api.Features.Flags;
 
 /// <summary>
 /// Wire-form of a single variation in a flag's menu.

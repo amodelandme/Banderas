@@ -1,9 +1,10 @@
+using Banderas.Api.Features.Flags;
 using Banderas.Api.Shared;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Shouldly;
 
-namespace Banderas.Tests.Shared;
+namespace Banderas.Tests.Features.Flags;
 
 [Trait("Category", "Unit")]
 public sealed class FlagMappingsVariationsTests
