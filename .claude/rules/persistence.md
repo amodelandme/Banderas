@@ -21,7 +21,7 @@ paths:
 - Enums are stored as strings. `StrategyConfig`, `Tags` and `Variations` are `jsonb` via value converters.
 - EF value converters can't see sibling properties. When a value object depends on another property (`StrategyConfig.ValidatedFor` ← `StrategyType`), use a backing field with a reconciling getter.
 - `FlagConfiguration` maps some properties to named backing fields with `HasField("_name")`. **Don't replace them with the C# 14 `field` keyword.** EF can't find the field, model building fails, and every integration test breaks while unit tests stay green.
-- `IsSeeded` is a shadow property, configured here, not on `Flag`.
+- `IsSeeded` is a shadow property on `Flag` and `FlagDefinition`, configured here, not on the entities.
 
 ## Migrations
 
@@ -31,4 +31,4 @@ paths:
 ## Seeding
 
 - `DatabaseSeeder` is a non-HTTP input surface, so it must call `InputSanitizer` itself.
-- Data every install needs (the default Project and its Environments) is seeded by `DefaultProjectSeeding` through EF Core's `UseSeeding`/`UseAsyncSeeding`, so it runs wherever migrations are applied. `DatabaseSeeder` holds Development-only demo data.
+- Data every install needs (the default Project and its Environments) is seeded by `DefaultProjectSeeding` through EF Core's `UseSeeding`/`UseAsyncSeeding`, so it runs wherever migrations are applied. `DatabaseSeeder` holds Development-only demo data. Its flag definitions take the Project lock like Flag create, and each rollout is checked with the engine's `Rollout.Parse(json, menu)` before `Configure`.

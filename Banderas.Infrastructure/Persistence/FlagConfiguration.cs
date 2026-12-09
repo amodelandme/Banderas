@@ -6,6 +6,9 @@ namespace Banderas.Infrastructure.Persistence;
 
 public sealed class FlagConfiguration : IEntityTypeConfiguration<Flag>
 {
+    /// <summary>Shadow property: <see langword="true"/> on the demo flags <c>DatabaseSeeder</c> created.</summary>
+    internal const string IsSeededProperty = "IsSeeded";
+
     public void Configure(EntityTypeBuilder<Flag> builder)
     {
         builder.ToTable("flags");
@@ -54,7 +57,7 @@ public sealed class FlagConfiguration : IEntityTypeConfiguration<Flag>
 
         builder.Property(f => f.IsArchived).IsRequired();
 
-        builder.Property<bool>("IsSeeded").IsRequired().HasDefaultValue(false);
+        builder.Property<bool>(IsSeededProperty).IsRequired().HasDefaultValue(false);
 
         builder.Property(f => f.CreatedAt).IsRequired();
 

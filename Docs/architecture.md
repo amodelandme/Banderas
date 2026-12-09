@@ -203,8 +203,12 @@ putting it in the service means any future non-HTTP caller gets it automatically
     (TOCTOU).
 - **Migrations are zero-downtime.** For example, `AddFlagVariations` adds the column with a
   temporary default, backfills an `[off, on]` Boolean menu, then drops the default.
-- **`DatabaseSeeder`** seeds six demo flags in Development. Seed provenance is the
-  `IsSeeded` shadow property, so it stays out of the domain.
+- **`DatabaseSeeder`** seeds demo flags in Development: six old-model rows (until #94) and four
+  flag definitions in the `default` Project, whose rollouts the engine validates before they are
+  stored. Seed provenance is an `IsSeeded` shadow property on both tables, so it stays out of
+  the domain. A second start adds nothing; `SEED_RESET=true` deletes and re-creates seeded rows
+  and skips Keys a manual flag holds. Archived seeded definitions are kept, so their Keys stay
+  taken.
 - **`AiFlagAnalyzer`** uses Semantic Kernel + Azure OpenAI.
   - All failures are wrapped as `AiAnalysisUnavailableException`.
   - It checks model output before returning: a non-empty summary, every input flag covered,

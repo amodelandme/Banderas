@@ -14,6 +14,9 @@ public sealed class FlagDefinitionConfiguration : IEntityTypeConfiguration<FlagD
     /// </summary>
     internal const string KeyIndexName = "ux_flag_definitions_project_key";
 
+    /// <summary>Shadow property: <see langword="true"/> on the demo Flags <c>DatabaseSeeder</c> created.</summary>
+    internal const string IsSeededProperty = "IsSeeded";
+
     public void Configure(EntityTypeBuilder<FlagDefinition> builder)
     {
         builder.ToTable("flag_definitions");
@@ -39,6 +42,9 @@ public sealed class FlagDefinitionConfiguration : IEntityTypeConfiguration<FlagD
         builder.Property(f => f.CreatedAt).IsRequired();
         builder.Property(f => f.UpdatedAt).IsRequired();
         builder.Property(f => f.Version).IsRowVersion();
+
+        // Provenance for SEED_RESET, kept out of the domain (DatabaseSeeder).
+        builder.Property<bool>(IsSeededProperty).IsRequired().HasDefaultValue(false);
 
         builder
             .HasOne<Project>()
