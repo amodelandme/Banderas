@@ -4,9 +4,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Banderas.Application.Telemetry;
-using Banderas.Domain.Enums;
 using Banderas.Evaluation;
 using Banderas.Infrastructure.Persistence;
+using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
@@ -531,9 +531,14 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             )
         ).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        telemetry
-            .Evaluations.ShouldHaveSingleItem()
-            .ShouldBe(("default", "staging", FlagKey, EvaluationReason.TargetingMatch, "on", null));
+        (string project, string environment, EvaluationDetail detail) =
+            telemetry.FlagEvaluations.ShouldHaveSingleItem();
+        project.ShouldBe("default");
+        environment.ShouldBe("staging");
+        detail.FlagKey.ShouldBe(FlagKey);
+        detail.Reason.ShouldBe(EvaluationReason.TargetingMatch);
+        detail.VariationKey.ShouldBe("on");
+        detail.ErrorCode.ShouldBeNull();
         string entry = logs
             .Messages.Where(m => m.Contains("Flag evaluation complete", StringComparison.Ordinal))
             .ShouldHaveSingleItem();
@@ -581,37 +586,6 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             """
         );
         updated.ShouldBe(1);
-    }
-
-    private sealed class RecordingTelemetryService : ITelemetryService
-    {
-        public ConcurrentQueue<(
-            string Project,
-            string Environment,
-            string Flag,
-            EvaluationReason Reason,
-            string? Variation,
-            EvaluationErrorCode? ErrorCode
-        )> Evaluations { get; } = new();
-
-        public void TrackEvaluation(
-            string flagName,
-            bool result,
-            RolloutStrategy strategy,
-            EnvironmentType environment
-        ) { }
-
-        public void TrackFlagEvaluation(
-            string projectKey,
-            string environmentKey,
-            string flagKey,
-            EvaluationReason reason,
-            string? variationKey,
-            EvaluationErrorCode? errorCode
-        ) =>
-            Evaluations.Enqueue(
-                (projectKey, environmentKey, flagKey, reason, variationKey, errorCode)
-            );
     }
 
     private sealed class RecordingLoggerProvider : ILoggerProvider

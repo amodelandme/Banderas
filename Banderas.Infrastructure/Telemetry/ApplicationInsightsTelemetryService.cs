@@ -35,29 +35,26 @@ public sealed class ApplicationInsightsTelemetryService : ITelemetryService
     public void TrackFlagEvaluation(
         string projectKey,
         string environmentKey,
-        string flagKey,
-        EvaluationReason reason,
-        string? variationKey,
-        EvaluationErrorCode? errorCode
+        EvaluationDetail detail
     )
     {
         var properties = new Dictionary<string, string>
         {
             ["ProjectKey"] = projectKey,
             ["EnvironmentKey"] = environmentKey,
-            ["FlagKey"] = flagKey,
-            ["Reason"] = reason.ToString(),
+            ["FlagKey"] = detail.FlagKey,
+            ["Reason"] = detail.Reason.ToString(),
         };
 
         // Absent rather than empty when there is nothing to report, so queries can test for presence.
-        if (variationKey is not null)
+        if (detail.VariationKey is not null)
         {
-            properties["VariationKey"] = variationKey;
+            properties["VariationKey"] = detail.VariationKey;
         }
 
-        if (errorCode is not null)
+        if (detail.ErrorCode is not null)
         {
-            properties["ErrorCode"] = errorCode.Value.ToString();
+            properties["ErrorCode"] = detail.ErrorCode.Value.ToString();
         }
 
         _telemetryClient.TrackEvent("flag.evaluated.v1", properties);

@@ -96,20 +96,13 @@ public sealed class FlagEvaluationController : ControllerBase
 
     private ObjectResult FlagNotFound(string project, string key)
     {
-        var problem = new ProblemDetails
-        {
-            Type = "about:blank",
-            Title = "Not Found",
-            Status = StatusCodes.Status404NotFound,
-            Detail = $"Project '{project}' has no Flag with key '{key}'.",
-            Instance = HttpContext.Request.Path,
-            Extensions = { [ErrorCodeExtension] = nameof(EvaluationErrorCode.FlagNotFound) },
-        };
+        ProblemDetails problem = ProblemResponses.Create(
+            HttpContext,
+            StatusCodes.Status404NotFound,
+            $"Project '{project}' has no Flag with key '{key}'."
+        );
+        problem.Extensions[ErrorCodeExtension] = nameof(EvaluationErrorCode.FlagNotFound);
 
-        return new ObjectResult(problem)
-        {
-            StatusCode = StatusCodes.Status404NotFound,
-            ContentTypes = { "application/problem+json" },
-        };
+        return ProblemResponses.ToResult(problem);
     }
 }

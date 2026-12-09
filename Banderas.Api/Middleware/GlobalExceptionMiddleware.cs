@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Banderas.Api.Helpers;
 using Banderas.Application.Exceptions;
 using Banderas.Domain.Exceptions;
 using Microsoft.AspNetCore.Mvc;
@@ -52,12 +53,7 @@ public sealed class GlobalExceptionMiddleware
         }
         catch (BanderasException ex)
         {
-            await WriteProblemDetailsAsync(
-                context,
-                statusCode: ex.StatusCode,
-                title: GetTitleForStatusCode(ex.StatusCode),
-                detail: ex.Message
-            );
+            await WriteProblemDetailsAsync(context, statusCode: ex.StatusCode, detail: ex.Message);
         }
         catch (AiAnalysisUnavailableException ex)
         {
@@ -94,43 +90,26 @@ public sealed class GlobalExceptionMiddleware
         }
     }
 
-    private static async Task WriteProblemDetailsAsync(
+    private static Task WriteProblemDetailsAsync(
         HttpContext context,
         int statusCode,
-        string title,
         string detail,
+        string? title = null,
         string type = "about:blank"
-    )
-    {
-        var problem = new ProblemDetails
-        {
-            Type = type,
-            Title = title,
-            Status = statusCode,
-            Detail = detail,
-            Instance = context.Request.Path,
-        };
-
-        await WriteProblemAsync(context, problem);
-    }
+    ) =>
+        WriteProblemAsync(
+            context,
+            ProblemResponses.Create(context, statusCode, detail, title, type)
+        );
 
     private static async Task WriteProblemAsync(HttpContext context, ProblemDetails problem)
     {
         context.Response.StatusCode = problem.Status!.Value;
-        context.Response.ContentType = "application/problem+json";
+        context.Response.ContentType = ProblemResponses.ContentType;
 
         // Serialized as its runtime type, so a ValidationProblemDetails keeps its "errors".
         await context.Response.WriteAsync(
             JsonSerializer.Serialize(problem, problem.GetType(), JsonOptions)
         );
     }
-
-    private static string GetTitleForStatusCode(int statusCode) =>
-        statusCode switch
-        {
-            StatusCodes.Status400BadRequest => "Bad Request",
-            StatusCodes.Status404NotFound => "Not Found",
-            StatusCodes.Status409Conflict => "Conflict",
-            _ => "An error occurred",
-        };
 }

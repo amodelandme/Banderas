@@ -16,9 +16,6 @@ public sealed class NullTelemetryService : ITelemetryService
     public void TrackFlagEvaluation(
         string projectKey,
         string environmentKey,
-        string flagKey,
-        EvaluationReason reason,
-        string? variationKey,
-        EvaluationErrorCode? errorCode
+        EvaluationDetail detail
     ) { }
 }
