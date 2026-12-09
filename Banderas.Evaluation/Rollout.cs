@@ -52,9 +52,8 @@ public abstract record Rollout
         catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
             // NotSupportedException: no "type", so System.Text.Json tries to create the abstract base type.
-            return RolloutParseResult.Invalid(
-                $"The rollout isn't a valid rollout document: {ex.Message}"
-            );
+            // The parser's own message names .NET types, so the document is described in contract terms.
+            return RolloutParseResult.Invalid(DescribeMalformed(json, (ex as JsonException)?.Path));
         }
 
         if (rollout is null)
@@ -99,6 +98,48 @@ public abstract record Rollout
     public string ToJson() => JsonSerializer.Serialize(this, SerializerOptions);
 
     private protected abstract IEnumerable<string> Validate();
+
+    /// <summary>The fields each rollout type needs, as the contract names them.</summary>
+    private static readonly Dictionary<string, string> FieldsByType = new(StringComparer.Ordinal)
+    {
+        ["everyone"] = "'variation' (a string)",
+        ["percentage"] =
+            "'percentage' (a number from 0 to 100), 'variation' and 'otherwise' (strings)",
+        ["roles"] = "'roles' (an array of strings), 'variation' and 'otherwise' (strings)",
+    };
+
+    /// <summary>Why a document the parser rejected isn't a rollout, without the parser's .NET type names.</summary>
+    private static string DescribeMalformed(string json, string? path)
+    {
+        const string TypeRequired =
+            "The rollout needs a 'type' of 'everyone', 'percentage' or 'roles'.";
+
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return "The rollout must be a JSON object.";
+            }
+
+            if (
+                !root.TryGetProperty("type", out JsonElement type)
+                || type.ValueKind != JsonValueKind.String
+                || !FieldsByType.TryGetValue(type.GetString()!, out string? fields)
+            )
+            {
+                return TypeRequired;
+            }
+
+            string at = path is null or "$" ? string.Empty : $" Check {path}.";
+            return $"A '{type.GetString()}' rollout needs {fields}, none of them null.{at}";
+        }
+        catch (JsonException)
+        {
+            return "The rollout isn't valid JSON.";
+        }
+    }
 
     /// <summary>Validates the <c>variation</c> and <c>otherwise</c> fields of a two-way rollout.</summary>
     private protected static IEnumerable<string> ValidateVariations(
