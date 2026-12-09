@@ -148,41 +148,6 @@ public class Flag
 
     private void TrackUpdate() => UpdatedAt = DateTime.UtcNow;
 
-    private static void EnsureVariationMenuIsValid(IReadOnlyList<Variation> variations)
-    {
-        if (variations.Count == 0)
-            throw new FlagDomainException("Flag must declare at least one variation.");
-
-        if (variations.Count > 20)
-            throw new FlagDomainException(
-                $"Flag may not declare more than 20 variations (was {variations.Count})."
-            );
-
-        // Optimized allocation-free pass for Kind homogeneity
-        VariationKind expectedKind = variations[0].Kind;
-        foreach (Variation v in variations)
-        {
-            if (v.Kind != expectedKind)
-                throw new FlagDomainException(
-                    $"All variations must share the same Kind (found {expectedKind} and {v.Kind})."
-                );
-        }
-
-        // Distinct check utilizing HashSets for O(N) performance bounds
-        HashSet<string> seenKeys = new(StringComparer.OrdinalIgnoreCase);
-        HashSet<string> seenValues = new(StringComparer.Ordinal);
-
-        foreach (Variation v in variations)
-        {
-            if (!seenKeys.Add(v.Key))
-                throw new FlagDomainException(
-                    $"Variation key '{v.Key}' is duplicated (case-insensitive)."
-                );
-
-            if (!seenValues.Add(v.Value))
-                throw new FlagDomainException(
-                    $"Variation value '{v.Value}' is duplicated within the menu."
-                );
-        }
-    }
+    private static void EnsureVariationMenuIsValid(IReadOnlyList<Variation> variations) =>
+        VariationMenu.EnsureValid(variations);
 }

@@ -11,7 +11,7 @@ paths:
 - Mutating actions inject `IValidator<T>` and call `ValidateAsync()` manually at the top. An invalid request returns `400 ValidationProblemDetails` before any service code runs.
 - In a controller with several validators, use action-scoped field names (`_createValidator`, `_healthValidator`), never a bare `_validator`.
 - Don't add `EnvironmentType.None` checks to controllers. The service owns that guard.
-- `{name}`, `{project}` and `{environment}` route parameters go through `RouteParameterGuard`.
+- `{name}`, `{project}`, `{environment}` and Flag `{key}` route parameters go through `RouteParameterGuard`.
 
 ## Errors
 

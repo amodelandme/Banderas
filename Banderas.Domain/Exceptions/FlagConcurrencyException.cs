@@ -15,6 +15,13 @@ public sealed class FlagConcurrencyException : BanderasException
             StatusCodes.Status409Conflict
         ) { }
 
+    /// <summary>The Flag with <paramref name="flagKey"/>, or one of its configs, changed since it was read.</summary>
+    public FlagConcurrencyException(string flagKey)
+        : base(
+            $"The Flag '{flagKey}' was modified by another request. Reload and try again.",
+            StatusCodes.Status409Conflict
+        ) { }
+
     public FlagConcurrencyException()
         : base(
             "A feature flag was modified by another request. Reload and try again.",

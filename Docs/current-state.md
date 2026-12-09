@@ -20,6 +20,9 @@ Phase 2 is specified in #84 and split into sub-issues #85–#96. Done so far:
   and validated by the engine. Not yet called by the server (#91).
 - #87 — Projects and Environments on `/api/v1`. The default Project and its three Environments
   are seeded through EF Core's `UseSeeding`, wherever migrations run.
+- #88 — flag definitions with eager environment configs on `/api/v1/projects/{project}/flags`
+  (create, list, get, archive). Creating a Flag or an Environment gives every pair an off config
+  serving the first Variation.
 
 The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve traffic until
 #94 removes them (expand–contract).
@@ -30,10 +33,11 @@ The old `/api/flags` and `/api/evaluate` routes and the `Flag` model still serve
 
 Ordered by the sub-issues' "blocked by" links. Check them on GitHub before starting.
 
-1. **#88** — flag definitions with eager environment configs. Unblocked; gates #89 and #92.
-2. **#95** — Stryker.NET mutation baseline for the engine. Unblocked; can run beside #88.
-3. Then #89 (config in one Environment), which unblocks #90, #91 and #93; #92 after #88.
-4. Then #94 (remove the old model and routes) and #96 (docs and rules for the new model).
+1. **#89** — set a Flag's config in one Environment. Unblocked; gates #90, #91 and #93.
+2. **#92** — AI health analysis for one Project. Unblocked.
+3. **#95** — Stryker.NET mutation baseline for the engine. Unblocked.
+4. Then #90, #91 and #93, then #94 (remove the old model and routes) and #96 (docs and rules for
+   the new model).
 
 ---
 

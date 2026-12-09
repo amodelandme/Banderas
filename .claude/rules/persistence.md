@@ -12,6 +12,7 @@ paths:
 - Retrieval is split by intent:
   - `GetByNameReadOnlyAsync` (`AsNoTracking`) for evaluation and GETs;
   - `GetByNameForUpdateAsync` (tracked) for mutation paths that end in `SaveChangesAsync`.
+- Phase 2 flag definitions (`FlagDefinitionRepository`) are read with their configs (`Include`). `KeyExistsAsync` is the one read that includes archived Flags, because a Key is never reused. The unique index `ux_flag_definitions_project_key` on (Project, Key) is plain, not partial, for the same reason.
 - Name uniqueness: check `ExistsAsync` first, and translate a unique-constraint violation into `DuplicateFlagNameException`. The partial unique index is `(Name, Environment) WHERE IsArchived = false`.
 
 ## Mapping

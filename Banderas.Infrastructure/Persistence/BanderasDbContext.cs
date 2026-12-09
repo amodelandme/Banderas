@@ -14,6 +14,10 @@ public sealed class BanderasDbContext : DbContext
 
     public DbSet<Domain.Entities.Environment> Environments => Set<Domain.Entities.Environment>();
 
+    public DbSet<FlagDefinition> FlagDefinitions => Set<FlagDefinition>();
+
+    public DbSet<EnvironmentConfig> EnvironmentConfigs => Set<EnvironmentConfig>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BanderasDbContext).Assembly);
