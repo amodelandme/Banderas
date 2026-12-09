@@ -129,7 +129,7 @@ model {
       }
 
       flagDefinition = component 'FlagDefinition' {
-        description 'Aggregate root (ADR-0001). Immutable Flag Key, renameable Flag Name, description, tags, ordered Variation menu (first = safe default), server-generated salt, terminal archive. Mutations: UpdateDefinition, Configure, AddDefaultConfig, Archive. Rejects removing a Variation a config uses and a kind change while on.'
+        description 'Aggregate root (ADR-0001). Immutable Flag Key, renameable Flag Name, description, tags, ordered Variation menu (the first is the Off Variation of every new config), server-generated salt, terminal archive. Mutations: UpdateDefinition, Configure, AddDefaultConfig, Archive. Rejects removing a Variation a config uses and a kind change while on.'
         technology 'C# entity'
       }
 

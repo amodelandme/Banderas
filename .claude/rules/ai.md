@@ -1,6 +1,8 @@
 ---
 paths:
   - "Banderas.Api/Features/HealthAnalysis/**"
+  - "Banderas.Tests/Features/HealthAnalysis/**"
+  - "Banderas.Tests.Integration/Features/HealthAnalysis/**"
 ---
 
 # AI Health Analysis rules

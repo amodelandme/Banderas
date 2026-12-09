@@ -8,7 +8,7 @@ with AI-assisted flag analysis and a first-class .NET SDK as core product featur
 
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com)
 [![CI](https://img.shields.io/github/actions/workflow/status/amodelandme/Banderas/ci.yml?label=CI&logo=github)](https://github.com/amodelandme/Banderas/actions)
-[![Tests](https://img.shields.io/badge/Tests-278%20passing-brightgreen?logo=github)](#testing)
+[![Tests](https://img.shields.io/badge/Tests-604%20passing-brightgreen?logo=github)](#testing)
 [![Phase](https://img.shields.io/badge/Phase-2%20Complete-brightgreen)](#️-roadmap)
 
 ---
@@ -221,8 +221,9 @@ docker compose up -d
 Azure__KeyVaultUri="" dotnet run --project Banderas.Api --launch-profile http
 ```
 
-The API starts at `http://localhost:5227`.
-Interactive docs are available at `http://localhost:5227/scalar/v1`.
+The API starts at `http://localhost:5000` (the `http` profile, which the devcontainer uses).
+Interactive docs are available at `http://localhost:5000/scalar/v1`. The `local` profile
+listens on 5227, which [`Requests/smoke-test.http`](Requests/smoke-test.http) targets.
 
 > `docker compose up -d` starts PostgreSQL. `dotnet run` starts the API. The
 > `Azure__KeyVaultUri=""` override disables the development Key Vault setting for

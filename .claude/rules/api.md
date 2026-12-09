@@ -34,6 +34,6 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 ## Composition root and Azure
 
 - Secrets come from Key Vault at runtime through `DefaultAzureCredential`. `Azure__KeyVaultUri=""` skips it locally.
-- `Program.cs` only composes: `AddHttp()`, `AddPersistence(config)` and one `Add…Feature()` per feature. `AddRemoteEvaluationFeature` and `AddHealthAnalysisFeature` take `IHostEnvironment` so the `Testing` environment gets `NullTelemetryService` and no Semantic Kernel or Azure credentials.
+- `Program.cs` composes: Key Vault, `AddHttp()`, Application Insights, `AddPersistence(config)` and one `Add…Feature()` per feature; in Development it also migrates and runs `DatabaseSeeder`. Registration belongs in those extension methods, not inline. `AddRemoteEvaluationFeature` and `AddHealthAnalysisFeature` take `IHostEnvironment` so the `Testing` environment gets `NullTelemetryService` and no Semantic Kernel or Azure credentials.
 - OpenAPI transformers live in `Infrastructure/Http/OpenApi`: `EnumSchemaTransformer` (enums as strings, `Nullable<T>` unwrapped) and `RolloutSchemaTransformer` (the `Rollout` `oneOf` schema).
 - Dev resources: resource group `rg-banderas-dev`, Key Vault `kv-banderas-dev`, App Insights `appi-banderas-dev`, Azure OpenAI `aoai-banderas-dev` (deployment `gpt-5-mini`).

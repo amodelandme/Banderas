@@ -54,8 +54,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
      `/domain-modeling`;
    - archive of an already-archived Flag gives 404 while other changes to it give 409;
    - Health Analysis staleness ignores config edits (configs have no timestamp);
-   - `Requests/smoke-test.http` and the README use port 5227, but the `http` launch profile
-     listens on 5000;
    - `RouteParameterGuard.ValidateName` is unused since #94;
    - `Infrastructure/Http` references two features (`GlobalExceptionMiddleware` →
      `AiAnalysisUnavailableException`, `RolloutSchemaTransformer` → Flags DTOs), and no

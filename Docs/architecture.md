@@ -77,7 +77,8 @@ Project (key, name) ──1:n── Environment (key, name, isProduction)
 - **`EnvironmentConfig`** holds a Flag's state in one Environment. Configs are created
   eagerly: creating a Flag adds one in every Environment, creating an Environment adds one for
   every non-archived Flag. A new config is off, serves the first Variation, and has an
-  `everyone` rollout serving it, so the first Variation in the menu is the safe default.
+  `everyone` rollout serving it, so the first Variation in the menu is every new config's Off
+  Variation: operators put their "off" value first.
 - **Mutations are named by concern:** `UpdateDefinition` (Name, description, tags, Variations),
   `Configure` (one Environment's config), `AddDefaultConfig`, `Archive`. Each guards against an
   Archived Flag (`FlagDomainException`, 409). Archiving is terminal and retires the Flag in every
