@@ -1,9 +1,7 @@
-using Banderas.Application.AI;
-using Banderas.Application.DTOs;
-using Banderas.Application.Exceptions;
+using Banderas.Api.Features.HealthAnalysis;
+using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Banderas.Domain.Exceptions;
-using Banderas.Infrastructure.Persistence;
-using Banderas.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;

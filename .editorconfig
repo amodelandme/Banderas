@@ -472,3 +472,11 @@ dotnet_diagnostic.CS8618.severity = suggestion
 # CA1806: exception-testing pattern — Action act = () => new X(...) — is intentional
 # The constructor is called for its side-effect (throwing), not to produce a value.
 dotnet_diagnostic.CA1806.severity = none
+
+# ------------------------------------------------------------
+# Banderas.Api only: CA1716 skips namespaces. Banderas.Api.Shared (ADR-0010) matches the VB
+# keyword, and no VB code consumes this app. Libraries that ship (Banderas.Evaluation in the
+# SDK) keep the full check.
+# ------------------------------------------------------------
+[Banderas.Api/**.cs]
+dotnet_code_quality.CA1716.analyzed_symbol_kinds = NamedType, Method, Property, Event, Parameter

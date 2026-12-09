@@ -1,5 +1,4 @@
-using Banderas.Domain.Interfaces;
-using Banderas.Infrastructure.Persistence;
+using Banderas.Api.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Banderas.Tests.Integration.Fixtures;
@@ -16,15 +15,15 @@ internal sealed class RepositoryScope : IDisposable
     {
         _scope = services.CreateScope();
         DbContext = _scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
-        Projects = _scope.ServiceProvider.GetRequiredService<IProjectRepository>();
-        Flags = _scope.ServiceProvider.GetRequiredService<IFlagDefinitionRepository>();
+        Projects = _scope.ServiceProvider.GetRequiredService<ProjectRepository>();
+        Flags = _scope.ServiceProvider.GetRequiredService<FlagDefinitionRepository>();
     }
 
     public BanderasDbContext DbContext { get; }
 
-    public IProjectRepository Projects { get; }
+    public ProjectRepository Projects { get; }
 
-    public IFlagDefinitionRepository Flags { get; }
+    public FlagDefinitionRepository Flags { get; }
 
     public void Dispose() => _scope.Dispose();
 }

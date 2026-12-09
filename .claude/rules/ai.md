@@ -3,7 +3,7 @@ paths:
   - "**/*Ai*.cs"
   - "**/*Prompt*.cs"
   - "**/*Health*.cs"
-  - "Banderas.Application/Services/BanderasService.cs" # builds the sanitized prompt payload
+  - "Banderas.Api/Features/HealthAnalysis/**"
 ---
 
 # AI health analysis rules

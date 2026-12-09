@@ -11,6 +11,5 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Banderas.Tests" />
-    <InternalsVisibleTo Include="Banderas.Infrastructure" />
   </ItemGroup>
 </Project>
