@@ -550,10 +550,14 @@
         "type": "Project",
         "dependencies": {
           "Banderas.Domain": "[1.0.0, )",
+          "Banderas.Evaluation": "[1.0.0, )",
           "FluentValidation": "[12.*, )"
         }
       },
       "banderas.domain": {
+        "type": "Project"
+      },
+      "banderas.evaluation": {
         "type": "Project"
       },
       "banderas.infrastructure": {

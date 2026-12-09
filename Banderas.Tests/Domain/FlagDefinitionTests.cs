@@ -283,4 +283,105 @@ public sealed class FlagDefinitionTests
 
         Should.Throw<FlagDomainException>(() => flag.AddDefaultConfig(Environments[0]));
     }
+
+    // ---------------------------------------------------------------- Configure (#89)
+
+    private const string RolloutServingOn = """{"type":"everyone","variation":"on"}""";
+
+    [Fact]
+    public void Configure_ReplacesOnOffOffVariationAndRollout()
+    {
+        FlagDefinition flag = Create();
+
+        flag.Configure(Environments[1], isOn: true, offVariation: "on", RolloutServingOn);
+
+        EnvironmentConfig config = flag.Configs.Single(c => c.EnvironmentId == Environments[1].Id);
+        config.IsOn.ShouldBeTrue();
+        config.OffVariation.ShouldBe("on");
+        config.Rollout.ShouldBe(RolloutServingOn);
+    }
+
+    [Fact]
+    public void Configure_LeavesEveryOtherEnvironmentUnchanged()
+    {
+        FlagDefinition flag = Create();
+
+        flag.Configure(Environments[1], isOn: true, offVariation: "on", RolloutServingOn);
+
+        foreach (
+            EnvironmentConfig other in flag.Configs.Where(c =>
+                c.EnvironmentId != Environments[1].Id
+            )
+        )
+        {
+            other.IsOn.ShouldBeFalse();
+            other.OffVariation.ShouldBe("off");
+            other.Rollout.ShouldBe("""{"type":"everyone","variation":"off"}""");
+        }
+    }
+
+    [Fact]
+    public void Configure_DoesNotChangeTheDefinitionsUpdatedAt()
+    {
+        FlagDefinition flag = Create();
+        DateTime updatedAt = flag.UpdatedAt;
+
+        flag.Configure(Environments[0], isOn: true, offVariation: "off", RolloutServingOn);
+
+        flag.UpdatedAt.ShouldBe(updatedAt);
+    }
+
+    [Fact]
+    public void Configure_RejectsAnOffVariationThatIsNotInTheMenu()
+    {
+        FlagDefinition flag = Create();
+
+        BanderasValidationException ex = Should.Throw<BanderasValidationException>(() =>
+            flag.Configure(Environments[0], isOn: false, offVariation: "maybe", RolloutServingOn)
+        );
+        ex.Message.ShouldContain("'maybe'", Case.Sensitive);
+    }
+
+    [Fact]
+    public void Configure_RejectsAnOffVariationThatDiffersOnlyInCase()
+    {
+        FlagDefinition flag = Create();
+
+        Should.Throw<BanderasValidationException>(() =>
+            flag.Configure(Environments[0], isOn: false, offVariation: "ON", RolloutServingOn)
+        );
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Configure_RejectsABlankRollout(string rollout)
+    {
+        FlagDefinition flag = Create();
+
+        Should.Throw<BanderasValidationException>(() =>
+            flag.Configure(Environments[0], isOn: false, offVariation: "off", rollout)
+        );
+    }
+
+    [Fact]
+    public void Configure_RejectsAnEnvironmentWithoutAConfig()
+    {
+        FlagDefinition flag = Create(environments: [Environments[0]]);
+
+        Should.Throw<FlagDomainException>(() =>
+            flag.Configure(Environments[1], isOn: true, offVariation: "on", RolloutServingOn)
+        );
+    }
+
+    [Fact]
+    public void Configure_RejectsAnArchivedFlag()
+    {
+        FlagDefinition flag = Create();
+        flag.Archive();
+
+        Should.Throw<FlagDomainException>(() =>
+            flag.Configure(Environments[0], isOn: true, offVariation: "on", RolloutServingOn)
+        );
+    }
 }

@@ -65,6 +65,112 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         AssertFlagShape(list.RootElement.EnumerateArray().Single());
     }
 
+    [Theory]
+    [InlineData("""{"type":"everyone","variation":"treatment"}""", new[] { "type", "variation" })]
+    [InlineData(
+        """{"type":"percentage","percentage":12.34,"variation":"treatment","otherwise":"control"}""",
+        new[] { "type", "percentage", "variation", "otherwise" }
+    )]
+    [InlineData(
+        """{"type":"roles","roles":["beta"],"variation":"treatment","otherwise":"control"}""",
+        new[] { "type", "roles", "variation", "otherwise" }
+    )]
+    public async Task EnvironmentConfigResponse_ShapeAsync(string rollout, string[] rolloutFields)
+    {
+        await CreateContractFlagAsync();
+        const string Route = $"{FlagsRoute}/contract.flag/environments/staging";
+        (
+            await Client.PutAsync(
+                Route,
+                new StringContent(
+                    $$"""{"isOn":true,"offVariation":"control","rollout":{{rollout}}}""",
+                    System.Text.Encoding.UTF8,
+                    "application/json"
+                )
+            )
+        ).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        using JsonDocument body = await ReadRawJsonAsync(await Client.GetAsync(Route));
+        JsonElement config = body.RootElement;
+        config
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(["environment", "isOn", "offVariation", "rollout"]);
+        config.GetProperty("environment").GetString().ShouldBe("staging");
+        config.GetProperty("isOn").ValueKind.ShouldBe(JsonValueKind.True);
+        config.GetProperty("offVariation").GetString().ShouldBe("control");
+
+        // The rollout round-trips as a JSON object with exactly its type's fields. Postgres jsonb
+        // reorders keys, so the order isn't part of the contract.
+        JsonElement stored = config.GetProperty("rollout");
+        stored.ValueKind.ShouldBe(JsonValueKind.Object);
+        stored.EnumerateObject().Select(p => p.Name).ShouldBe(rolloutFields, ignoreOrder: true);
+        using JsonDocument sent = JsonDocument.Parse(rollout);
+        foreach (JsonProperty field in sent.RootElement.EnumerateObject())
+        {
+            stored.GetProperty(field.Name).GetRawText().ShouldBe(field.Value.GetRawText());
+        }
+    }
+
+    [Fact]
+    public async Task EnvironmentConfigMenuError_HasTheValidationProblemShapeAsync()
+    {
+        await CreateContractFlagAsync();
+
+        HttpResponseMessage response = await Client.PutAsync(
+            $"{FlagsRoute}/contract.flag/environments/staging",
+            new StringContent(
+                """{"isOn":true,"offVariation":"nope","rollout":{"type":"everyone","variation":"control"}}""",
+                System.Text.Encoding.UTF8,
+                "application/json"
+            )
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        AssertProblemContentType(response);
+        using JsonDocument body = await ReadRawJsonAsync(response);
+        body.RootElement.EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(
+                ["type", "title", "status", "detail", "instance", "errors"],
+                ignoreOrder: true
+            );
+        body.RootElement.GetProperty("status").GetInt32().ShouldBe(400);
+        body.RootElement.GetProperty("errors")
+            .GetProperty("OffVariation")
+            .EnumerateArray()
+            .ShouldHaveSingleItem()
+            .ValueKind.ShouldBe(JsonValueKind.String);
+    }
+
+    private async Task CreateContractFlagAsync() =>
+        (
+            await Client.PostAsJsonAsync(
+                FlagsRoute,
+                new
+                {
+                    key = "contract.flag",
+                    name = "Contract Flag",
+                    variations = new[]
+                    {
+                        new
+                        {
+                            key = "control",
+                            kind = "String",
+                            value = "\"blue\"",
+                        },
+                        new
+                        {
+                            key = "treatment",
+                            kind = "String",
+                            value = "\"green\"",
+                        },
+                    },
+                },
+                JsonOptions
+            )
+        ).EnsureSuccessStatusCode();
+
     private static void AssertFlagShape(JsonElement flag)
     {
         flag.EnumerateObject()

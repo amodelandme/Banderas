@@ -5,6 +5,7 @@ using Banderas.Application.Validators;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
 using Banderas.Domain.Interfaces;
+using Banderas.Evaluation;
 using Environment = Banderas.Domain.Entities.Environment;
 
 namespace Banderas.Application.Services;
@@ -209,6 +210,112 @@ public sealed class FlagManagementService : IFlagManagementService
             ct
         );
     }
+
+    public async Task<EnvironmentConfigResponse> GetConfigAsync(
+        string projectKey,
+        string flagKey,
+        string environmentKey,
+        CancellationToken ct = default
+    )
+    {
+        Project project = await RequireProjectAsync(projectKey, ct);
+        Environment environment = await RequireEnvironmentAsync(project, environmentKey, ct);
+        FlagDefinition flag =
+            await _flags.GetByKeyAsync(project.Id, flagKey, ct)
+            ?? throw new FlagNotFoundException(project.Key, flagKey);
+
+        // Eager configs: a live Flag has one in every Environment of its Project.
+        EnvironmentConfig config = flag.Configs.Single(c => c.EnvironmentId == environment.Id);
+        return ToResponse(config, environment.Key);
+    }
+
+    public async Task UpdateConfigAsync(
+        string projectKey,
+        string flagKey,
+        string environmentKey,
+        UpdateEnvironmentConfigRequest request,
+        CancellationToken ct = default
+    )
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        Project project = await RequireProjectAsync(projectKey, ct);
+        Environment environment = await RequireEnvironmentAsync(project, environmentKey, ct);
+
+        // Under the Project lock, because the menu check below reads the definition while writing only the
+        // config: a menu edit (#90) committed in between would otherwise leave the config pointing at a
+        // removed Variation, and neither row's concurrency token would notice.
+        await _projects.InProjectLockAsync(
+            project.Id,
+            async () =>
+            {
+                FlagDefinition flag =
+                    await _flags.GetByKeyForUpdateAsync(project.Id, flagKey, ct)
+                    ?? throw await MissingFlagAsync(project, flagKey, ct);
+
+                string offVariation = request.OffVariation!;
+                IReadOnlyList<string> menu = [.. flag.Variations.Select(v => v.Key)];
+                RolloutParseResult rollout = Rollout.Parse(request.Rollout.GetRawText(), menu);
+
+                Dictionary<string, string[]> errors = [];
+                if (!menu.Contains(offVariation, StringComparer.Ordinal))
+                {
+                    errors[nameof(request.OffVariation)] =
+                    [
+                        $"The Off Variation '{offVariation}' isn't in the Flag's menu.",
+                    ];
+                }
+
+                if (rollout.Rollout is null)
+                {
+                    errors[nameof(request.Rollout)] = [.. rollout.Errors];
+                }
+
+                if (errors.Count > 0)
+                {
+                    throw new BanderasValidationException(errors);
+                }
+
+                // Stored in the engine's canonical form: the same document, without any formatting.
+                flag.Configure(
+                    environment,
+                    request.IsOn!.Value,
+                    offVariation,
+                    rollout.Rollout!.ToJson()
+                );
+                await _flags.SaveChangesAsync(ct);
+                return true;
+            },
+            ct
+        );
+    }
+
+    private async Task<Environment> RequireEnvironmentAsync(
+        Project project,
+        string environmentKey,
+        CancellationToken ct
+    )
+    {
+        IReadOnlyList<Environment> environments = await _projects.GetEnvironmentsAsync(
+            project.Id,
+            ct
+        );
+        return environments.FirstOrDefault(e => e.Key == environmentKey)
+            ?? throw new EnvironmentNotFoundException(project.Key, environmentKey);
+    }
+
+    /// <summary>
+    /// 409 when the Key belongs to an archived Flag (a change to a retired Flag), otherwise 404. Archived
+    /// Flags are left out of every read, so only the Key check can tell them apart.
+    /// </summary>
+    private async Task<BanderasException> MissingFlagAsync(
+        Project project,
+        string flagKey,
+        CancellationToken ct
+    ) =>
+        await _flags.KeyExistsAsync(project.Id, flagKey, ct)
+            ? new FlagDomainException($"Flag '{flagKey}' is archived and cannot be modified.")
+            : new FlagNotFoundException(project.Key, flagKey);
 
     private async Task<Project> RequireProjectAsync(string projectKey, CancellationToken ct) =>
         await _projects.GetByKeyAsync(projectKey, ct)

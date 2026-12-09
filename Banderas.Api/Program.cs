@@ -32,6 +32,7 @@ builder.Services.AddOpenApi(options =>
 {
     options.AddSchemaTransformer<EnumSchemaTransformer>();
     options.AddDocumentTransformer<ApiInfoTransformer>();
+    options.AddDocumentTransformer<RolloutSchemaTransformer>();
 });
 
 builder.Services.AddApplicationInsightsTelemetry();

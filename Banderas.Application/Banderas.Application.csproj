@@ -1,6 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\Banderas.Domain\Banderas.Domain.csproj" />
+    <!-- The config validator parses rollouts with the engine (ADR-0005), so server and SDK agree. -->
+    <ProjectReference Include="..\Banderas.Evaluation\Banderas.Evaluation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

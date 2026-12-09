@@ -29,6 +29,8 @@ Nothing in `FeatureEvaluator`, `Flag`, `StrategyConfigFactory` or the EF convert
 - Don't use the `FluentValidation.AspNetCore` auto-validation package (deprecated).
 - Shared rule sets: `StrategyConfigRules` (delegates to `StrategyConfigFactory`) and `VariationMenuRules`. Reuse them rather than duplicating checks.
 - `StrategyConfig` is validated for length and structure only, never sanitized.
+- A Phase 2 rollout is validated with the engine (`Banderas.Evaluation.Rollout.Parse`), never with rules of its own: `RolloutRules` adds only the write-time rejection of fields the type doesn't define. The menu check needs the stored Flag, so the service runs `Rollout.Parse(json, menuKeys)` and throws `BanderasValidationException` with field errors. The rollout is stored in the engine's canonical form (`Rollout.ToJson()`) and never sanitized.
+- Variation keys (Off Variation, rollout `variation`/`otherwise`) match the menu exactly and case-sensitively. They aren't cleaned.
 
 ## DTOs
 

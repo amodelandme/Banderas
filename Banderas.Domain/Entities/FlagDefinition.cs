@@ -131,6 +131,46 @@ public sealed class FlagDefinition
         return config;
     }
 
+    /// <summary>
+    /// Replaces the Flag's config in <paramref name="environment"/>: on/off, the Off Variation and the
+    /// rollout. Every other Environment is left as it is, and the definition's <see cref="UpdatedAt"/> doesn't
+    /// change.
+    /// </summary>
+    /// <param name="environment">An Environment the Flag has a config in.</param>
+    /// <param name="isOn">Whether the Flag is on in this Environment.</param>
+    /// <param name="offVariation">A Variation key in the menu (exact, case-sensitive).</param>
+    /// <param name="rollout">
+    /// The rollout document. The Domain can't parse it: the caller has already validated it with the engine,
+    /// including that every Variation it serves is in the menu.
+    /// </param>
+    /// <exception cref="BanderasValidationException">The Off Variation isn't in the menu, or the rollout is blank.</exception>
+    /// <exception cref="FlagDomainException">The Flag is archived, or has no config in the Environment.</exception>
+    public void Configure(Environment environment, bool isOn, string offVariation, string rollout)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        EnsureNotArchived();
+
+        EnvironmentConfig config =
+            _configs.Find(c => c.EnvironmentId == environment.Id)
+            ?? throw new FlagDomainException(
+                $"Flag '{Key}' has no config in Environment '{environment.Key}'."
+            );
+
+        if (!Variations.Any(v => string.Equals(v.Key, offVariation, StringComparison.Ordinal)))
+        {
+            throw new BanderasValidationException(
+                $"The Off Variation '{offVariation}' isn't in Flag '{Key}''s menu."
+            );
+        }
+
+        if (string.IsNullOrWhiteSpace(rollout))
+        {
+            throw new BanderasValidationException("The rollout is missing.");
+        }
+
+        config.Replace(isOn, offVariation, rollout);
+    }
+
     /// <summary>Retires the Flag in every Environment. Terminal: the Key stays taken.</summary>
     /// <exception cref="FlagDomainException">The Flag is already archived.</exception>
     public void Archive()

@@ -41,6 +41,14 @@ public sealed class EnvironmentConfig
         Rollout = EveryoneRollout(firstVariation);
     }
 
+    /// <summary>Replaces the whole config. <see cref="FlagDefinition.Configure"/> checks it against the menu first.</summary>
+    internal void Replace(bool isOn, string offVariation, string rollout)
+    {
+        IsOn = isOn;
+        OffVariation = offVariation;
+        Rollout = rollout;
+    }
+
     private EnvironmentConfig() // EF Core target
     {
         OffVariation = string.Empty;

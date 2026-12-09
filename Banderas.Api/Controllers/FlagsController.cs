@@ -16,14 +16,17 @@ public sealed class FlagsController : ControllerBase
 {
     private readonly IFlagManagementService _service;
     private readonly IValidator<CreateFlagDefinitionRequest> _createValidator;
+    private readonly IValidator<UpdateEnvironmentConfigRequest> _configValidator;
 
     public FlagsController(
         IFlagManagementService service,
-        IValidator<CreateFlagDefinitionRequest> createValidator
+        IValidator<CreateFlagDefinitionRequest> createValidator,
+        IValidator<UpdateEnvironmentConfigRequest> configValidator
     )
     {
         _service = service;
         _createValidator = createValidator;
+        _configValidator = configValidator;
     }
 
     /// <summary>Creates a Flag, with a config in every Environment of the Project.</summary>
@@ -148,6 +151,95 @@ public sealed class FlagsController : ControllerBase
         RouteParameterGuard.ValidateProjectKey(project);
         RouteParameterGuard.ValidateFlagKey(key);
         await _service.ArchiveFlagAsync(project, key, ct);
+        return NoContent();
+    }
+
+    /// <summary>Gets a Flag's config in one Environment.</summary>
+    /// <param name="project">The Project key.</param>
+    /// <param name="key">The Flag Key.</param>
+    /// <param name="environment">The Environment key.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="200">The config: on/off, the Off Variation and the rollout object.</response>
+    /// <response code="400">A key in the route is malformed.</response>
+    /// <response code="404">
+    /// No Project, Environment or Flag has this key (archived Flags included).
+    /// </response>
+    [HttpGet("{key}/environments/{environment}")]
+    [ProducesResponseType<EnvironmentConfigResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status400BadRequest,
+        "application/problem+json"
+    )]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status404NotFound,
+        "application/problem+json"
+    )]
+    public async Task<IActionResult> GetConfigAsync(
+        string project,
+        string key,
+        string environment,
+        CancellationToken ct
+    )
+    {
+        RouteParameterGuard.ValidateProjectKey(project);
+        RouteParameterGuard.ValidateFlagKey(key);
+        RouteParameterGuard.ValidateEnvironmentKey(environment);
+        return Ok(await _service.GetConfigAsync(project, key, environment, ct));
+    }
+
+    /// <summary>Replaces a Flag's config in one Environment. No other Environment changes.</summary>
+    /// <remarks>
+    /// Send the whole config. The rollout is a JSON object with a <c>type</c>:
+    /// <c>everyone</c> (<c>variation</c>), <c>percentage</c> (<c>percentage</c> 0–100 with at most two
+    /// decimal places, <c>variation</c>, <c>otherwise</c>) or <c>roles</c> (<c>roles</c>, at least one,
+    /// <c>variation</c>, <c>otherwise</c>). The Off Variation and every Variation the rollout names must be
+    /// in the Flag's menu.
+    /// </remarks>
+    /// <param name="project">The Project key.</param>
+    /// <param name="key">The Flag Key.</param>
+    /// <param name="environment">The Environment key.</param>
+    /// <param name="request">On/off, the Off Variation and the rollout.</param>
+    /// <param name="ct">Cancellation token.</param>
+    /// <response code="204">The config was replaced.</response>
+    /// <response code="400">
+    /// Validation failed (an invalid rollout, or a Variation key not in the menu), or a key in the route is
+    /// malformed.
+    /// </response>
+    /// <response code="404">No Project, Environment or Flag has this key.</response>
+    /// <response code="409">The Flag is archived, or the config was changed by another request.</response>
+    [HttpPut("{key}/environments/{environment}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ValidationProblemDetails>(
+        StatusCodes.Status400BadRequest,
+        "application/problem+json"
+    )]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status404NotFound,
+        "application/problem+json"
+    )]
+    [ProducesResponseType<ProblemDetails>(
+        StatusCodes.Status409Conflict,
+        "application/problem+json"
+    )]
+    public async Task<IActionResult> UpdateConfigAsync(
+        string project,
+        string key,
+        string environment,
+        [FromBody] UpdateEnvironmentConfigRequest request,
+        CancellationToken ct
+    )
+    {
+        RouteParameterGuard.ValidateProjectKey(project);
+        RouteParameterGuard.ValidateFlagKey(key);
+        RouteParameterGuard.ValidateEnvironmentKey(environment);
+
+        ValidationResult validation = await _configValidator.ValidateAsync(request, ct);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+        }
+
+        await _service.UpdateConfigAsync(project, key, environment, request, ct);
         return NoContent();
     }
 }

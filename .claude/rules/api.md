@@ -20,6 +20,7 @@ paths:
   - `AiAnalysisUnavailableException` → 503;
   - anything else → 500 with no internal details.
 - ProblemDetails responses use `application/problem+json`, not `application/json`.
+- A `BanderasValidationException` built with field errors (checks that need stored data, such as a config's Variation keys against the Flag's menu) is written as a `ValidationProblemDetails`, the same shape as a validator's 400. Key the errors by the request property name (`OffVariation`, `Rollout`), as FluentValidation does.
 - Request bodies the JSON parser rejects give a 400 with a generic message under the field's path (`$.salt`). `AllowInputFormatterExceptionMessages` is off because the parser's messages name internal .NET types. Don't turn it back on.
 
 ## Request DTOs
