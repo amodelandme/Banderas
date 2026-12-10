@@ -261,3 +261,5 @@ in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for
 * Organizations, teams and multi-tenancy (ADR-0002), including roles per Project (Phase 3 roles apply to the whole installation)
 * Experimentation: A/B analysis, real-time dashboards
 * Managed hosting offering
+* Allowed browser origins per Environment for Client Keys (Phase 3 evaluate routes allow any
+  origin)
