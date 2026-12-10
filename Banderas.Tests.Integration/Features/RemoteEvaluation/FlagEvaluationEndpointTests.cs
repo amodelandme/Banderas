@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -531,7 +530,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         detail.Reason.ShouldBe(EvaluationReason.TargetingMatch);
         detail.VariationKey.ShouldBe("on");
         detail.ErrorCode.ShouldBeNull();
-        (LogLevel level, string entry) = logs.EvaluationEntry();
+        (LogLevel level, string entry) = EvaluationEntry(logs);
         level.ShouldBe(LogLevel.Information);
         entry.ShouldContain($"Flag={FlagKey}", Case.Sensitive);
         entry.ShouldContain("Environment=staging", Case.Sensitive);
@@ -542,7 +541,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             .ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(UserId)))[..8]
             .ToLowerInvariant();
         entry.ShouldContain($"UserId={fingerprint} ", Case.Sensitive);
-        logs.Messages.ShouldAllBe(m => !m.Message.Contains(UserId, StringComparison.Ordinal));
+        logs.Entries.ShouldAllBe(e => !e.Message.Contains(UserId, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -560,7 +559,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             )
         ).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        (LogLevel level, string entry) = logs.EvaluationEntry();
+        (LogLevel level, string entry) = EvaluationEntry(logs);
         level.ShouldBe(LogLevel.Warning);
         entry.ShouldContain("Reason=Error", Case.Sensitive);
         entry.ShouldContain("ErrorCode=ParseError", Case.Sensitive);
@@ -582,6 +581,13 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             .CreateClient();
 
     // ---------------------------------------------------------------- Helpers
+
+    /// <summary>The single "Flag evaluation complete" entry, as its level and message.</summary>
+    private static (LogLevel Level, string Message) EvaluationEntry(RecordingLoggerProvider logs)
+    {
+        LogEntry entry = logs.EntryContaining("Flag evaluation complete");
+        return (entry.Level, entry.Message);
+    }
 
     private static void AssertError(JsonElement detail, string errorCode)
     {
@@ -617,40 +623,5 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             """
         );
         updated.ShouldBe(1);
-    }
-
-    private sealed class RecordingLoggerProvider : ILoggerProvider
-    {
-        public ConcurrentQueue<(LogLevel Level, string Message)> Messages { get; } = new();
-
-        /// <summary>The single "Flag evaluation complete" entry.</summary>
-        public (LogLevel Level, string Message) EvaluationEntry() =>
-            Messages
-                .Where(m =>
-                    m.Message.Contains("Flag evaluation complete", StringComparison.Ordinal)
-                )
-                .ShouldHaveSingleItem();
-
-        public ILogger CreateLogger(string categoryName) => new RecordingLogger(Messages);
-
-        public void Dispose() { }
-
-        private sealed class RecordingLogger(
-            ConcurrentQueue<(LogLevel Level, string Message)> messages
-        ) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                where TState : notnull => null;
-
-            public bool IsEnabled(LogLevel logLevel) => true;
-
-            public void Log<TState>(
-                LogLevel logLevel,
-                EventId eventId,
-                TState state,
-                Exception? exception,
-                Func<TState, Exception?, string> formatter
-            ) => messages.Enqueue((logLevel, formatter(state, exception)));
-        }
     }
 }

@@ -10,7 +10,7 @@ Layout and reasons: ADR-0010.
 
 ## Placement
 
-- A class one feature uses lives in that feature's folder (`Projects`, `Flags`, `RemoteEvaluation`, `HealthAnalysis`), even when it talks to an outside system. When a second feature needs it, move it to `Shared/`. A feature never references another feature; `ArchitectureTests` fails the build otherwise.
+- A class one feature uses lives in that feature's folder (`Projects`, `Flags`, `RemoteEvaluation`, `HealthAnalysis`), even when it talks to an outside system. When a second feature needs it, move it to `Shared/`. A feature never references another feature, and `Infrastructure/` and `Shared/` never reference a feature; `ArchitectureTests` fails the build otherwise. When shared plumbing needs a feature's piece (an exception handler, an OpenAPI transformer), the feature registers it.
 - Each feature registers its own services in one extension method (`AddFlagsFeature()`, `AddHealthAnalysisFeature(config, env)`…), called from `Program.cs`.
 - Services and repositories are concrete classes. Add an interface only for two or more implementations (`IAiFlagAnalyzer`, `ITelemetryService`) or a test seam a real implementation can't give (`IPromptSanitizer`).
 - One service per feature area: `ProjectService` (Projects and Environments), `FlagService` (flag definitions), `FlagConfigService` (a Flag's config in one Environment), `FlagEvaluationService`, `FlagHealthService`. Add a method to the area's service rather than a handler per use case.

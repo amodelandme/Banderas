@@ -21,9 +21,9 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 
 - `GlobalExceptionMiddleware` maps exceptions to RFC 9457 ProblemDetails:
   - `BanderasException` subtypes → their `StatusCode` (400 / 404 / 409), with their `ProblemExtensions` (such as `variationsInUse`) copied into the body;
-  - `AiAnalysisUnavailableException` → 503;
-  - anything else → 500 with no internal details.
-- ProblemDetails responses use `application/problem+json`, not `application/json`. Build them with `ProblemResponses`, so the middleware and a controller that answers an error itself share one shape.
+  - any other exception → the `IExceptionHandler`s features register with `AddExceptionHandler<T>()`, in order (Health Analysis's maps `AiAnalysisUnavailableException` → 503);
+  - anything no handler takes → 500 with no internal details.
+- ProblemDetails responses use `application/problem+json`, not `application/json`. Build and write them with `ProblemResponses`, so the middleware, the feature handlers and a controller that answers an error itself share one shape.
 - A `BanderasValidationException` built with field errors (checks that need stored data, such as a config's Variation keys against the Flag's menu) is written as a `ValidationProblemDetails`, the same shape as a validator's 400. Key the errors by the request property name (`OffVariation`, `Rollout`), as FluentValidation does.
 - Request bodies the JSON parser rejects give a 400 with a generic message under the field's path (`$.salt`). `AllowInputFormatterExceptionMessages` is off because the parser's messages name internal .NET types. Don't turn it back on.
 
@@ -35,5 +35,5 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 
 - Secrets come from Key Vault at runtime through `DefaultAzureCredential`. `Azure__KeyVaultUri=""` skips it locally.
 - `Program.cs` composes: Key Vault, `AddHttp()`, Application Insights, `AddPersistence(config)` and one `Add…Feature()` per feature; in Development it also migrates and runs `DatabaseSeeder`. Registration belongs in those extension methods, not inline. `AddRemoteEvaluationFeature` and `AddHealthAnalysisFeature` take `IHostEnvironment` so the `Testing` environment gets `NullTelemetryService` and no Semantic Kernel or Azure credentials.
-- OpenAPI transformers live in `Infrastructure/Http/OpenApi`: `EnumSchemaTransformer` (enums as strings, `Nullable<T>` unwrapped) and `RolloutSchemaTransformer` (the `Rollout` `oneOf` schema).
+- Shared OpenAPI transformers live in `Infrastructure/Http/OpenApi` (`EnumSchemaTransformer`: enums as strings, `Nullable<T>` unwrapped). A transformer that names a feature's DTOs lives in that feature and is registered by its `Add…Feature()` (`RolloutSchemaTransformer` in `Features/Flags`: the `Rollout` `oneOf` schema).
 - Dev resources: resource group `rg-banderas-dev`, Key Vault `kv-banderas-dev`, App Insights `appi-banderas-dev`, Azure OpenAI `aoai-banderas-dev` (deployment `gpt-5-mini`).

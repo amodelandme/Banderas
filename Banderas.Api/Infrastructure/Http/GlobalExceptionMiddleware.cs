@@ -1,6 +1,5 @@
-using System.Text.Json;
-using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Domain.Exceptions;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Infrastructure.Http;
@@ -8,16 +7,13 @@ namespace Banderas.Api.Infrastructure.Http;
 /// <summary>
 /// Catches all unhandled exceptions in the pipeline and returns a
 /// consistent ProblemDetails response. Domain exceptions are mapped
-/// to their declared HTTP status codes. All other exceptions are logged
-/// and returned as a generic 500.
+/// to their declared HTTP status codes. Any other exception goes to the
+/// <see cref="IExceptionHandler"/>s the features register, in registration
+/// order, so a feature owns the response to its own exceptions. One no handler
+/// takes is logged and returned as a generic 500.
 /// </summary>
 public sealed class GlobalExceptionMiddleware
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-    };
-
     private readonly RequestDelegate _next;
     private readonly ILogger<GlobalExceptionMiddleware> _logger;
 
@@ -39,7 +35,7 @@ public sealed class GlobalExceptionMiddleware
         catch (BanderasValidationException ex) when (ex.Errors.Count > 0)
         {
             // Field errors found after loading stored data take the validators' 400 shape.
-            await WriteProblemAsync(
+            await ProblemResponses.WriteAsync(
                 context,
                 new ValidationProblemDetails(ex.Errors.ToDictionary(e => e.Key, e => e.Value))
                 {
@@ -58,27 +54,20 @@ public sealed class GlobalExceptionMiddleware
                 problem.Extensions[name] = value;
             }
 
-            await WriteProblemAsync(context, problem);
-        }
-        catch (AiAnalysisUnavailableException ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Flag health analysis is currently unavailable. Reason={Reason}",
-                ex.Message
-            );
-
-            await WriteProblemDetailsAsync(
-                context,
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                title: "Flag health analysis is currently unavailable.",
-                detail: "The flag health analysis service could not be reached. "
-                    + "Please try again later.",
-                type: "https://tools.ietf.org/html/rfc9110#section-15.6.4"
-            );
+            await ProblemResponses.WriteAsync(context, problem);
         }
         catch (Exception ex)
         {
+            foreach (
+                IExceptionHandler handler in context.RequestServices.GetServices<IExceptionHandler>()
+            )
+            {
+                if (await handler.TryHandleAsync(context, ex, context.RequestAborted))
+                {
+                    return;
+                }
+            }
+
             _logger.LogError(
                 ex,
                 "Unhandled exception on {Method} {Path}",
@@ -86,35 +75,15 @@ public sealed class GlobalExceptionMiddleware
                 context.Request.Path
             );
 
-            await WriteProblemDetailsAsync(
+            await ProblemResponses.WriteAsync(
                 context,
-                statusCode: StatusCodes.Status500InternalServerError,
-                title: "An unexpected error occurred.",
-                detail: "An internal error occurred. Please try again later."
+                ProblemResponses.Create(
+                    context,
+                    StatusCodes.Status500InternalServerError,
+                    detail: "An internal error occurred. Please try again later.",
+                    title: "An unexpected error occurred."
+                )
             );
         }
-    }
-
-    private static Task WriteProblemDetailsAsync(
-        HttpContext context,
-        int statusCode,
-        string detail,
-        string? title = null,
-        string type = "about:blank"
-    ) =>
-        WriteProblemAsync(
-            context,
-            ProblemResponses.Create(context, statusCode, detail, title, type)
-        );
-
-    private static async Task WriteProblemAsync(HttpContext context, ProblemDetails problem)
-    {
-        context.Response.StatusCode = problem.Status!.Value;
-        context.Response.ContentType = ProblemResponses.ContentType;
-
-        // Serialized as its runtime type, so a ValidationProblemDetails keeps its "errors".
-        await context.Response.WriteAsync(
-            JsonSerializer.Serialize(problem, problem.GetType(), JsonOptions)
-        );
     }
 }

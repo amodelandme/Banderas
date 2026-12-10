@@ -4,11 +4,11 @@ using System.Text;
 using System.Text.Json;
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Tests.Integration.Fixtures;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Shouldly;
 
 namespace Banderas.Tests.Integration.Features.HealthAnalysis;
@@ -227,18 +227,28 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PostHealthAnalysis_WhenAiUnavailable_Returns503ProblemDetailsAsync()
+    public async Task PostHealthAnalysis_WhenAiUnavailable_Returns503ProblemDetailsAndLogsAWarningAsync()
     {
-        using HttpClient client = Factory.CreateClientWithThrowingAiFlagAnalyzer();
+        RecordingLoggerProvider logs = new();
+        using HttpClient client = Factory.CreateClientWithThrowingAiFlagAnalyzer(logs);
         await CreateFlagAsync(client, "dark-mode");
 
         HttpResponseMessage response = await client.PostAsJsonAsync(HealthRoute(), new { });
 
-        ProblemDetails problem = await ReadProblemDetailsAsync(
-            response,
-            HttpStatusCode.ServiceUnavailable
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        AssertProblemContentType(response);
+        (await response.Content.ReadAsStringAsync()).ShouldBe(
+            """
+            {"type":"https://tools.ietf.org/html/rfc9110#section-15.6.4","title":"Flag health analysis is currently unavailable.","status":503,"detail":"The flag health analysis service could not be reached. Please try again later.","instance":"/api/v1/projects/default/health-analysis"}
+            """
         );
-        problem.Title.ShouldBe("Flag health analysis is currently unavailable.");
+
+        LogEntry entry = logs.EntryContaining("Flag health analysis is currently unavailable.");
+        entry.Level.ShouldBe(LogLevel.Warning);
+        entry.Message.ShouldBe(
+            "Flag health analysis is currently unavailable. Reason=Stub: AI analysis unavailable."
+        );
+        entry.Exception.ShouldBeOfType<AiAnalysisUnavailableException>();
     }
 
     private static async Task CreateFlagAsync(

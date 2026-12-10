@@ -291,7 +291,7 @@ actions.
 The old `{name}` route param on GET and PUT had no character allowlist. The fix is
 `RouteParameterGuard.ValidateProjectKey`, `ValidateEnvironmentKey` and
 `ValidateFlagKey`, each returning `400` for a value that doesn't match its key
-pattern. (The Phase 1 `ValidateName` is unused since the old routes were removed.)
+pattern. (The Phase 1 `ValidateName` was deleted in #117, unused since the old routes were removed.)
 
 ### KI-NEW-001 — `BeValidPercentageConfig` / `BeValidRoleConfig` Duplicated
 **Severity:** Low — code quality, no runtime impact | **Status:** Closed — the validators were removed with the old model (#94)

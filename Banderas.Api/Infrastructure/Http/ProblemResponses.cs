@@ -1,14 +1,21 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Infrastructure.Http;
 
 /// <summary>
 /// The one place the API's error ProblemDetails get their shape (type, title, status, detail, instance), so
-/// <c>GlobalExceptionMiddleware</c> and controllers that answer an error themselves cannot drift apart.
+/// <c>GlobalExceptionMiddleware</c>, the features' exception handlers and controllers that answer an error
+/// themselves cannot drift apart.
 /// </summary>
 public static class ProblemResponses
 {
     public const string ContentType = "application/problem+json";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
 
     public static ProblemDetails Create(
         HttpContext context,
@@ -29,6 +36,18 @@ public static class ProblemResponses
     /// <summary>Wraps a ProblemDetails in a controller result with its status and content type.</summary>
     public static ObjectResult ToResult(ProblemDetails problem) =>
         new(problem) { StatusCode = problem.Status, ContentTypes = { ContentType } };
+
+    /// <summary>Writes a ProblemDetails as the response: its status, the problem content type and the body.</summary>
+    public static async Task WriteAsync(HttpContext context, ProblemDetails problem)
+    {
+        context.Response.StatusCode = problem.Status!.Value;
+        context.Response.ContentType = ContentType;
+
+        // Serialized as its runtime type, so a ValidationProblemDetails keeps its "errors".
+        await context.Response.WriteAsync(
+            JsonSerializer.Serialize(problem, problem.GetType(), JsonOptions)
+        );
+    }
 
     private static string TitleFor(int statusCode) =>
         statusCode switch

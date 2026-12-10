@@ -16,7 +16,9 @@ namespace Banderas.Tests.Architecture;
 public sealed class ArchitectureTests
 {
     private const string FeaturesNamespace = "Banderas.Api.Features";
+    private const string InfrastructureNamespace = "Banderas.Api.Infrastructure";
     private const string PersistenceNamespace = "Banderas.Api.Infrastructure.Persistence";
+    private const string SharedNamespace = "Banderas.Api.Shared";
     private const string DomainNamespace = "Banderas.Domain";
 
     private static readonly ArchAssembly ApiAssembly = typeof(BanderasDbContext).Assembly;
@@ -74,6 +76,26 @@ public sealed class ArchitectureTests
             .NotDependOnAnyTypesThat()
             .ResideInNamespaceOrBelow($"{FeaturesNamespace}.{otherFeature}")
             .Because("a class two features use belongs in Shared/ (ADR-0010)");
+
+        rule.Check(Api);
+    }
+
+    [Theory]
+    [InlineData(InfrastructureNamespace)]
+    [InlineData(SharedNamespace)]
+    public void InfrastructureAndShared_DoNotDependOnFeatures(string layer)
+    {
+        // Program.cs, the composition root, lives in the global namespace and may reference features.
+        IArchRule rule = Types()
+            .That()
+            .ResideInNamespaceOrBelow(layer)
+            .Should()
+            .NotDependOnAnyTypesThat()
+            .ResideInNamespaceOrBelow(FeaturesNamespace)
+            .Because(
+                "features build on Infrastructure and Shared, never the reverse: a feature registers "
+                    + "its own handlers, transformers and filters (ADR-0010)"
+            );
 
         rule.Check(Api);
     }

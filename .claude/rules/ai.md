@@ -24,6 +24,6 @@ Applies to `POST /api/v1/projects/{project}/health-analysis`: `FlagHealthService
 
 ## Failure and degradation
 
-- Wrap every analyzer failure as `AiAnalysisUnavailableException`. It extends `Exception` directly (not `BanderasException`) and `GlobalExceptionMiddleware` maps it to 503.
+- Wrap every analyzer failure as `AiAnalysisUnavailableException`. It extends `Exception` directly (not `BanderasException`) and `AiAnalysisUnavailableExceptionHandler`, which `AddHealthAnalysisFeature` registers, maps it to 503.
 - If `AzureOpenAI:Endpoint` is missing, `UnavailableAiFlagAnalyzer` is registered. The app still starts, and only the health-analysis endpoint returns 503.
 - In the `Testing` environment, `AddHealthAnalysisFeature` registers no Semantic Kernel, no `DefaultAzureCredential` and no analyzer. `BanderasApiFactory` registers `StubAiFlagAnalyzer`, so CI makes no live Azure calls.

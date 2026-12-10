@@ -34,8 +34,10 @@ organised by feature.
   customers' apps (ADR-0005). `EngineDependencyTests` checks both the assembly and the project
   file.
 - Inside `Banderas.Api`, the boundaries are architecture tests (ArchUnitNET, in
-  `Banderas.Tests/Architecture`): no feature folder references another, only
-  `Infrastructure/Persistence` uses `BanderasDbContext`, and no endpoint returns a Domain type.
+  `Banderas.Tests/Architecture`): no feature folder references another, `Infrastructure/` and
+  `Shared/` reference no feature, only `Infrastructure/Persistence` uses `BanderasDbContext`,
+  and no endpoint returns a Domain type. A feature plugs its own pieces into the shared
+  plumbing from its `Add…Feature()` method (an `IExceptionHandler`, an OpenAPI transformer).
 
 One request, end to end:
 
@@ -162,8 +164,9 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   patterns (400).
 - `GlobalExceptionMiddleware` maps exceptions to RFC 9457 ProblemDetails
   (`application/problem+json`): `BanderasException` subtypes to their status code with their
-  extensions (such as `variationsInUse`), `AiAnalysisUnavailableException` to 503, anything
-  else to 500 with no internal details. `ProblemResponses` builds every error body, so the
+  extensions (such as `variationsInUse`). Any other exception goes to the `IExceptionHandler`s
+  the features register: Health Analysis's maps `AiAnalysisUnavailableException` to 503.
+  Anything left is a 500 with no internal details. `ProblemResponses` builds every error body, so the
   evaluate 404 (`errorCode: FlagNotFound`) has the same shape.
 - Request DTOs reject unknown fields (`JsonUnmappedMemberHandling.Disallow`), so a `salt` or a
   `defaultValue` is a 400. Parser errors give a generic message under the field's path.
