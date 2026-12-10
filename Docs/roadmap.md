@@ -131,7 +131,9 @@ mutation score is recorded.
 ADR-0007 and ADR-0008.
 
 **Before starting:** #117 (architecture rule: `Infrastructure` and `Shared` don't depend on
-features), so auth, rate-limit and audit code in `Infrastructure/Http` starts clean.
+features), so auth, rate-limit and audit code in `Infrastructure/Http` starts clean, and #121
+(the Archived-Flag rule in one place; archiving an Archived Flag is 409), so the audit log
+wraps one rule.
 
 * [ ] JWT bearer auth for people through any OIDC provider; Entra ID app roles by default
       (Admin, Editor, Viewer)
@@ -219,6 +221,11 @@ The operator interface for v1.0 is the CLI plus Scalar.
 
 * [ ] A full, well-designed web UI for flags, environments, rollouts, targeting and keys,
       with OIDC login and role-aware screens
+* [ ] An "explain this result" debug view: its own management endpoint behind a person's JWT
+      (Viewer or above). The evaluate endpoint stays SDK-Key-only (Phase 3), so the two
+      security planes don't share a route
+* [ ] Key list highlights SDK Keys that are old or unused (thresholds decided then; the API
+      returns `createdAt` and `lastUsedAt` from Phase 3)
 
 Framework and design system are decided at the start of the phase. Until then, "No UI work"
 remains a guardrail.
@@ -253,6 +260,8 @@ in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for
 * Anomaly detection on evaluation patterns
 * Streaming Ruleset updates (SSE) (ADR-0003)
 * Natural-language rule drafting (as proposals only)
-* Organizations, teams and multi-tenancy (ADR-0002)
+* Organizations, teams and multi-tenancy (ADR-0002), including roles per Project (Phase 3 roles apply to the whole installation)
 * Experimentation: A/B analysis, real-time dashboards
 * Managed hosting offering
+* Allowed browser origins per Environment for Client Keys (Phase 3 evaluate routes allow any
+  origin)
