@@ -130,6 +130,9 @@ mutation score is recorded.
 
 ADR-0007 and ADR-0008.
 
+**Before starting:** #117 (architecture rule: `Infrastructure` and `Shared` don't depend on
+features), so auth, rate-limit and audit code in `Infrastructure/Http` starts clean.
+
 * [ ] JWT bearer auth for people through any OIDC provider; Entra ID app roles by default
       (Admin, Editor, Viewer)
 * [ ] Only Admins change Environments marked as production
@@ -143,6 +146,10 @@ ADR-0007 and ADR-0008.
 ---
 
 ## 🎯 Phase 4 — Targeting
+
+**Before the targeting spec:** #118. The Domain's list of Variations a config uses reads
+only `variation` and `otherwise`; rules that serve more Variations would let a menu edit
+remove one that is still served.
 
 * [ ] Attribute rules: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
       `lessThan`
@@ -158,7 +165,10 @@ the SDK ships with the complete Ruleset format.
 
 ADR-0003 and ADR-0004.
 
-* [ ] Ruleset endpoint per Environment, with ETag/304, behind Server Keys
+* [ ] Ruleset endpoint per Environment, with ETag/304, behind Server Keys. First, lift the
+      private `FlagEvaluationService.ToRulesetFlag` into a named Ruleset builder (Environment
+      and Flags in, Ruleset out) that remote evaluation and this endpoint share, so the
+      fail-closed policy is unit-tested once (code review, December 2026)
 * [ ] In-memory Ruleset per Environment on the server, invalidated on write
 * [ ] OFREP single and bulk evaluation endpoints behind Client Keys (recheck the OFREP spec
       version first)
@@ -212,6 +222,20 @@ The operator interface for v1.0 is the CLI plus Scalar.
 
 Framework and design system are decided at the start of the phase. Until then, "No UI work"
 remains a guardrail.
+
+---
+
+## Deferred design work (code review, 10 December 2026)
+
+The review of the Phase 2 code raised seven candidates. Three are tickets: #117 (before
+Phase 3), #118 (before the Phase 4 spec, with the "config in an Environment" lookup folded
+in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for a trigger:
+
+| Candidate | Do it when |
+|---|---|
+| **Variation menu rules in one place.** `Features/Flags/VariationMenuRules` and `Domain/ValueObjects/Variation` + `VariationMenu` hold the same rules. They match today; drift would turn a 400 into a 409. Fix: the domain returns field errors, the validator translates them, as with `FlagName` | Any change to a Variation rule, or alongside #118 if its design pass picks the same "domain returns errors" pattern |
+| **Archived-Flag rule in one place.** `FlagDefinitionRepository.GetRequiredForUpdateAsync` repeats `FlagDefinition.EnsureNotArchived`, which can't fire because archived Flags are filtered out first. Fewer repository reads would follow | When the archive-twice 404/409 follow-up in `Docs/current-state.md` is picked up, or Phase 3's audit log needs archived Flags loaded |
+| **Health Analysis Key remap inside the input builder.** `FlagHealthService` maps sanitized Keys back to stored Keys with `ToDictionary`. It's safe today, because `[REDACTED]` holds characters a Key can't, so no two Keys sanitize alike | Any change to `PromptSanitizer`'s replacement text or to the Flag Key pattern, or Phase 6's Health Analysis work |
 
 ---
 
