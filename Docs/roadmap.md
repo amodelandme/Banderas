@@ -253,6 +253,6 @@ in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for
 * Anomaly detection on evaluation patterns
 * Streaming Ruleset updates (SSE) (ADR-0003)
 * Natural-language rule drafting (as proposals only)
-* Organizations, teams and multi-tenancy (ADR-0002)
+* Organizations, teams and multi-tenancy (ADR-0002), including roles per Project (Phase 3 roles apply to the whole installation)
 * Experimentation: A/B analysis, real-time dashboards
 * Managed hosting offering
