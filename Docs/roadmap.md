@@ -222,6 +222,8 @@ The operator interface for v1.0 is the CLI plus Scalar.
 * [ ] An "explain this result" debug view: its own management endpoint behind a person's JWT
       (Viewer or above). The evaluate endpoint stays SDK-Key-only (Phase 3), so the two
       security planes don't share a route
+* [ ] Key list highlights SDK Keys that are old or unused (thresholds decided then; the API
+      returns `createdAt` and `lastUsedAt` from Phase 3)
 
 Framework and design system are decided at the start of the phase. Until then, "No UI work"
 remains a guardrail.
