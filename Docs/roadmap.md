@@ -131,7 +131,9 @@ mutation score is recorded.
 ADR-0007 and ADR-0008.
 
 **Before starting:** #117 (architecture rule: `Infrastructure` and `Shared` don't depend on
-features), so auth, rate-limit and audit code in `Infrastructure/Http` starts clean.
+features), so auth, rate-limit and audit code in `Infrastructure/Http` starts clean, and #121
+(the Archived-Flag rule in one place; archiving an Archived Flag is 409), so the audit log
+wraps one rule.
 
 * [ ] JWT bearer auth for people through any OIDC provider; Entra ID app roles by default
       (Admin, Editor, Viewer)
