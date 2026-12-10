@@ -219,6 +219,9 @@ The operator interface for v1.0 is the CLI plus Scalar.
 
 * [ ] A full, well-designed web UI for flags, environments, rollouts, targeting and keys,
       with OIDC login and role-aware screens
+* [ ] An "explain this result" debug view: its own management endpoint behind a person's JWT
+      (Viewer or above). The evaluate endpoint stays SDK-Key-only (Phase 3), so the two
+      security planes don't share a route
 
 Framework and design system are decided at the start of the phase. Until then, "No UI work"
 remains a guardrail.
