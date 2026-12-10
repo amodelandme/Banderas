@@ -10,7 +10,7 @@
 ## Status
 
 **Phase 2 — Model Reset & Shared Evaluation Engine is complete.** Phases 0, 1, 1.5 and 2 are
-done; **Phase 3 — Two Security Planes** is next and not yet specified. The roadmap was
+done; **Phase 3 — Two Security Planes** is next, specified in #122 (sub-issues #123–#128). The roadmap was
 re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
 
 Phase 2 (spec #84, sub-issues #85–#96) delivered:
@@ -47,8 +47,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Next tasks
 
-1. **Specify Phase 3 — Two Security Planes** (`Docs/roadmap.md`, ADR-0007, ADR-0008): OIDC/JWT
-   for people, per-Environment Server and Client Keys for applications, rate limits, audit log.
+1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
+   first #117 and #121, then #123 → #128 in order.
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
