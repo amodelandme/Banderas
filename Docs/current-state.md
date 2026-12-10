@@ -54,10 +54,13 @@ Re-run after changing the engine or its tests, and update this table when the sc
      `/domain-modeling`;
    - archive of an already-archived Flag gives 404 while other changes to it give 409;
    - Health Analysis staleness ignores config edits (configs have no timestamp);
-   - `RouteParameterGuard.ValidateName` is unused since #94;
+   - `RouteParameterGuard.ValidateName` is unused since #94 (#117);
    - `Infrastructure/Http` references two features (`GlobalExceptionMiddleware` →
      `AiAnalysisUnavailableException`, `RolloutSchemaTransformer` → Flags DTOs), and no
-     architecture rule checks references from `Infrastructure` to features.
+     architecture rule checks references from `Infrastructure` to features (#117, before
+     Phase 3).
+3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec, #119 any time.
+   The deferred candidates and their triggers are in `Docs/roadmap.md`.
 
 ---
 
