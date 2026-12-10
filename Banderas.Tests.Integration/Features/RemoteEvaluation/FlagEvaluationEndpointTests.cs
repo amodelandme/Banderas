@@ -530,7 +530,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         detail.Reason.ShouldBe(EvaluationReason.TargetingMatch);
         detail.VariationKey.ShouldBe("on");
         detail.ErrorCode.ShouldBeNull();
-        (LogLevel level, string entry) = EvaluationEntry(logs);
+        (LogLevel level, string entry, _) = logs.EntryContaining("Flag evaluation complete");
         level.ShouldBe(LogLevel.Information);
         entry.ShouldContain($"Flag={FlagKey}", Case.Sensitive);
         entry.ShouldContain("Environment=staging", Case.Sensitive);
@@ -559,7 +559,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             )
         ).StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        (LogLevel level, string entry) = EvaluationEntry(logs);
+        (LogLevel level, string entry, _) = logs.EntryContaining("Flag evaluation complete");
         level.ShouldBe(LogLevel.Warning);
         entry.ShouldContain("Reason=Error", Case.Sensitive);
         entry.ShouldContain("ErrorCode=ParseError", Case.Sensitive);
@@ -581,13 +581,6 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             .CreateClient();
 
     // ---------------------------------------------------------------- Helpers
-
-    /// <summary>The single "Flag evaluation complete" entry, as its level and message.</summary>
-    private static (LogLevel Level, string Message) EvaluationEntry(RecordingLoggerProvider logs)
-    {
-        LogEntry entry = logs.EntryContaining("Flag evaluation complete");
-        return (entry.Level, entry.Message);
-    }
 
     private static void AssertError(JsonElement detail, string errorCode)
     {

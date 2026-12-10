@@ -86,6 +86,7 @@ public sealed class ArchitectureTests
     public void InfrastructureAndShared_DoNotDependOnFeatures(string layer)
     {
         // Program.cs, the composition root, lives in the global namespace and may reference features.
+        // The rule reads IL, so it cannot see a type used only in nameof(...), which compiles to a string.
         IArchRule rule = Types()
             .That()
             .ResideInNamespaceOrBelow(layer)

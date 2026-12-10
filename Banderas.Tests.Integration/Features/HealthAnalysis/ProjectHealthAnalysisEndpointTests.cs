@@ -227,14 +227,14 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PostHealthAnalysis_WhenAiUnavailable_Returns503ProblemDetailsAndLogsAWarningAsync()
+    public async Task PostHealthAnalysis_WhenAiUnavailable_Returns503ProblemDetailsAsync()
     {
-        RecordingLoggerProvider logs = new();
-        using HttpClient client = Factory.CreateClientWithThrowingAiFlagAnalyzer(logs);
+        using HttpClient client = Factory.CreateClientWithThrowingAiFlagAnalyzer();
         await CreateFlagAsync(client, "dark-mode");
 
         HttpResponseMessage response = await client.PostAsJsonAsync(HealthRoute(), new { });
 
+        // The whole body, byte for byte: this response must not change when its handler moves (#117).
         response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         AssertProblemContentType(response);
         (await response.Content.ReadAsStringAsync()).ShouldBe(
@@ -242,6 +242,16 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
             {"type":"https://tools.ietf.org/html/rfc9110#section-15.6.4","title":"Flag health analysis is currently unavailable.","status":503,"detail":"The flag health analysis service could not be reached. Please try again later.","instance":"/api/v1/projects/default/health-analysis"}
             """
         );
+    }
+
+    [Fact]
+    public async Task PostHealthAnalysis_WhenAiUnavailable_LogsAWarningWithTheReasonAsync()
+    {
+        RecordingLoggerProvider logs = new();
+        using HttpClient client = Factory.CreateClientWithThrowingAiFlagAnalyzer(logs);
+        await CreateFlagAsync(client, "dark-mode");
+
+        await client.PostAsJsonAsync(HealthRoute(), new { });
 
         LogEntry entry = logs.EntryContaining("Flag health analysis is currently unavailable.");
         entry.Level.ShouldBe(LogLevel.Warning);

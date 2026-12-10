@@ -4,13 +4,8 @@ using Shouldly;
 
 namespace Banderas.Tests.Integration.Fixtures;
 
-/// <summary>One log entry as the API wrote it: level, category, formatted message and exception.</summary>
-public sealed record LogEntry(
-    LogLevel Level,
-    string Category,
-    string Message,
-    Exception? Exception
-);
+/// <summary>One log entry as the API wrote it: level, formatted message and exception.</summary>
+public sealed record LogEntry(LogLevel Level, string Message, Exception? Exception);
 
 /// <summary>Records every log entry, at every level. Register it as an <see cref="ILoggerProvider"/>.</summary>
 public sealed class RecordingLoggerProvider : ILoggerProvider
@@ -23,12 +18,11 @@ public sealed class RecordingLoggerProvider : ILoggerProvider
             .Where(e => e.Message.Contains(fragment, StringComparison.Ordinal))
             .ShouldHaveSingleItem();
 
-    public ILogger CreateLogger(string categoryName) => new RecordingLogger(categoryName, Entries);
+    public ILogger CreateLogger(string categoryName) => new RecordingLogger(Entries);
 
     public void Dispose() { }
 
-    private sealed class RecordingLogger(string category, ConcurrentQueue<LogEntry> entries)
-        : ILogger
+    private sealed class RecordingLogger(ConcurrentQueue<LogEntry> entries) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
@@ -41,9 +35,6 @@ public sealed class RecordingLoggerProvider : ILoggerProvider
             TState state,
             Exception? exception,
             Func<TState, Exception?, string> formatter
-        ) =>
-            entries.Enqueue(
-                new LogEntry(logLevel, category, formatter(state, exception), exception)
-            );
+        ) => entries.Enqueue(new LogEntry(logLevel, formatter(state, exception), exception));
     }
 }
