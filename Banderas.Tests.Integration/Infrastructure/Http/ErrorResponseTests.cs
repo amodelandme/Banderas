@@ -1,0 +1,161 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using Banderas.Tests.Integration.Fixtures;
+using Shouldly;
+
+namespace Banderas.Tests.Integration.Infrastructure.Http;
+
+/// <summary>
+/// The error responses the exception handling pipeline writes, each raised by a real endpoint (#130). Pinned
+/// byte for byte while <c>GlobalExceptionMiddleware</c> became <c>UseExceptionHandler</c>, then converted to
+/// field-by-field assertions on the raw JSON, which still fail on a renamed, missing or added member.
+/// </summary>
+[Collection("Integration")]
+[Trait("Category", "Integration")]
+public sealed class ErrorResponseTests : IntegrationTestBase
+{
+    private const string FlagsRoute = "/api/v1/projects/default/flags";
+    private const string HealthRoute = "/api/v1/projects/default/health-analysis";
+
+    public ErrorResponseTests(BanderasApiFactory factory)
+        : base(factory) { }
+
+    [Fact]
+    public async Task ValidationExceptionWithFieldErrors_Returns400ValidationProblemDetailsAsync()
+    {
+        await CreateFlagAsync(Client, "dark-mode");
+
+        HttpResponseMessage response = await Client.PutAsync(
+            $"{FlagsRoute}/dark-mode/environments/staging",
+            Json(
+                """{"isOn":true,"offVariation":"maybe","rollout":{"type":"everyone","variation":"on"}}"""
+            )
+        );
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            title: "One or more validation errors occurred.",
+            detail: "One or more validation errors occurred.",
+            instance: $"{FlagsRoute}/dark-mode/environments/staging",
+            "errors"
+        );
+        JsonElement errors = body.RootElement.GetProperty("errors");
+        errors.EnumerateObject().Select(p => p.Name).ShouldBe(["OffVariation"]);
+        errors
+            .GetProperty("OffVariation")
+            .EnumerateArray()
+            .ShouldHaveSingleItem()
+            .GetString()
+            .ShouldBe("The Off Variation 'maybe' isn't in the Flag's menu.");
+    }
+
+    [Fact]
+    public async Task ValidationExceptionWithoutFieldErrors_Returns400ProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.GetAsync($"{FlagsRoute}/Not_A_Key");
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            type: "about:blank",
+            title: "Bad Request",
+            detail: "Flag Key must be 1\u2013100 lowercase letters, digits, dots, hyphens or underscores, "
+                + "starting with a letter or digit.",
+            instance: $"{FlagsRoute}/Not_A_Key"
+        );
+    }
+
+    [Fact]
+    public async Task DomainNotFound_Returns404ProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.GetAsync($"{FlagsRoute}/no-such-flag");
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.NotFound,
+            type: "about:blank",
+            title: "Not Found",
+            detail: "Project 'default' has no Flag with key 'no-such-flag'.",
+            instance: $"{FlagsRoute}/no-such-flag"
+        );
+    }
+
+    [Fact]
+    public async Task DomainConflictWithExtensions_Returns409WithTheExtensionsAsync()
+    {
+        await CreateFlagAsync(Client, "dark-mode");
+        (
+            await Client.PutAsync(
+                $"{FlagsRoute}/dark-mode/environments/staging",
+                Json(
+                    """{"isOn":false,"offVariation":"off","rollout":{"type":"everyone","variation":"on"}}"""
+                )
+            )
+        ).EnsureSuccessStatusCode();
+
+        // Only staging serves "on", so the one use is the whole list.
+        HttpResponseMessage response = await Client.PutAsync(
+            $"{FlagsRoute}/dark-mode",
+            Json(
+                """{"name":"dark-mode","variations":[{"key":"off","kind":"Boolean","value":"false"}]}"""
+            )
+        );
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.Conflict,
+            type: "about:blank",
+            title: "Conflict",
+            detail: "Flag 'dark-mode' still uses the Variations this update removes: "
+                + "'on' in staging rollout.variation. Change those configs first.",
+            instance: $"{FlagsRoute}/dark-mode",
+            "variationsInUse"
+        );
+        JsonElement use = body
+            .RootElement.GetProperty("variationsInUse")
+            .EnumerateArray()
+            .ShouldHaveSingleItem();
+        use.EnumerateObject().Select(p => p.Name).ShouldBe(["environment", "field", "variation"]);
+        use.GetProperty("environment").GetString().ShouldBe("staging");
+        use.GetProperty("field").GetString().ShouldBe("rollout.variation");
+        use.GetProperty("variation").GetString().ShouldBe("on");
+    }
+
+    [Fact]
+    public async Task UnknownException_Returns500WithNoInternalDetailsAsync()
+    {
+        // Health Analysis's 503 handler is registered: the fallback still runs after it declines.
+        using HttpClient client = Factory.CreateClientWithThrowingAiFlagAnalyzer(
+            exception: new InvalidOperationException("Secret internal detail.")
+        );
+        await CreateFlagAsync(client, "dark-mode");
+
+        HttpResponseMessage response = await client.PostAsJsonAsync(HealthRoute, new { });
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.InternalServerError,
+            type: "about:blank",
+            title: "An unexpected error occurred.",
+            detail: "An internal error occurred. Please try again later.",
+            instance: HealthRoute
+        );
+        body.RootElement.GetRawText().ShouldNotContain("Secret", Case.Insensitive);
+    }
+
+    private static StringContent Json(string json) => new(json, Encoding.UTF8, "application/json");
+
+    private static async Task CreateFlagAsync(HttpClient client, string key) =>
+        (
+            await client.PostAsync(
+                FlagsRoute,
+                Json(
+                    $$"""{"key":"{{key}}","name":"{{key}}","variations":[{"key":"off","kind":"Boolean","value":"false"},{"key":"on","kind":"Boolean","value":"true"}]}"""
+                )
+            )
+        ).EnsureSuccessStatusCode();
+}

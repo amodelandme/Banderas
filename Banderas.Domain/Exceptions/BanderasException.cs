@@ -2,7 +2,7 @@ namespace Banderas.Domain.Exceptions;
 
 /// <summary>
 /// Base class for all domain exceptions in Banderas.
-/// Carries the HTTP status code that the middleware will use
+/// Carries the HTTP status code that the API's exception handler will use
 /// when building the ProblemDetails response.
 /// </summary>
 public abstract class BanderasException : Exception

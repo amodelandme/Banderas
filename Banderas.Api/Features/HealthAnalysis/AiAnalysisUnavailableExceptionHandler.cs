@@ -5,8 +5,8 @@ namespace Banderas.Api.Features.HealthAnalysis;
 
 /// <summary>
 /// Answers <see cref="AiAnalysisUnavailableException"/> with a 503 ProblemDetails and logs a warning: the AI
-/// being down is expected, not a bug. <c>GlobalExceptionMiddleware</c> calls it for exceptions it does not
-/// map itself.
+/// being down is expected, not a bug. <c>UseExceptionHandler</c> asks it after the domain handlers that
+/// <c>AddHttp()</c> registers.
 /// </summary>
 internal sealed class AiAnalysisUnavailableExceptionHandler(
     ILogger<AiAnalysisUnavailableExceptionHandler> logger

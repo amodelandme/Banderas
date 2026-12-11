@@ -27,11 +27,11 @@ Rules to enforce:
    repository calls and external service calls.
 7. Evaluation logic lives only in `Banderas.Evaluation`, stays deterministic and never touches
    persistence. Any change to `Bucketing` is a breaking change to a frozen contract (ADR-0006).
-8. `GlobalExceptionMiddleware` is registered as the first middleware in `Program.cs` and
-   handles all unhandled exceptions. Controllers must contain only the happy path — no
-   try/catch blocks. Flag any try/catch in a controller as an error. Domain exceptions
-   (`BanderasException` subclasses) are thrown by the service layer and caught by the
-   middleware; controllers must not catch them.
+8. `UseExceptionHandler` is registered as the first middleware in `Program.cs` and
+   handles all unhandled exceptions through `IExceptionHandler`s, with a 500 fallback.
+   Controllers must contain only the happy path — no try/catch blocks. Flag any try/catch in
+   a controller as an error. Domain exceptions (`BanderasException` subclasses) are thrown by
+   the service layer and mapped by the exception handlers; controllers must not catch them.
 9. Naming conventions: interfaces prefixed with `I`, async methods suffixed with `Async`,
    no abbreviations in public member names.
 10. Zero warnings policy: do not suggest suppressing warnings with `#pragma warning disable`

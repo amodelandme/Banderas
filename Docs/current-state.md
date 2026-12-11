@@ -48,8 +48,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   first #130 (one error-handling pipeline, so auth's 401/403 land in it), then #123 → #128
-   in order. #117 and #121 (the Archived-Flag rule in one place) are done. #131 (OpenAPI snapshot test) before Phase 3 changes the document.
+   #123 → #128 in order. #117, #121 (the Archived-Flag rule in one place) and #130 (one
+   error-handling pipeline, so auth's 401/403 land in it) are done. #131 (OpenAPI snapshot test) before Phase 3 changes the document.
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
@@ -66,6 +66,13 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - The connection string must use the Docker Compose service name, not `localhost`. This is
   correct for the devcontainer. Don't change it.
 - **Long-term fix:** a full docker-compose devcontainer (Phase 7).
+
+### KI-009 — `variationsInUse` order follows the database
+
+- A 409 `VariationInUseException` lists its uses in the order the Flag's configs load, which
+  Postgres doesn't fix. The set is right; the order can change between calls. Found by #130.
+- **Fix:** order the uses (for example by Environment, then field) in
+  `FlagDefinition.UpdateDefinition`, with a test.
 
 ---
 

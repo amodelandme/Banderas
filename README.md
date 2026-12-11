@@ -119,7 +119,7 @@ Banderas/
 │   │   └── HealthAnalysis/         # AI Health Analysis (Semantic Kernel + Azure OpenAI)
 │   ├── Shared/                  # InputSanitizer, VariationResponse
 │   └── Infrastructure/
-│       ├── Http/                   # GlobalExceptionMiddleware, RouteParameterGuard, OpenAPI
+│       ├── Http/                   # Exception handlers, RouteParameterGuard, OpenAPI
 │       └── Persistence/            # DbContext, repositories, migrations, seeding
 ├── Banderas.Tests/           # Unit + architecture tests — xUnit + Shouldly
 └── Banderas.Tests.Integration/ # HTTP integration tests with Testcontainers Postgres
@@ -139,7 +139,7 @@ Domain entities never cross the service boundary. Every service signature uses D
 `FluentValidation.AspNetCore` is deprecated. All validators call `ValidateAsync()` explicitly in controllers before any service code runs. A shared `InputSanitizer` handles HTTP boundary sanitization. Shared rule classes (`FlagMetadataRules`, `VariationMenuRules`) keep the create and update validators in step. Rollout documents are validated by the engine's own parser, so the server can't accept a rollout the engine would reject.
 
 ### RFC 9457 Problem Details (Error Responses)
-Every error returns an `application/problem+json` response conforming to RFC 9457. A domain exception hierarchy (`BanderasException` → `FlagNotFoundException`, `DuplicateFlagKeyException`, `VariationInUseException`, `BanderasValidationException`, …) maps cleanly to HTTP status codes via `GlobalExceptionMiddleware`. AI availability failures use `AiAnalysisUnavailableException` and return `503`.
+Every error returns an `application/problem+json` response conforming to RFC 9457. A domain exception hierarchy (`BanderasException` → `FlagNotFoundException`, `DuplicateFlagKeyException`, `VariationInUseException`, `BanderasValidationException`, …) maps cleanly to HTTP status codes via ASP.NET Core's `UseExceptionHandler` and `IExceptionHandler`s. AI availability failures use `AiAnalysisUnavailableException` and return `503`.
 
 ### Route Parameter Hardening
 `RouteParameterGuard` checks the Project, Environment and Flag Key route values against their key patterns. Requests with characters outside the allowlist are rejected before service logic runs.
@@ -365,7 +365,7 @@ All errors return RFC 9457 `ProblemDetails` with `Content-Type: application/prob
 }
 ```
 
-The exception hierarchy follows the **Open/Closed Principle** — new exception types extend `BanderasException` without modifying `GlobalExceptionMiddleware`.
+The exception hierarchy follows the **Open/Closed Principle** — new exception types extend `BanderasException` without modifying `BanderasExceptionHandler`.
 
 ---
 

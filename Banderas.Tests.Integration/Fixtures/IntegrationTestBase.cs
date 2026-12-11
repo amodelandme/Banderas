@@ -66,6 +66,38 @@ public abstract class IntegrationTestBase : IAsyncLifetime
         response.Content.Headers.ContentType!.MediaType.ShouldBe("application/problem+json");
     }
 
+    /// <summary>
+    /// Asserts an error response field by field on the raw JSON: its status, the problem content type, the
+    /// members in order (<c>type</c>, <c>title</c>, <c>status</c>, <c>detail</c>, <c>instance</c>, then
+    /// <paramref name="extensions"/>, so a member the writer adds fails it) and the standard members' values.
+    /// Returns the body, for the test to assert its extensions.
+    /// </summary>
+    protected static async Task<JsonDocument> AssertProblemBodyAsync(
+        HttpResponseMessage response,
+        HttpStatusCode status,
+        string type,
+        string title,
+        string detail,
+        string instance,
+        params string[] extensions
+    )
+    {
+        response.StatusCode.ShouldBe(status);
+        AssertProblemContentType(response);
+
+        JsonDocument body = await ReadRawJsonAsync(response);
+        JsonElement root = body.RootElement;
+        root.EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(["type", "title", "status", "detail", "instance", .. extensions]);
+        root.GetProperty("type").GetString().ShouldBe(type);
+        root.GetProperty("title").GetString().ShouldBe(title);
+        root.GetProperty("status").GetInt32().ShouldBe((int)status);
+        root.GetProperty("detail").GetString().ShouldBe(detail);
+        root.GetProperty("instance").GetString().ShouldBe(instance);
+        return body;
+    }
+
     protected static async Task<JsonDocument> ReadRawJsonAsync(HttpResponseMessage response)
     {
         string json = await response.Content.ReadAsStringAsync();

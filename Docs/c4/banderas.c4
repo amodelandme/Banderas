@@ -78,7 +78,7 @@ model {
       technology 'ASP.NET Core 10 — Controllers'
 
       http = component 'Infrastructure/Http' {
-        description 'GlobalExceptionMiddleware (RFC 9457 ProblemDetails via ProblemResponses: BanderasException → its status code, AiAnalysisUnavailable → 503), RouteParameterGuard (project, environment and Flag key patterns), OpenAPI transformers (enums as strings, Rollout oneOf schema).'
+        description 'Exception handling: UseExceptionHandler with IExceptionHandlers (RFC 9457 ProblemDetails via ProblemResponses: BanderasException → its status code, AiAnalysisUnavailable → 503 from Health Analysis, anything else → 500 fallback), RouteParameterGuard (project, environment and Flag key patterns), OpenAPI transformers (enums as strings, Rollout oneOf schema).'
         technology 'ASP.NET Core middleware'
       }
 
