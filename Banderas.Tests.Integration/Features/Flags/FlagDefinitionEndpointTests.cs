@@ -508,6 +508,7 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
             await Client.DeleteAsync($"{FlagsRoute}/checkout.new-header"),
             HttpStatusCode.Conflict
         );
+        problem.Title.ShouldBe("Conflict");
         problem.Detail.ShouldNotBeNull().ShouldContain("archived", Case.Sensitive);
     }
 
