@@ -18,7 +18,7 @@ paths:
 - Use the shared `RecordingTelemetryService` (`Banderas.Tests/Helpers`) for `ITelemetryService`; don't write a private fake per test class. The integration project links it too.
 - In integration tests, get the DbContext and repositories from `using var scope = new RepositoryScope(_factory.Services)`.
 - Shared test helpers use only public Domain APIs: `Banderas.Domain` grants `InternalsVisibleTo` to `Banderas.Tests` but not `Banderas.Tests.Integration` (which sees `Banderas.Api` internals instead).
-- `Banderas.Tests/Architecture` enforces ADR-0010: no feature references another, only `Infrastructure/Persistence` uses `BanderasDbContext`, no endpoint returns a Domain type. `EngineDependencyTests` (`Banderas.Tests/EvaluationEngine`) checks `Banderas.Evaluation` references only the BCL. When you add a rule, watch it fail on a planted violation first.
+- `Banderas.Tests/Architecture` enforces ADR-0010: no feature references another, `Infrastructure/` and `Shared/` reference no feature (checked in IL and, for `nameof`, in source), only `Infrastructure/Persistence` uses `BanderasDbContext`, no endpoint returns a Domain type. `EngineDependencyTests` (`Banderas.Tests/EvaluationEngine`) checks `Banderas.Evaluation` references only the BCL. When you add a rule, watch it fail on a planted violation first.
 
 ## Test the observable contract, not the mechanism
 

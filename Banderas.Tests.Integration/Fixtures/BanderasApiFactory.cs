@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Testcontainers.PostgreSql;
 
 namespace Banderas.Tests.Integration.Fixtures;
@@ -24,12 +25,17 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
         AllowAutoRedirect = false,
     };
 
-    public HttpClient CreateClientWithThrowingAiFlagAnalyzer() =>
+    /// <summary>A client whose analyzer always throws; <paramref name="logs"/>, if given, records the logs.</summary>
+    public HttpClient CreateClientWithThrowingAiFlagAnalyzer(ILoggerProvider? logs = null) =>
         WithWebHostBuilder(builder =>
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<IAiFlagAnalyzer>();
                     services.AddScoped<IAiFlagAnalyzer, ThrowingAiFlagAnalyzer>();
+                    if (logs is not null)
+                    {
+                        services.AddSingleton(logs);
+                    }
                 })
             )
             .CreateClient(FactoryClientOptions);

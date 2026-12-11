@@ -8,7 +8,8 @@ public static class HealthAnalysisFeature
 {
     /// <summary>
     /// Registers the Health Analysis feature: its validator, <see cref="IPromptSanitizer"/>,
-    /// <see cref="FlagHealthService"/> and the <see cref="IAiFlagAnalyzer"/>. The <c>Testing</c> environment
+    /// <see cref="FlagHealthService"/>, the <see cref="IAiFlagAnalyzer"/> and the 503 for
+    /// <see cref="AiAnalysisUnavailableException"/>. The <c>Testing</c> environment
     /// skips Semantic Kernel and Azure credentials and registers no analyzer: tests supply their own.
     /// </summary>
     public static IServiceCollection AddHealthAnalysisFeature(
@@ -27,6 +28,9 @@ public static class HealthAnalysisFeature
 
         // Scoped, because it depends on Scoped repositories
         services.AddScoped<FlagHealthService>();
+
+        // GlobalExceptionMiddleware hands it the exceptions it does not map itself
+        services.AddExceptionHandler<AiAnalysisUnavailableExceptionHandler>();
 
         if (environment.IsEnvironment("Testing"))
         {

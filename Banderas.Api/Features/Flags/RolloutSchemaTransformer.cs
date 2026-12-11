@@ -1,9 +1,8 @@
 using System.Text.Json.Nodes;
-using Banderas.Api.Features.Flags;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
-namespace Banderas.Api.Infrastructure.Http.OpenApi;
+namespace Banderas.Api.Features.Flags;
 
 /// <summary>
 /// Documents the rollout object. The DTOs carry it as a raw <c>JsonElement</c> (the engine parses it), which
