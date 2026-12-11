@@ -48,7 +48,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   first #121, then #123 → #128 in order.
+   first #121 and #130 (one error-handling pipeline, so auth's 401/403 land in it), then
+   #123 → #128 in order. #131 (OpenAPI snapshot test) before Phase 3 changes the document.
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
