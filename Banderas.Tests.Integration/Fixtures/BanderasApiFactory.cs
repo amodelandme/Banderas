@@ -1,6 +1,7 @@
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Api.Infrastructure.Persistence;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
+using Banderas.Tests.Helpers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -24,7 +25,7 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
     };
 
     /// <summary>
-    /// A client whose analyzer always throws <paramref name="exception"/>, by default an
+    /// An Admin client whose analyzer always throws <paramref name="exception"/>, by default an
     /// <see cref="AiAnalysisUnavailableException"/>; <paramref name="logs"/>, if given, records the logs.
     /// </summary>
     public HttpClient CreateClientWithThrowingAiFlagAnalyzer(
@@ -49,11 +50,31 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
                     }
                 })
             )
-            .CreateClient(FactoryClientOptions);
+            .CreateClient(FactoryClientOptions)
+            .AsAdmin();
+
+    /// <summary>
+    /// A host whose database can't be reached (nothing listens on the port), for the readiness probe. The
+    /// connection fails fast, so the probe answers in well under its timeout.
+    /// </summary>
+    public WebApplicationFactory<Program> WithUnreachableDatabase() =>
+        WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<DbContextOptions<BanderasDbContext>>();
+                services.RemoveAll<BanderasDbContext>();
+                services.AddDbContext<BanderasDbContext>(options =>
+                    options.UseNpgsql(
+                        "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none;Timeout=2"
+                    )
+                );
+            })
+        );
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseTestAuthentication();
 
         builder.ConfigureAppConfiguration(config =>
         {

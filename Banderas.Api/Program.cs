@@ -3,6 +3,7 @@ using Banderas.Api.Features.Flags;
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Api.Features.Projects;
 using Banderas.Api.Features.RemoteEvaluation;
+using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
 using Banderas.Api.Infrastructure.Persistence;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
@@ -18,6 +19,7 @@ if (!string.IsNullOrWhiteSpace(keyVaultUri))
 }
 
 builder.Services.AddHttp();
+builder.Services.AddJwtAuthentication(builder.Environment);
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddProjectsFeature();
@@ -32,16 +34,21 @@ app.UseExceptionHandler(ExceptionHandling.CreateOptions());
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
-    app.MapScalarApiReference();
+    // Development only, so anonymous: the fallback policy would otherwise require a token to read the docs.
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
 
     // Redirect root to Scalar UI for development convenience
-    app.MapGet("/", () => Results.Redirect("/scalar/v1")).ExcludeFromDescription();
+    app.MapGet("/", () => Results.Redirect("/scalar/v1"))
+        .ExcludeFromDescription()
+        .AllowAnonymous();
 }
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHealthProbes();
 
 if (app.Environment.IsDevelopment())
 {

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Tests.Helpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,10 @@ namespace Banderas.Tests.Integration.Fixtures;
 
 public abstract class IntegrationTestBase : IAsyncLifetime
 {
+    /// <summary>
+    /// A client signed in as an Admin, who may do anything, so a test that isn't about permissions isn't
+    /// limited by them. Tests about roles or tokens use <see cref="CreateAnonymousClient"/>.
+    /// </summary>
     protected HttpClient Client { get; }
 
     protected static JsonSerializerOptions JsonOptions { get; } =
@@ -30,14 +35,21 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     protected IntegrationTestBase(BanderasApiFactory factory)
     {
         _factory = factory;
-        Client = factory.CreateClient(
+        Client = CreateAnonymousClient().AsAdmin();
+    }
+
+    /// <summary>
+    /// A client that sends no token: add one with <see cref="TestAuthentication.WithToken"/> or the
+    /// <c>AsAdmin()</c> / <c>AsEditor()</c> / <c>AsViewer()</c> helpers. The caller disposes it.
+    /// </summary>
+    protected HttpClient CreateAnonymousClient() =>
+        _factory.CreateClient(
             new WebApplicationFactoryClientOptions
             {
                 BaseAddress = new Uri("https://localhost"),
                 AllowAutoRedirect = false,
             }
         );
-    }
 
     public async Task InitializeAsync()
     {

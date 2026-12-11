@@ -15,10 +15,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Shared with the unit test project so both use one telemetry test double. -->
+    <!-- Shared with the unit test project so both use one telemetry test double and one token issuer. -->
     <Compile
       Include="..\Banderas.Tests\Helpers\RecordingTelemetryService.cs"
       Link="Helpers\RecordingTelemetryService.cs"
+    />
+    <Compile
+      Include="..\Banderas.Tests\Helpers\TestAuthentication.cs"
+      Link="Helpers\TestAuthentication.cs"
     />
   </ItemGroup>
 

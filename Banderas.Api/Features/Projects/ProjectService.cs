@@ -23,10 +23,12 @@ public sealed class ProjectService
     /// <exception cref="DuplicateProjectKeyException">The key is taken.</exception>
     public async Task<ProjectResponse> CreateProjectAsync(
         CreateProjectRequest request,
+        Caller caller,
         CancellationToken ct = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(caller);
 
         Project project = new(Clean(request.Key), Clean(request.Name));
 
@@ -64,10 +66,12 @@ public sealed class ProjectService
     public async Task<EnvironmentResponse> CreateEnvironmentAsync(
         string projectKey,
         CreateEnvironmentRequest request,
+        Caller caller,
         CancellationToken ct = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(caller);
 
         Project project = await _projects.GetRequiredAsync(projectKey, ct);
         Environment environment = new(

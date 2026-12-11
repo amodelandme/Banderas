@@ -24,7 +24,7 @@ dotnet test Banderas.sln --filter "Category=Integration"    # integration — ne
 
 Mutation testing of `Banderas.Evaluation` is on demand only (not in CI): `cd Banderas.Tests && dotnet stryker`, or the `Mutation Testing` workflow. Baseline: `Docs/current-state.md`.
 
-Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --project Banderas.Api --launch-profile http`. Smoke requests: `Requests/smoke-test.http`.
+Run locally: `docker compose up -d`, then `Azure__KeyVaultUri="" dotnet run --project Banderas.Api --launch-profile http`. Management routes need a person's JWT: `dotnet user-jwts create --project Banderas.Api --role Admin --claim name="Your Name"` prints one (Development only; the signing key stays in your user secrets), and you send it as `Authorization: Bearer <token>`. Paste it into `@token` in `Requests/smoke-test.http` for the smoke requests. `/health/live` and `/health/ready` need no token.
 
 - Analyzers and code style run in the build. A warning fails CI: fix it, don't suppress it without asking.
 - After adding a package, commit the updated `packages.lock.json`.
@@ -44,7 +44,8 @@ Dependency direction: `Banderas.Api` → `Banderas.Domain` and `Banderas.Api` �
 - **Bucketing is frozen** (ADR-0006). Any change to `Bucketing` needs a new ADR and a versioned scheme; the golden vectors in `Banderas.Tests/EvaluationEngine` must keep passing.
 - **Regex.** Prefer `[GeneratedRegex]` over `new Regex(...)`.
 - **`var`.** Only when the type is apparent from a `new` expression. Factory and validator calls get explicit types (IDE0008, fails CI).
-- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no auth, targeting, SDK or Ruleset endpoints, Redis or UI yet).
+- **Auth.** No endpoint is anonymous except `/health/live`, `/health/ready` and, until #126 gives it SDK Keys, the evaluate route (`AnonymousEndpointTests`). Management controllers carry `[Authorize(Policy = AuthPolicies.…)]`; mutating actions take a `Caller` parameter (bound from the JWT) and pass it to their service (ADR-0012).
+- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no targeting, SDK or Ruleset endpoints, Redis or UI yet).
 
 ## Gotcha
 

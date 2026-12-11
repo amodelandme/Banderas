@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Banderas.Api.Features.HealthAnalysis;
+using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -309,7 +310,8 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
                     BaseAddress = new Uri("https://localhost"),
                     AllowAutoRedirect = false,
                 }
-            );
+            )
+            .AsAdmin();
 
     private sealed class CapturingAiFlagAnalyzer : IAiFlagAnalyzer
     {

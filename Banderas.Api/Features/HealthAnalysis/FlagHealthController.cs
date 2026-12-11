@@ -1,12 +1,15 @@
+using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Features.HealthAnalysis;
 
 /// <summary>The AI health analysis of one Project (Phase 2).</summary>
 [ApiController]
+[Authorize(Policy = AuthPolicies.Viewer)]
 [Route("api/v1/projects/{project}/health-analysis")]
 public sealed class FlagHealthController : ControllerBase
 {

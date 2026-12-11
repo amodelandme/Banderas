@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Banderas.Evaluation;
+using Banderas.Tests.Helpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shouldly;
@@ -93,7 +94,7 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using HttpClient client = factory.CreateClient();
+            using HttpClient client = factory.CreateClient().AsAdmin();
             using JsonDocument flags = JsonDocument.Parse(
                 await client.GetStringAsync(DefaultFlagsRoute)
             );
@@ -145,7 +146,7 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using HttpClient client = factory.CreateClient();
+            using HttpClient client = factory.CreateClient().AsAdmin();
             using JsonDocument flag = JsonDocument.Parse(
                 await client.GetStringAsync($"{DefaultFlagsRoute}/new-dashboard")
             );
@@ -181,7 +182,7 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using HttpClient client = factory.CreateClient();
+            using HttpClient client = factory.CreateClient().AsAdmin();
             string before = await client.GetStringAsync(DefaultFlagsRoute);
 
             using (IServiceScope scope = factory.Services.CreateScope())
@@ -209,7 +210,7 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using HttpClient client = factory.CreateClient();
+            using HttpClient client = factory.CreateClient().AsAdmin();
             using JsonDocument flags = JsonDocument.Parse(
                 await client.GetStringAsync(DefaultFlagsRoute)
             );
@@ -252,7 +253,7 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using HttpClient client = factory.CreateClient();
+            using HttpClient client = factory.CreateClient().AsAdmin();
             (
                 await client.PutAsJsonAsync(
                     $"{DefaultFlagsRoute}/dark-mode/environments/development",
@@ -322,7 +323,7 @@ public sealed class SeedDataStartupTests
 
         try
         {
-            using HttpClient client = factory.CreateClient();
+            using HttpClient client = factory.CreateClient().AsAdmin();
             (await client.DeleteAsync($"{DefaultFlagsRoute}/dark-mode")).EnsureSuccessStatusCode();
 
             using (IServiceScope scope = factory.Services.CreateScope())
