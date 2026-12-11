@@ -234,13 +234,13 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
 
         HttpResponseMessage response = await client.PostAsJsonAsync(HealthRoute(), new { });
 
-        // The whole body, byte for byte: this response must not change when its handler moves (#117).
-        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
-        AssertProblemContentType(response);
-        (await response.Content.ReadAsStringAsync()).ShouldBe(
-            """
-            {"type":"https://tools.ietf.org/html/rfc9110#section-15.6.4","title":"Flag health analysis is currently unavailable.","status":503,"detail":"The flag health analysis service could not be reached. Please try again later.","instance":"/api/v1/projects/default/health-analysis"}
-            """
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.ServiceUnavailable,
+            type: "https://tools.ietf.org/html/rfc9110#section-15.6.4",
+            title: "Flag health analysis is currently unavailable.",
+            detail: "The flag health analysis service could not be reached. Please try again later.",
+            instance: "/api/v1/projects/default/health-analysis"
         );
     }
 
