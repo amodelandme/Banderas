@@ -11,6 +11,7 @@ Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go thr
 
 - EF Core parameterized queries only. `FromSqlRaw` with string concatenation is prohibited.
 - `FlagDefinitionRepository` reads Flags with their configs (`Include`) and skips Archived Flags on every read except `KeyExistsAsync`, because a Key is never reused. The unique index `ux_flag_definitions_project_key` on (Project, Key) is plain, not partial, for the same reason.
+- The single-Flag `…ForUpdate` loads (`GetByKeyForUpdateAsync`, `GetRequiredForUpdateAsync`) return Archived Flags too: the "Archived Flags can't be changed" rule belongs to the domain (`FlagDefinition.EnsureNotArchived`, 409). Don't re-check `IsArchived` here.
 - Retrieval is split by intent: `GetByKeyAsync` / `GetRequiredAsync` / `GetAllAsync` (`AsNoTracking`) for reads, `…ForUpdate…` (tracked) for paths that end in `SaveChangesAsync`.
 - "Find or throw" lives here, once: `GetRequiredAsync`, `GetRequiredEnvironmentAsync`, `GetRequiredForUpdateAsync`. Services call these rather than repeating `?? throw`.
 - Operations that decide which configs exist (Flag create, Environment create, archive, seeding) or check a config against the menu (config update, definition update) run inside `ProjectRepository.InProjectLockAsync`: one transaction holding `FOR NO KEY UPDATE` on the Project row. Do the reads they depend on inside the callback, after the lock is held, or two concurrent requests can each miss the other's row (#88).

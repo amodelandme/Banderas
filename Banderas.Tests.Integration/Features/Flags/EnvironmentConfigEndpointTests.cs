@@ -402,6 +402,20 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task PutConfig_ArchivedFlagWithAnOffVariationNotInTheMenu_Returns409Async()
+    {
+        // The archived check comes before the menu check: a retired Flag takes no change at all.
+        await CreateFlagAsync();
+        (await Client.DeleteAsync($"{FlagsRoute}/{FlagKey}")).EnsureSuccessStatusCode();
+
+        ProblemDetails problem = await ReadProblemDetailsAsync(
+            await PutConfigAsync(ConfigJson(offVariation: "not-in-menu")),
+            HttpStatusCode.Conflict
+        );
+        problem.Detail.ShouldNotBeNull().ShouldContain("archived", Case.Sensitive);
+    }
+
+    [Fact]
     public async Task ConcurrentConfigEdit_SecondSave_ThrowsFlagConcurrencyExceptionAsync()
     {
         await CreateFlagAsync();

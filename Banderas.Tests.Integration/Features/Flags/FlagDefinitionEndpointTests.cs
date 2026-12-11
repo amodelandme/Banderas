@@ -498,13 +498,25 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task ArchiveFlag_Twice_Returns404Async()
+    public async Task ArchiveFlag_Twice_Returns409Async()
     {
+        // The same answer as any other change to an Archived Flag (PUT definition or config).
         (await CreateFlagAsync(FlagBody())).EnsureSuccessStatusCode();
         (await Client.DeleteAsync($"{FlagsRoute}/checkout.new-header")).EnsureSuccessStatusCode();
 
-        await ReadProblemDetailsAsync(
+        ProblemDetails problem = await ReadProblemDetailsAsync(
             await Client.DeleteAsync($"{FlagsRoute}/checkout.new-header"),
+            HttpStatusCode.Conflict
+        );
+        problem.Title.ShouldBe("Conflict");
+        problem.Detail.ShouldNotBeNull().ShouldContain("archived", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task ArchiveFlag_UnknownKey_Returns404Async()
+    {
+        await ReadProblemDetailsAsync(
+            await Client.DeleteAsync($"{FlagsRoute}/never.existed"),
             HttpStatusCode.NotFound
         );
     }

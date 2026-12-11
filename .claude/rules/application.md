@@ -18,7 +18,7 @@ Layout and reasons: ADR-0010.
 ## Service boundary
 
 - Public service methods take route keys and request DTOs (or the engine's `EvaluationContext`) and return response DTOs. Entities are loaded, changed and mapped inside the service (`FlagDefinitionMappings`, `FlagMappings`, private `ToResponse` overloads), so a controller never sees one.
-- Use the repositories' "find or throw" lookups: `ProjectRepository.GetRequiredAsync` / `GetRequiredEnvironmentAsync` (404) and `FlagDefinitionRepository.GetRequiredAsync` (404) or `GetRequiredForUpdateAsync` (404, or 409 for an Archived Flag).
+- Use the repositories' "find or throw" lookups: `ProjectRepository.GetRequiredAsync` / `GetRequiredEnvironmentAsync` (404) and `FlagDefinitionRepository.GetRequiredAsync` (404) or `GetRequiredForUpdateAsync` (404 only for an unknown Key: it returns an Archived Flag, and the Flag's mutation answers 409). A service that checks the change against the stored Flag before mutating (the config's menu check) calls `flag.EnsureNotArchived()` first, so an Archived Flag is 409 whatever the body.
 - Work that decides which configs exist, or checks a config against the menu, runs inside `ProjectRepository.InProjectLockAsync` (see `persistence.md`).
 
 ## Evaluation

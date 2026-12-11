@@ -259,7 +259,13 @@ public sealed class FlagDefinition
         UpdatedAt = ArchivedAt.Value;
     }
 
-    private void EnsureNotArchived()
+    /// <summary>
+    /// The one check behind "an Archived Flag can't be changed". Every mutation calls it first; a caller
+    /// that checks a change against the stored Flag before mutating (the config's menu check) calls it
+    /// earlier, so an Archived Flag answers 409 whatever the change.
+    /// </summary>
+    /// <exception cref="FlagDomainException">The Flag is archived.</exception>
+    public void EnsureNotArchived()
     {
         if (IsArchived)
         {

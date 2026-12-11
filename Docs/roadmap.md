@@ -241,7 +241,6 @@ in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for
 | Candidate | Do it when |
 |---|---|
 | **Variation menu rules in one place.** `Features/Flags/VariationMenuRules` and `Domain/ValueObjects/Variation` + `VariationMenu` hold the same rules. They match today; drift would turn a 400 into a 409. Fix: the domain returns field errors, the validator translates them, as with `FlagName` | Any change to a Variation rule, or alongside #118 if its design pass picks the same "domain returns errors" pattern |
-| **Archived-Flag rule in one place.** `FlagDefinitionRepository.GetRequiredForUpdateAsync` repeats `FlagDefinition.EnsureNotArchived`, which can't fire because archived Flags are filtered out first. Fewer repository reads would follow | When the archive-twice 404/409 follow-up in `Docs/current-state.md` is picked up, or Phase 3's audit log needs archived Flags loaded |
 | **Health Analysis Key remap inside the input builder.** `FlagHealthService` maps sanitized Keys back to stored Keys with `ToDictionary`. It's safe today, because `[REDACTED]` holds characters a Key can't, so no two Keys sanitize alike | Any change to `PromptSanitizer`'s replacement text or to the Flag Key pattern, or Phase 6's Health Analysis work |
 
 ---

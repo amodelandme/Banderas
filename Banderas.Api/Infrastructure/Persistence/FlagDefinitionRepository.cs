@@ -7,8 +7,9 @@ namespace Banderas.Api.Infrastructure.Persistence;
 
 /// <summary>
 /// Persistence for flag definitions and their environment configs. Lookups are by Project and Flag Key.
-/// Every read except <see cref="KeyExistsAsync"/> skips archived Flags (<see cref="GetRequiredForUpdateAsync"/>
-/// checks the Key only to tell an archived Flag from a missing one).
+/// Reads skip archived Flags. The single-Flag loads for changes (<see cref="GetByKeyForUpdateAsync"/>,
+/// <see cref="GetRequiredForUpdateAsync"/>) and <see cref="KeyExistsAsync"/> don't: a change to an archived
+/// Flag is refused by the Flag itself (<see cref="FlagDefinition.Archive"/> and its other mutations), not here.
 /// </summary>
 public sealed class FlagDefinitionRepository
 {
@@ -38,12 +39,15 @@ public sealed class FlagDefinitionRepository
         CancellationToken ct = default
     ) => await Active(projectId).AsNoTracking().FirstOrDefaultAsync(f => f.Key == flagKey, ct);
 
-    /// <summary>The non-archived Flag with <paramref name="flagKey"/>, tracked for changes, or <see langword="null"/>.</summary>
+    /// <summary>
+    /// The Flag with <paramref name="flagKey"/>, archived or not, and its configs, tracked for changes, or
+    /// <see langword="null"/>.
+    /// </summary>
     public async Task<FlagDefinition?> GetByKeyForUpdateAsync(
         Guid projectId,
         string flagKey,
         CancellationToken ct = default
-    ) => await Active(projectId).FirstOrDefaultAsync(f => f.Key == flagKey, ct);
+    ) => await InProject(projectId).FirstOrDefaultAsync(f => f.Key == flagKey, ct);
 
     /// <summary>The non-archived Flag with <paramref name="flagKey"/> and its configs. Read-only.</summary>
     /// <exception cref="FlagNotFoundException">No non-archived Flag has this Key.</exception>
@@ -60,11 +64,10 @@ public sealed class FlagDefinitionRepository
     }
 
     /// <summary>
-    /// The Flag with <paramref name="flagKey"/> and its configs, tracked for changes. For changes to a Flag:
-    /// a change to a retired Flag is a conflict, not a miss.
+    /// The Flag with <paramref name="flagKey"/>, archived or not, and its configs, tracked for changes. An
+    /// archived Flag is returned so that its own mutation refuses the change (409, not 404).
     /// </summary>
     /// <exception cref="FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
-    /// <exception cref="FlagDomainException">The Flag is archived.</exception>
     public async Task<FlagDefinition> GetRequiredForUpdateAsync(
         Project project,
         string flagKey,
@@ -73,17 +76,8 @@ public sealed class FlagDefinitionRepository
     {
         ArgumentNullException.ThrowIfNull(project);
 
-        // Archived Flags are left out of every read, so only the Key check can tell them apart from a
-        // missing one.
         return await GetByKeyForUpdateAsync(project.Id, flagKey, ct)
-            ?? throw (
-                await KeyExistsAsync(project.Id, flagKey, ct)
-                    ? (BanderasException)
-                        new FlagDomainException(
-                            $"Flag '{flagKey}' is archived and cannot be modified."
-                        )
-                    : new FlagNotFoundException(project.Key, flagKey)
-            );
+            ?? throw new FlagNotFoundException(project.Key, flagKey);
     }
 
     /// <summary>Whether any Flag in the Project, archived or not, has <paramref name="flagKey"/>.</summary>
@@ -152,8 +146,11 @@ public sealed class FlagDefinitionRepository
         }
     }
 
+    /// <summary>The Project's Flags, archived or not, with their configs.</summary>
+    private IQueryable<FlagDefinition> InProject(Guid projectId) =>
+        _context.FlagDefinitions.Include(f => f.Configs).Where(f => f.ProjectId == projectId);
+
+    /// <summary>The Project's non-archived Flags with their configs.</summary>
     private IQueryable<FlagDefinition> Active(Guid projectId) =>
-        _context
-            .FlagDefinitions.Include(f => f.Configs)
-            .Where(f => f.ProjectId == projectId && !f.IsArchived);
+        InProject(projectId).Where(f => !f.IsArchived);
 }
