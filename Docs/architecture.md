@@ -44,7 +44,7 @@ One request, end to end:
 ```text
 [ Client ]
     ↓  HTTP  /api/v1/projects/...
-[ Infrastructure/Http — GlobalExceptionMiddleware, RouteParameterGuard, OpenAPI ]
+[ Infrastructure/Http — exception handlers, RouteParameterGuard, OpenAPI ]
     ↓
 [ Features/<X> — controller → validator → service ]          DTOs in, DTOs out
     ↓                         ↓                      ↓
@@ -162,12 +162,23 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   an invalid request returns `400 ValidationProblemDetails` before any service code runs.
 - `RouteParameterGuard` checks `{project}`, `{environment}` and `{key}` against their key
   patterns (400).
-- `GlobalExceptionMiddleware` maps exceptions to RFC 9457 ProblemDetails
-  (`application/problem+json`): `BanderasException` subtypes to their status code with their
-  extensions (such as `variationsInUse`). Any other exception goes to the `IExceptionHandler`s
-  the features register: Health Analysis's maps `AiAnalysisUnavailableException` to 503.
-  Anything left is a 500 with no internal details. `ProblemResponses` builds every error body, so the
-  evaluate 404 (`errorCode: FlagNotFound`) has the same shape.
+- `UseExceptionHandler`, first in the pipeline, maps exceptions to RFC 9457 ProblemDetails
+  (`application/problem+json`) through ASP.NET Core's `IExceptionHandler`s, asked in registration
+  order (#130). `AddHttp()` registers the domain ones: `ValidationExceptionHandler` (field errors →
+  400 `ValidationProblemDetails`) and `BanderasExceptionHandler` (`BanderasException` subtypes → their
+  status code with their extensions, such as `variationsInUse`). Each feature registers handlers for
+  its own exceptions: Health Analysis's maps `AiAnalysisUnavailableException` to 503. An exception
+  no handler takes reaches the fallback in `ExceptionHandling.CreateOptions()`: one Error log and a
+  500 with no internal details. The fallback is an option, not a handler, so it runs last whatever
+  the features register. `ProblemResponses` builds every error body, so the evaluate 404
+  (`errorCode: FlagNotFound`) has the same shape.
+- Error logs: the handlers and the fallback write their own (the 503 warning, the 500 error), and
+  `SuppressDiagnosticsCallback` turns off the middleware's own `UnhandledException` log, which .NET 10
+  still writes for the fallback path. Trade-off: that also drops the middleware's `error.type` tag on
+  `http.server.request.duration` and its EventSource event, which `GlobalExceptionMiddleware` never
+  produced either. The framework middleware also marks error responses uncacheable
+  (`Cache-Control: no-cache,no-store`), answers a client-aborted request with 499 and a Debug log
+  instead of a 500, and rethrows when the response has already started.
 - Request DTOs reject unknown fields (`JsonUnmappedMemberHandling.Disallow`), so a `salt` or a
   `defaultValue` is a 400. Parser errors give a generic message under the field's path.
 - OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`. Transformers document

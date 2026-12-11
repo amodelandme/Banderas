@@ -29,7 +29,7 @@ public static class HealthAnalysisFeature
         // Scoped, because it depends on Scoped repositories
         services.AddScoped<FlagHealthService>();
 
-        // GlobalExceptionMiddleware hands it the exceptions it does not map itself
+        // UseExceptionHandler asks it after the domain handlers AddHttp registers
         services.AddExceptionHandler<AiAnalysisUnavailableExceptionHandler>();
 
         if (environment.IsEnvironment("Testing"))

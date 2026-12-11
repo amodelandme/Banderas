@@ -23,7 +23,7 @@ paths:
 ## Test the observable contract, not the mechanism
 
 - When a value passes through several sanitization layers, assert what arrives at the destination.
-- When two checks could answer one request, integration tests assert the one the caller sees (for example 409 from `FlagDefinition.EnsureNotArchived` before the config's menu check). Cover an exception's middleware mapping through a real endpoint that raises it, not a test-only route.
+- When two checks could answer one request, integration tests assert the one the caller sees (for example 409 from `FlagDefinition.EnsureNotArchived` before the config's menu check). Cover an exception's handler mapping through a real endpoint that raises it, not a test-only route.
 - Private boundary guards get direct tests through the public boundary around them, plus one HTTP test for the error surface.
 
 ## Contract tests

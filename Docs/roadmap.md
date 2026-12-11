@@ -136,7 +136,7 @@ ADR-0007 and ADR-0008.
       auth, rate-limit and audit code in `Infrastructure/Http` starts clean
 * [x] #121 (the Archived-Flag rule in one place; archiving an Archived Flag is 409), so the
       audit log wraps one rule
-* [ ] #130 (one error-handling pipeline), so auth's 401/403 land in it
+* [x] #130 (one error-handling pipeline), so auth's 401/403 land in it
 
 **Phase 3:**
 

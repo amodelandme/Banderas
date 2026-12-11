@@ -27,8 +27,8 @@ builder.Services.AddHealthAnalysisFeature(builder.Configuration, builder.Environ
 
 WebApplication app = builder.Build();
 
-// Must be first — wraps the entire pipeline
-app.UseMiddleware<GlobalExceptionMiddleware>();
+// Must be first: it wraps the entire pipeline.
+app.UseExceptionHandler(ExceptionHandling.CreateOptions());
 
 if (app.Environment.IsDevelopment())
 {

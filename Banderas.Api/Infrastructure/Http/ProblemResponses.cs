@@ -5,8 +5,8 @@ namespace Banderas.Api.Infrastructure.Http;
 
 /// <summary>
 /// The one place the API's error ProblemDetails get their shape (type, title, status, detail, instance), so
-/// <c>GlobalExceptionMiddleware</c>, the features' exception handlers and controllers that answer an error
-/// themselves cannot drift apart.
+/// the exception handlers (<see cref="ExceptionHandling"/>, the domain ones and the features' own) and
+/// controllers that answer an error themselves cannot drift apart.
 /// </summary>
 public static class ProblemResponses
 {

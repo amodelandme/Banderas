@@ -6,11 +6,17 @@ namespace Banderas.Api.Infrastructure.Http;
 public static class HttpSetup
 {
     /// <summary>
-    /// Registers the controllers, their JSON options and the OpenAPI document with its shared transformers.
-    /// A feature registers the transformers of its own schemas.
+    /// Registers the controllers, their JSON options, the OpenAPI document with its shared transformers, and
+    /// the exception handlers for domain errors. A feature registers the transformers of its own schemas and
+    /// the handlers of its own exceptions.
     /// </summary>
     public static IServiceCollection AddHttp(this IServiceCollection services)
     {
+        // In this order: the middleware asks handlers in registration order, and a validation exception with
+        // field errors is also a BanderasException. These run before every feature's handlers.
+        services.AddExceptionHandler<ValidationExceptionHandler>();
+        services.AddExceptionHandler<BanderasExceptionHandler>();
+
         services
             .AddControllers()
             .AddJsonOptions(options =>

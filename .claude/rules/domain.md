@@ -35,4 +35,4 @@ The domain is never in an invalid state. It references no other project: no EF C
 
 ## Exceptions
 
-- Domain exceptions extend `BanderasException` and carry their status code. `GlobalExceptionMiddleware` maps them to 400/404/409 ProblemDetails, and copies `ProblemExtensions` (such as `variationsInUse`) into the body.
+- Domain exceptions extend `BanderasException` and carry their status code. `BanderasExceptionHandler` (`Infrastructure/Http`) maps them to 400/404/409 ProblemDetails, and copies `ProblemExtensions` (such as `variationsInUse`) into the body.

@@ -19,11 +19,12 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 
 ## Errors
 
-- `GlobalExceptionMiddleware` maps exceptions to RFC 9457 ProblemDetails:
-  - `BanderasException` subtypes → their `StatusCode` (400 / 404 / 409), with their `ProblemExtensions` (such as `variationsInUse`) copied into the body;
-  - any other exception → the `IExceptionHandler`s features register with `AddExceptionHandler<T>()`, in order (Health Analysis's maps `AiAnalysisUnavailableException` → 503);
-  - anything no handler takes → 500 with no internal details.
-- ProblemDetails responses use `application/problem+json`, not `application/json`. Build and write them with `ProblemResponses`, so the middleware, the feature handlers and a controller that answers an error itself share one shape.
+- `app.UseExceptionHandler(ExceptionHandling.CreateOptions())`, first in `Program.cs`, maps exceptions to RFC 9457 ProblemDetails. It asks the registered `IExceptionHandler`s in registration order:
+  - `ValidationExceptionHandler` and `BanderasExceptionHandler`, registered by `AddHttp()` in that order: `BanderasException` subtypes → their `StatusCode` (400 / 404 / 409), with their `ProblemExtensions` (such as `variationsInUse`) copied into the body;
+  - then the handlers features register with `AddExceptionHandler<T>()` in their `Add…Feature()` (Health Analysis's maps `AiAnalysisUnavailableException` → 503). A feature's exception gets a handler in that feature, never a case in `Infrastructure/Http`;
+  - anything no handler takes → the fallback in `ExceptionHandling`: one Error log, then 500 with no internal details. Keep it the options' `ExceptionHandler`, not an `IExceptionHandler`: `AddHttp()` runs before the features, so a catch-all handler there would run first.
+- A handler that returns `true` writes the whole response and its own log, if any. `SuppressDiagnosticsCallback` keeps the middleware from logging the exception a second time.
+- ProblemDetails responses use `application/problem+json`, not `application/json`. Build and write them with `ProblemResponses`, not `IProblemDetailsService` (it adds members such as `traceId`), so the exception handlers and a controller that answers an error itself share one shape.
 - A `BanderasValidationException` built with field errors (checks that need stored data, such as a config's Variation keys against the Flag's menu) is written as a `ValidationProblemDetails`, the same shape as a validator's 400. Key the errors by the request property name (`OffVariation`, `Rollout`), as FluentValidation does.
 - Request bodies the JSON parser rejects give a 400 with a generic message under the field's path (`$.salt`). `AllowInputFormatterExceptionMessages` is off because the parser's messages name internal .NET types. Don't turn it back on.
 
