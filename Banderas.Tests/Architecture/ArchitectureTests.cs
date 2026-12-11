@@ -86,7 +86,8 @@ public sealed class ArchitectureTests
     public void InfrastructureAndShared_DoNotDependOnFeatures(string layer)
     {
         // Program.cs, the composition root, lives in the global namespace and may reference features.
-        // The rule reads IL, so it cannot see a type used only in nameof(...), which compiles to a string.
+        // The rule reads IL, so it cannot see a type used only in nameof(...), which compiles to a string:
+        // InfrastructureAndShared_SourceDoesNotNameFeatures covers that.
         IArchRule rule = Types()
             .That()
             .ResideInNamespaceOrBelow(layer)
@@ -99,6 +100,33 @@ public sealed class ArchitectureTests
             );
 
         rule.Check(Api);
+    }
+
+    [Theory]
+    [InlineData("Infrastructure")]
+    [InlineData("Shared")]
+    public void InfrastructureAndShared_SourceDoesNotNameFeatures(string folder)
+    {
+        // Backs up the rule above, which reads IL: a type used only in nameof(...) leaves no reference
+        // there, but its namespace is still in the source (a using, or a fully qualified name).
+        string root = Path.Combine(SolutionDirectory(), "Banderas.Api", folder);
+        string[] offenders =
+        [
+            .. Directory
+                .EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+                .SelectMany(file =>
+                    File.ReadLines(file)
+                        .Select((line, index) => (line, number: index + 1))
+                        .Where(l => l.line.Contains(FeaturesNamespace, StringComparison.Ordinal))
+                        .Select(l =>
+                            $"{Path.GetRelativePath(root, file)}:{l.number}: {l.line.Trim()}"
+                        )
+                ),
+        ];
+
+        offenders.ShouldBeEmpty(
+            $"{folder}/ must not name a feature: features build on it, never the reverse (ADR-0010)"
+        );
     }
 
     [Fact]
@@ -137,6 +165,21 @@ public sealed class ArchitectureTests
             .Because("controllers speak only in DTOs");
 
         rule.Check(Api);
+    }
+
+    /// <summary>The repository root: the nearest folder above the test binaries with <c>Banderas.sln</c>.</summary>
+    private static string SolutionDirectory()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (
+            directory is not null && !File.Exists(Path.Combine(directory.FullName, "Banderas.sln"))
+        )
+        {
+            directory = directory.Parent;
+        }
+
+        directory.ShouldNotBeNull("the test runs from inside the repository");
+        return directory.FullName;
     }
 
     /// <summary>Whether the type, or any generic argument of it at any depth, is a Domain type.</summary>
