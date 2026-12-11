@@ -263,6 +263,10 @@ in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for
 * Scheduled flags and gradual (time + percentage) rollouts
 * Anomaly detection on evaluation patterns
 * Streaming Ruleset updates (SSE) (ADR-0003)
+* Relay proxy / sidecar: a small deployable that polls the Ruleset (Server Key), serves it to
+  SDKs and answers OFREP locally, cutting fan-out and riding out upstream outages. It must
+  validate Client Keys and forward Evaluation Summaries. Phase 5 should keep the Ruleset
+  polling client and the OFREP adapter reusable outside `Banderas.Api` so this stays cheap
 * Natural-language rule drafting (as proposals only)
 * Organizations, teams and multi-tenancy (ADR-0002), including roles per Project (Phase 3 roles apply to the whole installation)
 * Experimentation: A/B analysis, real-time dashboards
