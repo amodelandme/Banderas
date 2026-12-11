@@ -7,8 +7,7 @@ public static class FlagsFeature
 {
     /// <summary>
     /// Registers the Flags feature: its validators, <see cref="FlagService"/>, <see cref="FlagConfigService"/>
-    /// and the <see cref="RolloutSchemaTransformer"/> of every OpenAPI document. Call after <c>AddHttp()</c>, so
-    /// the transformer runs after the shared ones, as it always has.
+    /// and the <see cref="RolloutSchemaTransformer"/> of every OpenAPI document.
     /// </summary>
     public static IServiceCollection AddFlagsFeature(this IServiceCollection services)
     {

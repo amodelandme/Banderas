@@ -31,6 +31,14 @@ paths:
 - Parse the raw `JsonDocument` and assert field names as string literals. Typed deserialization is case-insensitive and hides wire-format changes.
 - Keep contract tests separate from behavioral tests.
 
+## Snapshot tests
+
+- `OpenApiSnapshotTests` compares the `v1` OpenAPI document to `Banderas.Tests.Integration/Snapshots/openapi-v1.json`. Any change to the document fails it, with a line diff.
+- After an intended change, rewrite the snapshot and review it as a git diff:
+  `UPDATE_SNAPSHOTS=1 dotnet test Banderas.sln --filter "FullyQualifiedName~OpenApiSnapshotTests"`, then commit the file with the change. Update runs refuse to run in CI (`CI` set).
+- A snapshot says only that something changed. Keep the semantic contract tests (e.g. `RolloutOpenApiSchemaTests`) that say what must stay true.
+- Compare with `Snapshot.ShouldMatch` (`Fixtures/Snapshot.cs`); it normalizes line endings.
+
 ## Errors
 
 - Assert ProblemDetails responses have content type `application/problem+json`.

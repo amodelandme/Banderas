@@ -48,8 +48,9 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   #123 → #128 in order. #117, #121 (the Archived-Flag rule in one place) and #130 (one
-   error-handling pipeline, so auth's 401/403 land in it) are done. #131 (OpenAPI snapshot test) before Phase 3 changes the document.
+   #123 → #128 in order. #117, #121 (the Archived-Flag rule in one place), #130 (one
+   error-handling pipeline, so auth's 401/403 land in it) and #131 (OpenAPI snapshot test) are done.
+   Phase 3 changes the OpenAPI document: update the snapshot on purpose (`.claude/rules/testing.md`).
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
