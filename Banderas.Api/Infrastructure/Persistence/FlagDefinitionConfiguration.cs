@@ -25,7 +25,10 @@ public sealed class FlagDefinitionConfiguration : IEntityTypeConfiguration<FlagD
 
         builder.Property(f => f.Key).IsRequired().HasMaxLength(FlagKey.MaxLength);
         builder.Property(f => f.Name).IsRequired().HasMaxLength(FlagName.MaxLength);
-        builder.Property(f => f.Description).HasMaxLength(500).IsRequired(false);
+        builder
+            .Property(f => f.Description)
+            .HasMaxLength(FlagDescription.MaxLength)
+            .IsRequired(false);
         builder
             .Property(f => f.Tags)
             .IsRequired()

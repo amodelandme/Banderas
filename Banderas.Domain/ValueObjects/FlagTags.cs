@@ -15,7 +15,7 @@ public static partial class FlagTags
     public const int MaxLength = 50;
 
     /// <summary>The characters a normalized tag may contain.</summary>
-    public const string Pattern = "^[a-z0-9_-]+$";
+    public const string Pattern = @"^[a-z0-9_-]+\z";
 
     [GeneratedRegex(Pattern, RegexOptions.CultureInvariant)]
     private static partial Regex TagRegex();
@@ -42,7 +42,7 @@ public static partial class FlagTags
 
     /// <summary>Whether <paramref name="tag"/> is a valid normalized tag, exactly as given.</summary>
     public static bool IsValidTag(string? tag) =>
-        HasValidCharacters(tag) && tag!.Length <= MaxLength;
+        tag is { Length: <= MaxLength } && HasValidCharacters(tag);
 
     /// <summary>
     /// Whether <paramref name="tags"/> is a valid normalized tag list, exactly as given: at most

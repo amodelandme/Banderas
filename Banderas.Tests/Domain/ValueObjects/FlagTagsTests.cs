@@ -37,6 +37,7 @@ public sealed class FlagTagsTests
     [InlineData("space inside")]
     [InlineData("tag.with.dots")]
     [InlineData("tag/slash")]
+    [InlineData("abc\n")] // \z, not $: a trailing newline doesn't pass
     public void IsValidTag_OutsideThePattern_IsFalse(string tag)
     {
         FlagTags.IsValidTag(tag).ShouldBeFalse();
