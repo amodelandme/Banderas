@@ -8,5 +8,5 @@ namespace Banderas.Api.Infrastructure.Auth;
 public static class AuthPolicies
 {
     /// <summary>A person with any Banderas role: Viewer, Editor or Admin. Every management route needs it.</summary>
-    public const string Viewer = "AtLeastViewer";
+    public const string AtLeastViewer = "AtLeastViewer";
 }

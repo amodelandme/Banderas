@@ -23,7 +23,7 @@ internal sealed class CallerModelBinder : IModelBinder
             CallerFactory.FromPrincipal(http.User, options)
             ?? throw new InvalidOperationException(
                 $"No caller on {http.Request.Method} {http.Request.Path}: the action takes a Caller but its "
-                    + $"route lacks a role policy such as {AuthPolicies.Viewer}."
+                    + $"route lacks a role policy such as {AuthPolicies.AtLeastViewer}."
             );
 
         bindingContext.Result = ModelBindingResult.Success(caller);

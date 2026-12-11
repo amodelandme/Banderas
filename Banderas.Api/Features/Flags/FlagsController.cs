@@ -12,7 +12,7 @@ namespace Banderas.Api.Features.Flags;
 /// Flags in a Project (Phase 2, ADR-0001): a flag definition with one environment config per Environment.
 /// </summary>
 [ApiController]
-[Authorize(Policy = AuthPolicies.Viewer)]
+[Authorize(Policy = AuthPolicies.AtLeastViewer)]
 [Route("api/v1/projects/{project}/flags")]
 public sealed class FlagsController : ControllerBase
 {

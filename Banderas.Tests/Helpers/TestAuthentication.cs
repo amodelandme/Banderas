@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
+using Banderas.Api.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
@@ -21,9 +22,8 @@ public static class TestAuthentication
     public const string Audience = "api://banderas-tests";
     public const string UserId = "test-user";
 
-    /// <summary>The configured claims' defaults: <c>sub</c> and <c>roles</c>.</summary>
-    public const string UserIdClaim = "sub";
-    public const string RoleClaim = "roles";
+    /// <summary>The claim names the API reads when none are configured (<c>sub</c> and <c>roles</c>).</summary>
+    private static readonly JwtAuthenticationOptions Defaults = new();
 
     private static readonly SymmetricSecurityKey SigningKey = new(
         RandomNumberGenerator.GetBytes(32)
@@ -65,7 +65,7 @@ public static class TestAuthentication
         Dictionary<string, object> claims = [];
         if (userId is not null)
         {
-            claims[UserIdClaim] = userId;
+            claims[Defaults.UserIdClaim] = userId;
         }
 
         if (name is not null)
@@ -75,7 +75,7 @@ public static class TestAuthentication
 
         if (role is not null)
         {
-            claims[RoleClaim] = new[] { role };
+            claims[Defaults.RoleClaim] = new[] { role };
         }
 
         return new JsonWebTokenHandler().CreateToken(

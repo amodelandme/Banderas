@@ -10,7 +10,7 @@ namespace Banderas.Api.Features.Projects;
 
 /// <summary>Projects and their Environments (Phase 2, ADR-0002).</summary>
 [ApiController]
-[Authorize(Policy = AuthPolicies.Viewer)]
+[Authorize(Policy = AuthPolicies.AtLeastViewer)]
 [Route("api/v1/projects")]
 public sealed class ProjectsController : ControllerBase
 {

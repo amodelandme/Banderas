@@ -89,7 +89,7 @@ public static class AuthSetup
 
         // Built from the same Caller the action receives, so a token the policy accepts always binds one.
         authorization.AddPolicy(
-            AuthPolicies.Viewer,
+            AuthPolicies.AtLeastViewer,
             policy =>
                 policy
                     .RequireAuthenticatedUser()
