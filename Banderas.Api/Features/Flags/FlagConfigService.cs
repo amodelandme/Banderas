@@ -83,6 +83,9 @@ public sealed class FlagConfigService
                 );
                 FlagDefinition flag = await _flags.GetRequiredForUpdateAsync(project, flagKey, ct);
 
+                // Before the menu check below: an Archived Flag takes no change, valid or not.
+                flag.EnsureNotArchived();
+
                 string offVariation = request.OffVariation!;
                 IReadOnlyList<string> menu = [.. flag.Variations.Select(v => v.Key)];
                 RolloutParseResult rollout = Rollout.Parse(request.Rollout.GetRawText(), menu);

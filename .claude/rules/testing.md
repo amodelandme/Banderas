@@ -23,7 +23,7 @@ paths:
 ## Test the observable contract, not the mechanism
 
 - When a value passes through several sanitization layers, assert what arrives at the destination.
-- When two layers guard one invariant, integration tests assert the outermost layer's response (for example 404 from a repository's "find or throw" before a validator's check). Cover the inner guard's middleware mapping with one synthetic endpoint (an `IStartupFilter` in the test factory).
+- When two layers guard one invariant, integration tests assert the outermost layer's response (for example 409 from `FlagDefinition.EnsureNotArchived` before the config's menu check). Cover the inner guard's middleware mapping with one synthetic endpoint (an `IStartupFilter` in the test factory).
 - Private boundary guards get direct tests through the public boundary around them, plus one HTTP test for the error surface.
 
 ## Contract tests

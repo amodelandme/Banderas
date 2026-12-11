@@ -512,6 +512,15 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ArchiveFlag_UnknownKey_Returns404Async()
+    {
+        await ReadProblemDetailsAsync(
+            await Client.DeleteAsync($"{FlagsRoute}/never.existed"),
+            HttpStatusCode.NotFound
+        );
+    }
+
+    [Fact]
     public async Task ArchiveFlag_UnknownProject_Returns404Async()
     {
         await ReadProblemDetailsAsync(

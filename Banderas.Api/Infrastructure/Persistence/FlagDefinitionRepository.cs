@@ -47,10 +47,7 @@ public sealed class FlagDefinitionRepository
         Guid projectId,
         string flagKey,
         CancellationToken ct = default
-    ) =>
-        await _context
-            .FlagDefinitions.Include(f => f.Configs)
-            .FirstOrDefaultAsync(f => f.ProjectId == projectId && f.Key == flagKey, ct);
+    ) => await InProject(projectId).FirstOrDefaultAsync(f => f.Key == flagKey, ct);
 
     /// <summary>The non-archived Flag with <paramref name="flagKey"/> and its configs. Read-only.</summary>
     /// <exception cref="FlagNotFoundException">No non-archived Flag has this Key.</exception>
@@ -149,8 +146,11 @@ public sealed class FlagDefinitionRepository
         }
     }
 
+    /// <summary>The Project's Flags, archived or not, with their configs.</summary>
+    private IQueryable<FlagDefinition> InProject(Guid projectId) =>
+        _context.FlagDefinitions.Include(f => f.Configs).Where(f => f.ProjectId == projectId);
+
+    /// <summary>The Project's non-archived Flags with their configs.</summary>
     private IQueryable<FlagDefinition> Active(Guid projectId) =>
-        _context
-            .FlagDefinitions.Include(f => f.Configs)
-            .Where(f => f.ProjectId == projectId && !f.IsArchived);
+        InProject(projectId).Where(f => !f.IsArchived);
 }

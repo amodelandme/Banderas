@@ -289,6 +289,17 @@ public sealed class FlagDefinitionTests
     }
 
     [Fact]
+    public void EnsureNotArchived_PassesALiveFlagAndRejectsAnArchivedOne()
+    {
+        FlagDefinition flag = Create();
+        flag.EnsureNotArchived();
+
+        flag.Archive();
+
+        Should.Throw<FlagDomainException>(flag.EnsureNotArchived);
+    }
+
+    [Fact]
     public void AddDefaultConfig_RejectsAnArchivedFlag()
     {
         FlagDefinition flag = Create(environments: []);
