@@ -1,0 +1,1840 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Banderas API",
+    "description": "Azure-native, .NET-first feature flag evaluation service. Supports percentage rollouts, role-based targeting, and deterministic user bucketing. Includes AI-assisted flag health analysis.",
+    "contact": {
+      "name": "Banderas",
+      "url": "https://github.com/amodelandme/Banderas"
+    },
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate": {
+      "post": {
+        "tags": [
+          "FlagEvaluation"
+        ],
+        "summary": "Evaluates a Flag for one user in one Environment.",
+        "description": "Returns the Evaluation Detail: the Variation served, its value as real JSON, the Reason and, on\nReason Error, an error code. Every result is a 200 except an unknown or archived Flag Key, which is a\n404 with `errorCode: FlagNotFound`. On Reason Error there is no Variation and no value: apply\nyour own default. A user has the same Bucket in every Environment.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "description": "The Environment key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The Flag Key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateFlagRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateFlagRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluateFlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The Evaluation Detail, including Reason Error.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagEvaluationResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagEvaluationResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagEvaluationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (for example a user ID or role with leading or trailing whitespace), or a route\nvalue is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project or Environment has this key, or no non-archived Flag has this Key\n(`errorCode: FlagNotFound`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Creates a Project.",
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProjectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The Project was created.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed. See the errors collection.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A Project with this key already exists.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Lists every Project, ordered by key.",
+        "responses": {
+          "200": {
+            "description": "The Projects.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Gets one Project by key.",
+        "operationId": "GetProjectAsync",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Project.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The Project key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/environments": {
+      "post": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Creates an Environment in a Project.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnvironmentRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnvironmentRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnvironmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The Environment was created.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, or the Project key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Project already has an Environment with this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Lists a Project's Environments, in the order they were created.",
+        "operationId": "GetEnvironmentsAsync",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Environments.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnvironmentResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnvironmentResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnvironmentResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The Project key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/health-analysis": {
+      "post": {
+        "tags": [
+          "FlagHealth"
+        ],
+        "summary": "Runs the AI health analysis of a Project's Flags.",
+        "description": "Analyses every non-archived Flag of the Project with its config in every Environment, and returns one\nassessment per Flag, identified by Flag Key. Analytical only: no Flag is changed. A Project with no\nFlags gets no assessments, without calling the AI.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectHealthAnalysisRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectHealthAnalysisRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectHealthAnalysisRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The health analysis.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHealthAnalysisResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHealthAnalysisResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectHealthAnalysisResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, or the Project key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The AI analysis is unavailable. Retry after a short delay.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/flags": {
+      "post": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Creates a Flag, with a config in every Environment of the Project.",
+        "description": "The request holds only the definition. Every Environment gets a config that starts off, with the\n<b>first Variation in the menu as the safe default</b>: it is the Off Variation, and the\n`everyone` rollout serves it. Put your \"off\" value first. The salt is generated by the server.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagDefinitionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagDefinitionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFlagDefinitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The Flag was created.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagDefinitionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagDefinitionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagDefinitionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, or the Project key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Key is taken in the Project, including by an archived Flag.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Lists the Project's Flags, ordered by Key. Archived Flags are left out.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Flags, each with its config in every Environment.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlagDefinitionResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlagDefinitionResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FlagDefinitionResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The Project key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/flags/{key}": {
+      "get": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Gets one Flag: its definition and its config in every Environment.",
+        "operationId": "GetFlagAsync",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The Flag Key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Flag.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagDefinitionResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagDefinitionResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FlagDefinitionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key, or no Flag has this Key (archived Flags included).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Updates a Flag's definition: Name, description, tags and Variations.",
+        "description": "Renaming is safe: the Key and salt never change, so no user moves to another Bucket. Leave out (or send\n`null` for) the description, tags or Variations to keep them; an empty description or tag list\nremoves them. Configs aren't changed, so the new menu must keep every Variation key a config uses, and\nthe kind can change only while the Flag is off in every Environment.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The Flag Key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFlagDefinitionRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFlagDefinitionRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFlagDefinitionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The definition was updated."
+          },
+          "400": {
+            "description": "Validation failed, or a key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project or Flag has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Flag is archived; the update removes a Variation a config uses (listed in `variationsInUse`);\nit changes the kind while the Flag is on; or the Flag was changed by another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Archives a Flag in every Environment. Terminal: the Key is never reused.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The Flag Key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The Flag was archived."
+          },
+          "400": {
+            "description": "A key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project has this key, or no Flag, archived or not, has this Key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Flag is already archived, or was changed by another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/{project}/flags/{key}/environments/{environment}": {
+      "get": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Gets a Flag's config in one Environment.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The Flag Key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "description": "The Environment key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The config: on/off, the Off Variation and the rollout object.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentConfigResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentConfigResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentConfigResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A key in the route is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project, Environment or Flag has this key (archived Flags included).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Flags"
+        ],
+        "summary": "Replaces a Flag's config in one Environment. No other Environment changes.",
+        "description": "Send the whole config. The rollout is a JSON object with a `type`:\n`everyone` (`variation`), `percentage` (`percentage` 0–100 with at most two\ndecimal places, `variation`, `otherwise`) or `roles` (`roles`, at least one,\n`variation`, `otherwise`). The Off Variation and every Variation the rollout names must be\nin the Flag's menu.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "The Flag Key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "description": "The Environment key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnvironmentConfigRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnvironmentConfigRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnvironmentConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The config was replaced."
+          },
+          "400": {
+            "description": "Validation failed (an invalid rollout, or a Variation key not in the menu), or a key in the route is\nmalformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project, Environment or Flag has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Flag is archived, or the config was changed by another request.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateEnvironmentRequest": {
+        "required": [
+          "key",
+          "name",
+          "isProduction"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Permanent key, unique in the Project: lowercase letters, digits and hyphens, 1–50 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display Name, 1–200 characters."
+          },
+          "isProduction": {
+            "type": "boolean",
+            "description": "Marks a production Environment. No behaviour yet (Phase 3)."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Creates an Environment inside a Project."
+      },
+      "CreateFlagDefinitionRequest": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "tags",
+          "variations"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Permanent Flag Key, unique in the Project and never reused, even after archiving:\n`^[a-z0-9][a-z0-9._-]{0,99}$`. Dots allow namespacing, as in `checkout.new-header`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display Name, 1–200 characters. Doesn't have to be unique."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional, at most 500 characters."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional labels, at most 20, each at most 50 characters matching `^[a-z0-9\\-_]+$` after\nnormalization (trimmed, lowercased, deduplicated)."
+          },
+          "variations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariationRequest"
+            },
+            "description": "The ordered Variation menu: 1–20 entries of one kind, with unique keys and values.\n<b>The first Variation is the safe default</b>: every new environment config is off, serves it as\nthe Off Variation, and has an `everyone` rollout serving it. Put your \"off\" value first."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Creates a Flag in a Project: the definition only. Every Environment of the Project gets a config\nthat starts off and serves the first Variation. The salt is generated by the server and can't be set."
+      },
+      "CreateProjectRequest": {
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Permanent key: lowercase letters, digits and hyphens, 1–50 characters."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display Name, 1–200 characters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Creates a Project."
+      },
+      "EnvironmentConfigResponse": {
+        "required": [
+          "environment",
+          "isOn",
+          "offVariation",
+          "rollout"
+        ],
+        "type": "object",
+        "properties": {
+          "environment": {
+            "type": "string",
+            "description": "The Environment key."
+          },
+          "isOn": {
+            "type": "boolean",
+            "description": "Whether the Flag is turned on in this Environment."
+          },
+          "offVariation": {
+            "type": "string",
+            "description": "The key of the Variation served while the Flag is off."
+          },
+          "rollout": {
+            "description": "The rollout document, as a JSON object with a `type` of `everyone`, `percentage` or `roles`.",
+            "$ref": "#/components/schemas/Rollout"
+          }
+        },
+        "description": "A Flag's config in one Environment."
+      },
+      "EnvironmentResponse": {
+        "required": [
+          "key",
+          "name",
+          "isProduction",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The Environment's permanent key, unique in its Project."
+          },
+          "name": {
+            "type": "string",
+            "description": "The Environment's display Name."
+          },
+          "isProduction": {
+            "type": "boolean",
+            "description": "Whether this is a production Environment."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC time the Environment was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "An Environment as returned by the API."
+      },
+      "EvaluateFlagRequest": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The user ID (the OpenFeature targeting key), at most 256 characters. Optional, but a percentage\nrollout without one gives Reason Error with error code `TargetingKeyMissing`."
+          },
+          "roles": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional. The user's roles, at most 50, each 1–100 characters. A `roles` rollout matches them\ncase-insensitively."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Who to evaluate a Flag for. The values reach the engine exactly as sent: a value with leading or\ntrailing whitespace or control characters is rejected with 400, never silently cleaned, so the server\nand every SDK hash identical bytes. There is no `defaultValue`: on Reason Error the caller applies\nits own."
+      },
+      "EvaluationErrorCode": {
+        "enum": [
+          "FlagNotFound",
+          "ParseError",
+          "TargetingKeyMissing"
+        ],
+        "type": "string"
+      },
+      "EvaluationReason": {
+        "enum": [
+          "Disabled",
+          "Split",
+          "TargetingMatch",
+          "Default",
+          "Error"
+        ],
+        "type": "string",
+        "description": "Why an Evaluation gave its result. Matches the OpenFeature vocabulary (ADR-0004)."
+      },
+      "EveryoneRollout": {
+        "required": [
+          "type",
+          "variation"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "everyone"
+            ],
+            "type": "string"
+          },
+          "variation": {
+            "type": "string",
+            "description": "The Variation served. A Variation key in the Flag's menu."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Serves one Variation to everyone. Reason Default."
+      },
+      "FlagDefinitionResponse": {
+        "required": [
+          "key",
+          "name",
+          "description",
+          "tags",
+          "variations",
+          "salt",
+          "createdAt",
+          "updatedAt",
+          "environments"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The permanent Flag Key."
+          },
+          "name": {
+            "type": "string",
+            "description": "The display Name."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The description, or `null`."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Normalized tags."
+          },
+          "variations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VariationResponse"
+            },
+            "description": "The ordered menu. The first Variation is the safe default."
+          },
+          "salt": {
+            "type": "string",
+            "description": "Read-only bucketing salt: 32 lowercase hex characters, set by the server."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC time the Flag was created.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "UTC time the definition last changed.",
+            "format": "date-time"
+          },
+          "environments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvironmentConfigResponse"
+            },
+            "description": "The Flag's config in each Environment, in Environment creation order."
+          }
+        },
+        "description": "A Flag as returned by the API: its definition and its config in every Environment."
+      },
+      "FlagEvaluationResponse": {
+        "required": [
+          "flagKey",
+          "variationKey",
+          "value",
+          "reason",
+          "errorCode",
+          "errorMessage"
+        ],
+        "type": "object",
+        "properties": {
+          "flagKey": {
+            "type": "string",
+            "description": "The Flag Key that was evaluated."
+          },
+          "variationKey": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Variation served, or `null` on Reason Error."
+          },
+          "value": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The served Variation's value as real JSON (boolean, number, string, object or array), or\n`null` on Reason Error.",
+                "$ref": "#/components/schemas/JsonElement"
+              }
+            ]
+          },
+          "reason": {
+            "description": "Why: `Disabled`, `Split`, `TargetingMatch`, `Default` or `Error`.",
+            "$ref": "#/components/schemas/EvaluationReason"
+          },
+          "errorCode": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Set only on Reason Error: `ParseError` or `TargetingKeyMissing`. (`FlagNotFound` is a 404.)",
+                "$ref": "#/components/schemas/EvaluationErrorCode"
+              }
+            ]
+          },
+          "errorMessage": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "A human-readable explanation, set only on Reason Error."
+          }
+        },
+        "description": "The Evaluation Detail: what was served and why."
+      },
+      "JsonElement": { },
+      "PercentageRollout": {
+        "required": [
+          "type",
+          "percentage",
+          "variation",
+          "otherwise"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "percentage"
+            ],
+            "type": "string"
+          },
+          "percentage": {
+            "multipleOf": 0.01,
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "description": "From 0 to 100, with at most two decimal places."
+          },
+          "variation": {
+            "type": "string",
+            "description": "Served to users the rollout includes. A Variation key in the Flag's menu."
+          },
+          "otherwise": {
+            "type": "string",
+            "description": "Served to everyone else. A Variation key in the Flag's menu."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Serves `variation` to users whose Bucket is below `percentage × 100`, and `otherwise` to everyone else. Reason Split. Needs a user ID at evaluation."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ProjectFlagAssessment": {
+        "required": [
+          "key",
+          "status",
+          "reason",
+          "recommendation"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The Flag Key of the assessed Flag."
+          },
+          "status": {
+            "type": "string",
+            "description": "Health status assigned by the AI analysis.\nOne of: `Healthy`, `Stale`, `Misconfigured`, `NeedsReview`."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Plain-English explanation of why this status was assigned."
+          },
+          "recommendation": {
+            "type": "string",
+            "description": "Actionable recommendation for resolving the identified issue."
+          }
+        },
+        "description": "The health assessment of one Flag, identified by its Flag Key."
+      },
+      "ProjectHealthAnalysisRequest": {
+        "type": "object",
+        "properties": {
+          "stalenessThresholdDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "Days without a definition change before a Flag counts as stale: 1–365. Absent means 30.",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Options for the AI health analysis of one Project."
+      },
+      "ProjectHealthAnalysisResponse": {
+        "required": [
+          "summary",
+          "flags",
+          "analyzedAt",
+          "stalenessThresholdDays"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": "string",
+            "description": "One-sentence headline."
+          },
+          "flags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectFlagAssessment"
+            },
+            "description": "One assessment per non-archived Flag, healthy and unhealthy alike."
+          },
+          "analyzedAt": {
+            "type": "string",
+            "description": "UTC time the analysis was generated.",
+            "format": "date-time"
+          },
+          "stalenessThresholdDays": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "Staleness threshold used for this analysis (days).",
+            "format": "int32"
+          }
+        },
+        "description": "The AI health analysis of one Project's non-archived Flags."
+      },
+      "ProjectResponse": {
+        "required": [
+          "key",
+          "name",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The Project's permanent key."
+          },
+          "name": {
+            "type": "string",
+            "description": "The Project's display Name."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC time the Project was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "A Project as returned by the API."
+      },
+      "RolesRollout": {
+        "required": [
+          "type",
+          "roles",
+          "variation",
+          "otherwise"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "roles"
+            ],
+            "type": "string"
+          },
+          "roles": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "The roles that match. At least one; none empty."
+          },
+          "variation": {
+            "type": "string",
+            "description": "Served to users with a listed role. A Variation key in the Flag's menu."
+          },
+          "otherwise": {
+            "type": "string",
+            "description": "Served to everyone else. A Variation key in the Flag's menu."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Serves `variation` to users with any listed role (case-insensitive), with Reason Targeting Match, and `otherwise` to everyone else, with Reason Default."
+      },
+      "Rollout": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/EveryoneRollout"
+          },
+          {
+            "$ref": "#/components/schemas/PercentageRollout"
+          },
+          {
+            "$ref": "#/components/schemas/RolesRollout"
+          }
+        ],
+        "description": "How a Flag that is on picks a Variation in one Environment. Every Variation key it names must be in the Flag's menu. Validated, never sanitized.",
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "everyone": "#/components/schemas/EveryoneRollout",
+            "percentage": "#/components/schemas/PercentageRollout",
+            "roles": "#/components/schemas/RolesRollout"
+          }
+        }
+      },
+      "UpdateEnvironmentConfigRequest": {
+        "required": [
+          "isOn",
+          "offVariation",
+          "rollout"
+        ],
+        "type": "object",
+        "properties": {
+          "isOn": {
+            "type": [
+              "null",
+              "boolean"
+            ],
+            "description": "Whether the Flag is on in this Environment. Required."
+          },
+          "offVariation": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The key of the Variation served while the Flag is off. Must be in the Flag's menu (exact match)."
+          },
+          "rollout": {
+            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,\n    never sanitized.\n    * {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (case-insensitive; at least one role) and otherwise to the rest.",
+            "$ref": "#/components/schemas/Rollout"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Replaces a Flag's config in one Environment. Every field is required: a PUT sets the whole config.\nOther Environments are never affected."
+      },
+      "UpdateFlagDefinitionRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Display Name, 1–200 characters. Required."
+          },
+          "description": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "At most 500 characters. `null` or absent leaves it unchanged; an empty string removes it."
+          },
+          "tags": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The new tag set, replacing the old one: at most 20, each at most 50 characters matching\n`^[a-z0-9\\-_]+$` after normalization. `null` or absent leaves the tags unchanged;\nan empty list removes them."
+          },
+          "variations": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/VariationRequest"
+            },
+            "description": "The new ordered menu: 1–20 entries of one kind, with unique keys and values. `null` or\nabsent leaves it unchanged. Removing a key that a config uses (as its Off Variation or in its rollout) is\na 409 listing each use, and so is changing the kind while the Flag is on in any Environment."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Updates a Flag's definition: Name, description, tags and Variations. The Key and salt never change, so a\nrename doesn't move any user to another Bucket. Configs aren't changed: the new menu must keep every\nVariation key a config uses."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "VariationRequest": {
+        "required": [
+          "key",
+          "kind",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Human-facing label. Matches `^[a-z0-9\\-_]+$`, ≤50 chars."
+          },
+          "kind": {
+            "type": "string",
+            "description": "One of `\"Boolean\"`, `\"String\"`, `\"Number\"`, `\"Json\"`.\nCase-insensitive on input; normalized at the mapping layer."
+          },
+          "value": {
+            "type": "string",
+            "description": "JSON-encoded string matching the declared kind. For `String` kind, the value\nincludes the JSON quotes — e.g. `\"\\\"red-button\\\"\"`, not raw `red-button`."
+          }
+        },
+        "description": "Wire-form of a single variation in a flag's menu.\nDistinct from the domain `Variation` value object: this DTO carries operator\nintent (raw, possibly mis-cased string VariationRequest.Kind string) before validation."
+      },
+      "VariationResponse": {
+        "required": [
+          "key",
+          "kind",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Human-facing label as stored."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Canonical enum name: `\"Boolean\"`, `\"String\"`, `\"Number\"`, or `\"Json\"`."
+          },
+          "value": {
+            "type": "string",
+            "description": "JSON-encoded value string matching the declared kind."
+          }
+        },
+        "description": "Wire-form of a single variation as returned by the API.\nDistinct type from VariationRequest by design — same fields today,\nbut the request carries operator intent (pre-validation) while the response\ncarries a validated, canonicalized projection of the domain VO."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "FlagEvaluation"
+    },
+    {
+      "name": "Projects"
+    },
+    {
+      "name": "FlagHealth"
+    },
+    {
+      "name": "Flags"
+    }
+  ]
+}

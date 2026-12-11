@@ -1,8 +1,5 @@
 using System.Text.Json;
 using Banderas.Tests.Integration.Fixtures;
-using Microsoft.AspNetCore.OpenApi;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.OpenApi;
 using Shouldly;
 
 namespace Banderas.Tests.Integration.Features.Flags;
@@ -54,13 +51,6 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
         }
     }
 
-    private async Task<JsonDocument> OpenApiDocumentAsync()
-    {
-        IOpenApiDocumentProvider provider =
-            Factory.Services.GetRequiredKeyedService<IOpenApiDocumentProvider>("v1");
-        OpenApiDocument document = await provider.GetOpenApiDocumentAsync();
-        string json = await document.SerializeAsJsonAsync(OpenApiSpecVersion.OpenApi3_1);
-
-        return JsonDocument.Parse(json);
-    }
+    private async Task<JsonDocument> OpenApiDocumentAsync() =>
+        JsonDocument.Parse(await OpenApiDocuments.V1JsonAsync(Factory.Services));
 }
