@@ -48,12 +48,12 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   first #121 and #130 (one error-handling pipeline, so auth's 401/403 land in it), then
-   #123 → #128 in order. #131 (OpenAPI snapshot test) before Phase 3 changes the document.
+   first #130 (one error-handling pipeline, so auth's 401/403 land in it), then #123 → #128
+   in order. #117 and #121 (the Archived-Flag rule in one place) are done. #131 (OpenAPI snapshot test) before Phase 3 changes the document.
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
-   - Health Analysis staleness ignores config edits (configs have no timestamp);
+   - Health Analysis staleness ignores config edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec, #119 any time.
    The deferred candidates and their triggers are in `Docs/roadmap.md`.
 
