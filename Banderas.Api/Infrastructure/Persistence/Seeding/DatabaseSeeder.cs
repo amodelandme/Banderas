@@ -195,13 +195,6 @@ public sealed class DatabaseSeeder(
 
     private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 
-    /// <summary>Empty after cleaning means no description, as in Flag create.</summary>
-    private static string? CleanDescription(string description)
-    {
-        string? cleaned = InputSanitizer.Clean(description);
-        return string.IsNullOrEmpty(cleaned) ? null : cleaned;
-    }
-
     private sealed record SeedFlagDefinition(
         string Key,
         string Name,
@@ -227,13 +220,8 @@ public sealed class DatabaseSeeder(
                 Clean(Name),
                 Variations,
                 environments,
-                CleanDescription(Description),
-                [
-                    .. InputSanitizer
-                        .CleanCollection(Tags)
-                        .Select(t => t.ToLowerInvariant())
-                        .Distinct(),
-                ]
+                FlagDescription.Normalize(InputSanitizer.Clean(Description)),
+                FlagTags.Normalize(InputSanitizer.CleanCollection(Tags))
             );
 
             string[] menu = [.. Variations.Select(v => v.Key)];

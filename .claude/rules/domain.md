@@ -26,6 +26,7 @@ The domain is never in an invalid state. It references no other project: no EF C
 
 ## Value objects
 
+- `FlagName`, `FlagDescription` and `FlagTags` hold the metadata rules (limits, tag pattern, normalizing). Callers clean with `InputSanitizer` first, then normalize; `FlagDefinition` re-checks them in its constructor and `UpdateDefinition`, and validators reuse the same constants and checks.
 - `Variation` validates itself when constructed. `VariationMenu.EnsureValid` checks the menu as a whole: 1–20 entries, a single `Kind`, unique keys, unique values.
 - After introducing a new typed value object, audit the tests for `null`-construction patterns.
 

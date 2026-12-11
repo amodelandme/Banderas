@@ -98,6 +98,41 @@ public sealed class FlagDefinitionUpdateTests
     }
 
     [Fact]
+    public void Update_RejectsA501CharacterDescription()
+    {
+        FlagDefinition flag = Create();
+
+        Should.Throw<BanderasValidationException>(() =>
+            Update(flag, description: new string('d', 501))
+        );
+    }
+
+    [Fact]
+    public void Update_Rejects21Tags_AndLeavesTheDefinitionUnchanged()
+    {
+        FlagDefinition flag = Create();
+
+        Should.Throw<BanderasValidationException>(() =>
+            Update(
+                flag,
+                name: "Renamed",
+                tags: [.. Enumerable.Range(1, 21).Select(i => $"tag-{i}")]
+            )
+        );
+
+        flag.Name.ShouldBe("New header");
+        flag.Tags.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Update_RejectsATagThatIsNotNormalized()
+    {
+        FlagDefinition flag = Create();
+
+        Should.Throw<BanderasValidationException>(() => Update(flag, tags: ["UI"]));
+    }
+
+    [Fact]
     public void Update_RejectsAnInvalidMenu()
     {
         FlagDefinition flag = Create();

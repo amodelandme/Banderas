@@ -53,9 +53,11 @@ public sealed class FlagDefinition
     /// <param name="name">Already cleaned by the caller; 1–200 characters.</param>
     /// <param name="variations">The menu: 1–20 entries, one kind, unique keys and values.</param>
     /// <param name="environments">The Project's Environments.</param>
-    /// <param name="description">Already cleaned by the caller, or <see langword="null"/>.</param>
-    /// <param name="tags">Already cleaned and normalized by the caller.</param>
-    /// <exception cref="BanderasValidationException">The Key or Name is invalid.</exception>
+    /// <param name="description">
+    /// Already cleaned and normalized by the caller (<see cref="FlagDescription"/>), or <see langword="null"/>.
+    /// </param>
+    /// <param name="tags">Already cleaned and normalized by the caller (<see cref="FlagTags"/>).</param>
+    /// <exception cref="BanderasValidationException">The Key, Name, description or tags are invalid.</exception>
     /// <exception cref="FlagDomainException">The menu breaks an invariant, or an Environment is invalid.</exception>
     public FlagDefinition(
         Project project,
@@ -83,8 +85,8 @@ public sealed class FlagDefinition
         Key = key;
         Name = RequireValidName(name);
         Variations = [.. variations];
-        Description = description;
-        Tags = tags ?? [];
+        Description = RequireValidDescription(description);
+        Tags = RequireValidTags(tags ?? []);
         Salt = FlagSalt.Generate();
 
         foreach (Environment environment in environments)
@@ -177,11 +179,13 @@ public sealed class FlagDefinition
     /// still hold every Variation key they use.
     /// </summary>
     /// <param name="name">Already cleaned by the caller; 1–200 characters.</param>
-    /// <param name="description">Already cleaned by the caller, or <see langword="null"/>.</param>
-    /// <param name="tags">Already cleaned and normalized by the caller.</param>
+    /// <param name="description">
+    /// Already cleaned and normalized by the caller (<see cref="FlagDescription"/>), or <see langword="null"/>.
+    /// </param>
+    /// <param name="tags">Already cleaned and normalized by the caller (<see cref="FlagTags"/>).</param>
     /// <param name="variations">The new menu: 1–20 entries, one kind, unique keys and values.</param>
     /// <param name="environments">The Project's Environments, to name them in errors.</param>
-    /// <exception cref="BanderasValidationException">The Name is invalid.</exception>
+    /// <exception cref="BanderasValidationException">The Name, description or tags are invalid.</exception>
     /// <exception cref="VariationInUseException">A config uses a Variation key the new menu removes.</exception>
     /// <exception cref="FlagDomainException">
     /// The Flag is archived, the menu breaks an invariant, or the kind changes while a config is on.
@@ -199,6 +203,8 @@ public sealed class FlagDefinition
         EnsureNotArchived();
 
         string validName = RequireValidName(name);
+        string? validDescription = RequireValidDescription(description);
+        IReadOnlyList<string> validTags = RequireValidTags(tags);
         VariationMenu.EnsureValid(variations);
 
         Dictionary<Guid, string> environmentKeys = environments.ToDictionary(e => e.Id, e => e.Key);
@@ -242,8 +248,8 @@ public sealed class FlagDefinition
         }
 
         Name = validName;
-        Description = description;
-        Tags = [.. tags];
+        Description = validDescription;
+        Tags = validTags;
         Variations = [.. variations];
         UpdatedAt = DateTime.UtcNow;
     }
@@ -283,5 +289,30 @@ public sealed class FlagDefinition
         }
 
         return name;
+    }
+
+    private static string? RequireValidDescription(string? description)
+    {
+        if (!FlagDescription.IsValid(description))
+        {
+            throw new BanderasValidationException(
+                $"Description must be 1–{FlagDescription.MaxLength} characters and not blank, or absent."
+            );
+        }
+
+        return description;
+    }
+
+    private static IReadOnlyList<string> RequireValidTags(IReadOnlyList<string> tags)
+    {
+        if (!FlagTags.IsValid(tags))
+        {
+            throw new BanderasValidationException(
+                $"Tags must be at most {FlagTags.MaxCount} distinct tags of 1–{FlagTags.MaxLength} "
+                    + "lowercase letters, numbers, hyphens or underscores."
+            );
+        }
+
+        return [.. tags];
     }
 }

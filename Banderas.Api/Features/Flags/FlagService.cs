@@ -2,6 +2,7 @@ using Banderas.Api.Infrastructure.Persistence;
 using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
+using Banderas.Domain.ValueObjects;
 using Environment = Banderas.Domain.Entities.Environment;
 
 namespace Banderas.Api.Features.Flags;
@@ -61,8 +62,8 @@ public sealed class FlagService
                     Clean(request.Name),
                     [.. request.Variations.Select(v => v.ToDomain())],
                     environments,
-                    CleanDescription(request.Description),
-                    NormalizeTags(request.Tags)
+                    FlagDescription.Normalize(InputSanitizer.Clean(request.Description)),
+                    FlagTags.Normalize(InputSanitizer.CleanCollection(request.Tags))
                 );
 
                 await _flags.AddAsync(flag, ct);
@@ -149,8 +150,10 @@ public sealed class FlagService
                     Clean(request.Name),
                     request.Description is null
                         ? flag.Description
-                        : CleanDescription(request.Description),
-                    request.Tags is null ? flag.Tags : NormalizeTags(request.Tags),
+                        : FlagDescription.Normalize(InputSanitizer.Clean(request.Description)),
+                    request.Tags is null
+                        ? flag.Tags
+                        : FlagTags.Normalize(InputSanitizer.CleanCollection(request.Tags)),
                     request.Variations is null
                         ? flag.Variations
                         : [.. request.Variations.Select(v => v.ToDomain())],
@@ -192,14 +195,4 @@ public sealed class FlagService
     }
 
     private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
-
-    /// <summary>Empty after cleaning (including whitespace only) means no description.</summary>
-    private static string? CleanDescription(string? description)
-    {
-        string? cleaned = InputSanitizer.Clean(description);
-        return string.IsNullOrEmpty(cleaned) ? null : cleaned;
-    }
-
-    private static List<string> NormalizeTags(IReadOnlyList<string>? tags) =>
-        [.. InputSanitizer.CleanCollection(tags).Select(t => t.ToLowerInvariant()).Distinct()];
 }

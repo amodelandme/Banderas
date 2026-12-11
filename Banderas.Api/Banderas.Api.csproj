@@ -30,6 +30,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Banderas.Tests" />
     <InternalsVisibleTo Include="Banderas.Tests.Integration" />
   </ItemGroup>
 </Project>
