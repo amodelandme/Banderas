@@ -25,6 +25,8 @@ internal static class Snapshot
         [CallerFilePath] string callerFile = ""
     )
     {
+        // The compiler's path to the caller's source file locates the Snapshots folder. A PathMap or
+        // ContinuousIntegrationBuild setting would rewrite that path (to /_/...) and break this.
         string path = Path.Combine(ProjectDirectory(callerFile), "Snapshots", fileName);
         string normalized = Normalize(actual);
 
@@ -75,81 +77,152 @@ internal static class Snapshot
         text.ReplaceLineEndings("\n").TrimEnd('\n') + "\n";
 
     /// <summary>
-    /// A line diff from the longest common subsequence of lines: changed lines with
-    /// <see cref="ContextLines"/> lines of context, numbered as in the snapshot (added lines have no
-    /// number), cut at
-    /// <see cref="MaxDiffLines"/> lines.
+    /// A line diff: changed lines with <see cref="ContextLines"/> lines of context, numbered as in the
+    /// snapshot (added lines have no number), cut at <see cref="MaxDiffLines"/> lines.
     /// </summary>
     private static string Diff(string expected, string actual)
     {
-        string[] a = expected.Split('\n');
-        string[] b = actual.Split('\n');
+        List<(char Kind, int Line, string Text)> edits = LineEdits(
+            expected.Split('\n'),
+            actual.Split('\n')
+        );
 
-        // lcs[i, j] is the length of the longest common subsequence of a[i..] and b[j..].
-        int[,] lcs = new int[a.Length + 1, b.Length + 1];
-        for (int i = a.Length - 1; i >= 0; i--)
+        // Show each line within ContextLines of a change.
+        bool[] shown = new bool[edits.Count];
+        for (int k = 0; k < edits.Count; k++)
         {
-            for (int j = b.Length - 1; j >= 0; j--)
+            if (edits[k].Kind == ' ')
             {
-                lcs[i, j] =
-                    a[i] == b[j] ? lcs[i + 1, j + 1] + 1 : Math.Max(lcs[i + 1, j], lcs[i, j + 1]);
+                continue;
             }
-        }
 
-        List<(char Kind, int Line, string Text)> edits = [];
-        int x = 0;
-        int y = 0;
-        while (x < a.Length || y < b.Length)
-        {
-            if (x < a.Length && y < b.Length && a[x] == b[y])
+            int last = Math.Min(edits.Count - 1, k + ContextLines);
+            for (int c = Math.Max(0, k - ContextLines); c <= last; c++)
             {
-                edits.Add((' ', x + 1, a[x]));
-                x++;
-                y++;
-            }
-            else if (x < a.Length && (y == b.Length || lcs[x + 1, y] >= lcs[x, y + 1]))
-            {
-                edits.Add(('-', x + 1, a[x]));
-                x++;
-            }
-            else
-            {
-                edits.Add(('+', 0, b[y]));
-                y++;
+                shown[c] = true;
             }
         }
 
         StringBuilder output = new();
         int written = 0;
-        int lastShown = -1;
-        for (int k = 0; k < edits.Count && written < MaxDiffLines; k++)
+        for (int k = 0; k < edits.Count; k++)
         {
-            bool nearChange = edits
-                .Skip(Math.Max(0, k - ContextLines))
-                .Take(2 * ContextLines + 1)
-                .Any(e => e.Kind != ' ');
-            if (!nearChange)
+            if (!shown[k])
             {
                 continue;
             }
 
-            if (lastShown >= 0 && k > lastShown + 1)
+            if (written == MaxDiffLines)
+            {
+                output.AppendLine(
+                    CultureInfo.InvariantCulture,
+                    $"(diff cut at {MaxDiffLines} lines)"
+                );
+                break;
+            }
+
+            if (k > 0 && !shown[k - 1] && written > 0)
             {
                 output.AppendLine("...");
+                written++;
             }
 
             (char kind, int line, string text) = edits[k];
             string number = line == 0 ? "" : line.ToString(CultureInfo.InvariantCulture);
             output.AppendLine(CultureInfo.InvariantCulture, $"{kind} {number, 5}: {text}");
-            lastShown = k;
             written++;
         }
 
-        if (written == MaxDiffLines)
+        return output.ToString();
+    }
+
+    /// <summary>
+    /// Every line, kept (' '), removed ('-') or added ('+'), from the longest common subsequence (LCS) of
+    /// the two texts' lines. The common first and last lines are matched first, so the quadratic LCS table
+    /// covers only the region that changed.
+    /// </summary>
+    private static List<(char Kind, int Line, string Text)> LineEdits(
+        string[] expectedLines,
+        string[] actualLines
+    )
+    {
+        int prefix = 0;
+        while (
+            prefix < expectedLines.Length
+            && prefix < actualLines.Length
+            && expectedLines[prefix] == actualLines[prefix]
+        )
         {
-            output.AppendLine(CultureInfo.InvariantCulture, $"(diff cut at {MaxDiffLines} lines)");
+            prefix++;
         }
 
-        return output.ToString();
+        int suffix = 0;
+        while (
+            suffix < expectedLines.Length - prefix
+            && suffix < actualLines.Length - prefix
+            && expectedLines[^(suffix + 1)] == actualLines[^(suffix + 1)]
+        )
+        {
+            suffix++;
+        }
+
+        int expectedEnd = expectedLines.Length - suffix;
+        int actualEnd = actualLines.Length - suffix;
+
+        // lcs[i, j]: the LCS length of expectedLines[prefix + i .. expectedEnd] and
+        // actualLines[prefix + j .. actualEnd].
+        int[,] lcs = new int[expectedEnd - prefix + 1, actualEnd - prefix + 1];
+        for (int i = expectedEnd - prefix - 1; i >= 0; i--)
+        {
+            for (int j = actualEnd - prefix - 1; j >= 0; j--)
+            {
+                lcs[i, j] =
+                    expectedLines[prefix + i] == actualLines[prefix + j]
+                        ? lcs[i + 1, j + 1] + 1
+                        : Math.Max(lcs[i + 1, j], lcs[i, j + 1]);
+            }
+        }
+
+        List<(char Kind, int Line, string Text)> edits = [];
+        for (int i = 0; i < prefix; i++)
+        {
+            edits.Add((' ', i + 1, expectedLines[i]));
+        }
+
+        int x = prefix;
+        int y = prefix;
+        while (x < expectedEnd || y < actualEnd)
+        {
+            if (x < expectedEnd && y < actualEnd && expectedLines[x] == actualLines[y])
+            {
+                edits.Add((' ', x + 1, expectedLines[x]));
+                x++;
+                y++;
+            }
+            else if (
+                x < expectedEnd
+                && (
+                    y == actualEnd
+                    || lcs[x - prefix + 1, y - prefix] >= lcs[x - prefix, y - prefix + 1]
+                )
+            )
+            {
+                // Ties go to the removal, so a changed line shows as '-' then '+'.
+                edits.Add(('-', x + 1, expectedLines[x]));
+                x++;
+            }
+            else
+            {
+                edits.Add(('+', 0, actualLines[y]));
+                y++;
+            }
+        }
+
+        for (int i = expectedEnd; i < expectedLines.Length; i++)
+        {
+            edits.Add((' ', i + 1, expectedLines[i]));
+        }
+
+        return edits;
     }
 }
