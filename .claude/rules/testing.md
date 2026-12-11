@@ -8,7 +8,7 @@ paths:
 
 ## Setup
 
-- Unit tests: xUnit, no DI. The engine (`Banderas.Tests/EvaluationEngine`), domain and validators are pure. Test folders mirror production: `Features/<X>/`, `Infrastructure/…`, plus `Domain/`, `EvaluationEngine/` and `Architecture/`.
+- Unit tests: xUnit, no DI. The engine (`Banderas.Tests/EvaluationEngine`), domain and validators are pure. Test folders mirror production: `Features/<X>/`, `Infrastructure/…`, plus `Domain/`, `EvaluationEngine/` and `Architecture/`. `Banderas.Api/Shared` is tested in `InputSanitization/`, because a `Shared` namespace trips CA1716 (VB keyword).
 - The engine is tested through its public seams: `Evaluator.Evaluate` (Ruleset + Flag Key + context → Evaluation Detail) and `Bucketing.GetBucket`, driven by `bucketing-golden-vectors.json`. Those vectors are a contract for every SDK: add rows, never change an expected Bucket.
 - Stryker.NET measures the engine on demand (`cd Banderas.Tests && dotnet stryker`). Re-run after changing `Banderas.Evaluation` or its tests and update the baseline in `Docs/current-state.md` when the score moves.
 - Assertions use Shouldly, not FluentAssertions (#78). Shouldly's string `ShouldContain` ignores case by default: pass `Case.Sensitive` unless the test means otherwise.
@@ -17,7 +17,7 @@ paths:
 - Build engine inputs with `TestRulesets` (`Banderas.Tests/EvaluationEngine`). Integration tests create Flags through the `/api/v1` endpoints.
 - Use the shared `RecordingTelemetryService` (`Banderas.Tests/Helpers`) for `ITelemetryService`; don't write a private fake per test class. The integration project links it too.
 - In integration tests, get the DbContext and repositories from `using var scope = new RepositoryScope(_factory.Services)`.
-- Shared test helpers use only public Domain APIs: `Banderas.Domain` grants `InternalsVisibleTo` to `Banderas.Tests` but not `Banderas.Tests.Integration` (which sees `Banderas.Api` internals instead).
+- Shared test helpers use only public Domain APIs: `Banderas.Domain` grants `InternalsVisibleTo` to `Banderas.Tests` but not `Banderas.Tests.Integration`. `Banderas.Api` grants it to both.
 - `Banderas.Tests/Architecture` enforces ADR-0010: no feature references another, `Infrastructure/` and `Shared/` reference no feature (checked in IL and, for `nameof`, in source), only `Infrastructure/Persistence` uses `BanderasDbContext`, no endpoint returns a Domain type. `EngineDependencyTests` (`Banderas.Tests/EvaluationEngine`) checks `Banderas.Evaluation` references only the BCL. When you add a rule, watch it fail on a planted violation first.
 
 ## Test the observable contract, not the mechanism

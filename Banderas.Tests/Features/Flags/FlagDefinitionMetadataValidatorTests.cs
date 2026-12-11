@@ -100,6 +100,20 @@ public sealed class FlagDefinitionMetadataValidatorTests
     [Theory]
     [InlineData(Operation.Create)]
     [InlineData(Operation.Update)]
+    public async Task Tags_21EntriesThatNormalizeTo20_IsValidAsync(Operation operation)
+    {
+        // "tag-1" and " TAG-1 " are one tag once cleaned and lowercased.
+        ValidationResult result = await ValidateAsync(
+            operation,
+            tags: [.. Enumerable.Range(1, 20).Select(i => $"tag-{i}"), " TAG-1 "]
+        );
+
+        result.IsValid.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(Operation.Create)]
+    [InlineData(Operation.Update)]
     public async Task Tags_NullOrEmpty_IsValidAsync(Operation operation)
     {
         (await ValidateAsync(operation, tags: null)).IsValid.ShouldBeTrue();

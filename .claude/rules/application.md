@@ -32,7 +32,7 @@ Layout and reasons: ADR-0010.
 
 - Controllers call `IValidator<T>.ValidateAsync()` manually; validators are registered explicitly in the feature's `Add…Feature()`.
 - FluentValidation v12 has no `.Transform()`. Validate cleaned values inside `Must()` lambdas, then clean again in the service before persisting (Names, descriptions, tags, new keys).
-- Reuse the shared rule sets: `ScopeRequestRules` (Project and Environment key and Name), `FlagMetadataRules` (Name, description, tags, with their length constants), `VariationMenuRules`.
+- Reuse the shared rule sets: `ScopeRequestRules` (Project and Environment key and Name), `FlagMetadataRules` (Name, description, tags; the limits and tag pattern are the Domain's `FlagName`, `FlagDescription` and `FlagTags`), `VariationMenuRules`.
 - A rollout is validated with the engine (`Banderas.Evaluation.Rollout.Parse`). `RolloutRules` adds only the write-time rejection of fields the type doesn't define and the 2,000-character cap. The menu check needs the stored Flag, so `FlagConfigService` runs `Rollout.Parse(json, menuKeys)` and throws `BanderasValidationException` with field errors. Store the rollout as `Rollout.ToJson()`; it is never sanitized.
 - Variation keys that refer to the menu (Off Variation, rollout `variation` / `otherwise`) match exactly and case-sensitively, uncleaned.
 

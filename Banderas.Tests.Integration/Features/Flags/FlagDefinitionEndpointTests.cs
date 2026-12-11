@@ -249,6 +249,64 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task CreateFlag_With21TagsThatNormalizeTo20_StoresThe20Async()
+    {
+        string[] tags = [.. Enumerable.Range(1, 20).Select(i => $"tag-{i}"), " TAG-1 "];
+
+        HttpResponseMessage response = await CreateFlagAsync(
+            new
+            {
+                key = "many-tags",
+                name = "Many tags",
+                tags,
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "off",
+                        kind = "Boolean",
+                        value = "false",
+                    },
+                },
+            }
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        using JsonDocument body = await ReadRawJsonAsync(response);
+        body.RootElement.GetProperty("tags")
+            .EnumerateArray()
+            .Select(t => t.GetString())
+            .ShouldBe([.. Enumerable.Range(1, 20).Select(i => $"tag-{i}")]);
+    }
+
+    [Fact]
+    public async Task CreateFlag_With21DistinctTags_Returns400OnTagsAsync()
+    {
+        HttpResponseMessage response = await CreateFlagAsync(
+            new
+            {
+                key = "too-many-tags",
+                name = "Too many tags",
+                tags = Enumerable.Range(1, 21).Select(i => $"tag-{i}").ToArray(),
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "off",
+                        kind = "Boolean",
+                        value = "false",
+                    },
+                },
+            }
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        problem.Errors.ShouldContainKey("Tags");
+        problem.Errors["Tags"].ShouldBe(["Tags may not contain more than 20 entries."]);
+    }
+
+    [Fact]
     public async Task CreateFlag_WithASalt_Returns400Async()
     {
         HttpResponseMessage response = await CreateFlagAsync(

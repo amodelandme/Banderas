@@ -31,8 +31,19 @@ public sealed class FlagDefinitionTests
         string key = "checkout.new-header",
         string name = "New header",
         IReadOnlyList<Variation>? variations = null,
-        IReadOnlyList<Environment>? environments = null
-    ) => new(Project, key, name, variations ?? OnOff, environments ?? Environments);
+        IReadOnlyList<Environment>? environments = null,
+        string? description = null,
+        IReadOnlyList<string>? tags = null
+    ) =>
+        new(
+            Project,
+            key,
+            name,
+            variations ?? OnOff,
+            environments ?? Environments,
+            description,
+            tags
+        );
 
     // ---------------------------------------------------------------- Eager configs
 
@@ -172,6 +183,53 @@ public sealed class FlagDefinitionTests
     public void Create_TwoFlagsMayShareAName()
     {
         Create(key: "a", name: "Same").Name.ShouldBe(Create(key: "b", name: "Same").Name);
+    }
+
+    // ---------------------------------------------------------------- Description and tags
+
+    [Fact]
+    public void Create_KeepsAValidDescriptionAndTags()
+    {
+        FlagDefinition flag = Create(description: "Header test", tags: ["checkout", "ui"]);
+
+        flag.Description.ShouldBe("Header test");
+        flag.Tags.ShouldBe(["checkout", "ui"]);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Create_RejectsABlankDescription(string description)
+    {
+        Should.Throw<BanderasValidationException>(() => Create(description: description));
+    }
+
+    [Fact]
+    public void Create_RejectsA501CharacterDescription()
+    {
+        Should.Throw<BanderasValidationException>(() => Create(description: new string('d', 501)));
+    }
+
+    [Fact]
+    public void Create_Rejects21Tags()
+    {
+        Should.Throw<BanderasValidationException>(() =>
+            Create(tags: [.. Enumerable.Range(1, 21).Select(i => $"tag-{i}")])
+        );
+    }
+
+    [Theory]
+    [InlineData("UI")]
+    [InlineData("bad tag")]
+    public void Create_RejectsATagThatIsNotNormalizedAndValid(string tag)
+    {
+        Should.Throw<BanderasValidationException>(() => Create(tags: [tag]));
+    }
+
+    [Fact]
+    public void Create_RejectsDuplicateTags()
+    {
+        Should.Throw<BanderasValidationException>(() => Create(tags: ["ui", "ui"]));
     }
 
     // ---------------------------------------------------------------- Variations
