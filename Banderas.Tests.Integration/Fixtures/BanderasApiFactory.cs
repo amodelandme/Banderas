@@ -23,13 +23,26 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
         AllowAutoRedirect = false,
     };
 
-    /// <summary>A client whose analyzer always throws; <paramref name="logs"/>, if given, records the logs.</summary>
-    public HttpClient CreateClientWithThrowingAiFlagAnalyzer(ILoggerProvider? logs = null) =>
+    /// <summary>
+    /// A client whose analyzer always throws <paramref name="exception"/>, by default an
+    /// <see cref="AiAnalysisUnavailableException"/>; <paramref name="logs"/>, if given, records the logs.
+    /// </summary>
+    public HttpClient CreateClientWithThrowingAiFlagAnalyzer(
+        ILoggerProvider? logs = null,
+        Exception? exception = null
+    ) =>
         WithWebHostBuilder(builder =>
                 builder.ConfigureTestServices(services =>
                 {
                     services.RemoveAll<IAiFlagAnalyzer>();
-                    services.AddScoped<IAiFlagAnalyzer, ThrowingAiFlagAnalyzer>();
+                    services.AddSingleton<IAiFlagAnalyzer>(
+                        new ThrowingAiFlagAnalyzer(
+                            exception
+                                ?? new AiAnalysisUnavailableException(
+                                    "Stub: AI analysis unavailable."
+                                )
+                        )
+                    );
                     if (logs is not null)
                     {
                         services.AddSingleton(logs);
@@ -91,13 +104,13 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
             );
     }
 
-    private sealed class ThrowingAiFlagAnalyzer : IAiFlagAnalyzer
+    private sealed class ThrowingAiFlagAnalyzer(Exception exception) : IAiFlagAnalyzer
     {
         public Task<ProjectHealthAnalysisResponse> AnalyzeProjectAsync(
             IReadOnlyList<FlagHealthInput> flags,
             int stalenessThresholdDays,
             CancellationToken cancellationToken = default
-        ) => throw new AiAnalysisUnavailableException("Stub: AI analysis unavailable.");
+        ) => throw exception;
     }
 
     public async Task InitializeAsync()
