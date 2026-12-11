@@ -16,8 +16,8 @@ namespace Banderas.Api.Infrastructure.Auth;
 /// </remarks>
 internal sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
-    public const string UnauthorizedDetail = "A valid bearer token is required.";
-    public const string ForbiddenDetail = "You don't have permission to do this.";
+    private const string UnauthorizedDetail = "A valid bearer token is required.";
+    private const string ForbiddenDetail = "You don't have permission to do this.";
 
     private readonly AuthorizationMiddlewareResultHandler _default = new();
 
