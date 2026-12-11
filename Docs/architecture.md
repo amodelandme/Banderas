@@ -215,10 +215,12 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 - **Repositories without interfaces:** `ProjectRepository` and `FlagDefinitionRepository` over
   EF Core + Npgsql. Only parameterized queries are allowed. They hold the rules every caller
   needs:
-  - reads skip Archived Flags, except `KeyExistsAsync`, so archived Keys stay taken;
+  - reads skip Archived Flags, so a single archived Flag is a 404; `KeyExistsAsync` doesn't,
+    so archived Keys stay taken. The `…ForUpdate` loads of one Flag don't either: the Flag's
+    own mutations refuse a change to an Archived Flag (409), archiving it again included;
   - read-only (`AsNoTracking`) and `…ForUpdate` (tracked) loads are separate methods;
   - "find or throw" lookups (`GetRequiredAsync`, `GetRequiredEnvironmentAsync`,
-    `GetRequiredForUpdateAsync`) give 404, or 409 for a change to an Archived Flag;
+    `GetRequiredForUpdateAsync`) give 404;
   - `SaveChangesAsync` translates a unique violation (23505) into the duplicate-key exceptions
     and a concurrency conflict into `FlagConcurrencyException`.
 - **The Project lock.** Flag create, Environment create, archive, definition update, config

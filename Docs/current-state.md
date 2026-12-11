@@ -53,8 +53,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
-   - archive of an already-archived Flag gives 404 while other changes to it give 409 (#121,
-     before Phase 3);
    - Health Analysis staleness ignores config edits (configs have no timestamp);
 3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec, #119 any time.
    The deferred candidates and their triggers are in `Docs/roadmap.md`.

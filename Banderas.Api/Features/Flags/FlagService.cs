@@ -165,7 +165,8 @@ public sealed class FlagService
 
     /// <summary>Archives a Flag in every Environment. Terminal: its Key is never reused.</summary>
     /// <exception cref="ProjectNotFoundException">No Project has this key.</exception>
-    /// <exception cref="FlagNotFoundException">No non-archived Flag has this Key.</exception>
+    /// <exception cref="FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
+    /// <exception cref="FlagDomainException">The Flag is already archived.</exception>
     /// <exception cref="FlagConcurrencyException">The Flag changed concurrently.</exception>
     public async Task ArchiveFlagAsync(
         string projectKey,
@@ -181,12 +182,7 @@ public sealed class FlagService
             project.Id,
             async () =>
             {
-                // Not GetRequiredForUpdateAsync: archiving an archived Flag is a 404, not the 409 for a
-                // change to a retired Flag. It is already gone, as for a read.
-                FlagDefinition flag =
-                    await _flags.GetByKeyForUpdateAsync(project.Id, flagKey, ct)
-                    ?? throw new FlagNotFoundException(project.Key, flagKey);
-
+                FlagDefinition flag = await _flags.GetRequiredForUpdateAsync(project, flagKey, ct);
                 flag.Archive();
                 await _flags.SaveChangesAsync(ct);
                 return true;

@@ -182,8 +182,8 @@ public sealed class FlagsController : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The Flag was archived.</response>
     /// <response code="400">A key in the route is malformed.</response>
-    /// <response code="404">No Project has this key, or no Flag has this Key (archived Flags included).</response>
-    /// <response code="409">The Flag was changed by another request.</response>
+    /// <response code="404">No Project has this key, or no Flag, archived or not, has this Key.</response>
+    /// <response code="409">The Flag is already archived, or was changed by another request.</response>
     [HttpDelete("{key}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(
