@@ -32,6 +32,8 @@ public static class HttpSetup
         {
             options.AddSchemaTransformer<EnumSchemaTransformer>();
             options.AddDocumentTransformer<ApiInfoTransformer>();
+            options.AddDocumentTransformer<BearerSecurityTransformer>();
+            options.AddOperationTransformer<BearerSecurityTransformer>();
         });
 
         return services;

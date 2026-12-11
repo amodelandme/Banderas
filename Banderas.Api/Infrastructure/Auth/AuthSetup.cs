@@ -13,7 +13,8 @@ public static class AuthSetup
     /// <summary>
     /// People's authentication (ADR-0007, ADR-0008): JwtBearer configured by <c>Authentication:Authority</c>
     /// and <c>Audience</c>, so any OIDC provider works. A fallback policy requires a signed-in user on every
-    /// endpoint without its own policy or <c>[AllowAnonymous]</c>. Also binds <see cref="Caller"/> action
+    /// endpoint without its own policy or <c>[AllowAnonymous]</c>, and its 401 and 403 are ProblemDetails
+    /// (<see cref="ProblemAuthorizationResultHandler"/>). Also binds <see cref="Caller"/> action
     /// parameters (ADR-0012).
     /// </summary>
     public static IServiceCollection AddJwtAuthentication(
@@ -39,6 +40,12 @@ public static class AuthSetup
             );
 
         services.AddAuthorization();
+
+        // After AddAuthorization, whose default this replaces: the last registration wins.
+        services.AddSingleton<
+            IAuthorizationMiddlewareResultHandler,
+            ProblemAuthorizationResultHandler
+        >();
         services
             .AddOptions<AuthorizationOptions>()
             .Configure<IOptions<JwtAuthenticationOptions>>(

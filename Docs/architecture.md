@@ -182,7 +182,10 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
 - Request DTOs reject unknown fields (`JsonUnmappedMemberHandling.Disallow`), so a `salt` or a
   `defaultValue` is a 400. Parser errors give a generic message under the field's path.
 - OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`. Transformers document
-  enums as strings and the `Rollout` schema as a `oneOf` on `type`.
+  enums as strings, the `Rollout` schema as a `oneOf` on `type`, and the `Bearer` JWT scheme on
+  every operation that isn't anonymous, so Scalar can send a `dotnet user-jwts` token.
+- Authorization's 401 and 403 are ProblemDetails too (`ProblemAuthorizationResultHandler`), with
+  JwtBearer's `WWW-Authenticate` header kept and a `detail` that never says why a token failed.
 
 ### Validation and sanitization
 

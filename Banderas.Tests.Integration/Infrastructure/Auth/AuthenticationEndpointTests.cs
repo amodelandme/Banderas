@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Banderas.Tests.Helpers;
@@ -19,6 +20,8 @@ public sealed class AuthenticationEndpointTests(BanderasApiFactory factory)
     : IntegrationTestBase(factory)
 {
     private const string ProjectsRoute = "/api/v1/projects";
+    private const string UnauthorizedDetail = "A valid bearer token is required.";
+    private const string ForbiddenDetail = "You don't have permission to do this.";
 
     public static TheoryData<string, string> RejectedTokens() =>
         new()
@@ -52,19 +55,43 @@ public sealed class AuthenticationEndpointTests(BanderasApiFactory factory)
 
         HttpResponseMessage response = await anonymous.GetAsync(ProjectsRoute);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        response.Headers.WwwAuthenticate.Select(h => h.Scheme).ShouldBe(["Bearer"]);
+        await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.Unauthorized,
+            "about:blank",
+            "Unauthorized",
+            UnauthorizedDetail,
+            ProjectsRoute
+        );
+        response.Headers.WwwAuthenticate.Select(h => h.ToString()).ShouldBe(["Bearer"]);
     }
 
     [Theory]
     [MemberData(nameof(RejectedTokens))]
-    public async Task ManagementRoute_InvalidToken_Returns401Async(string because, string token)
+    public async Task ManagementRoute_InvalidToken_Returns401WithAnInvalidTokenChallengeAsync(
+        string because,
+        string token
+    )
     {
         using HttpClient client = CreateAnonymousClient().WithToken(token);
 
         HttpResponseMessage response = await client.GetAsync(ProjectsRoute);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized, because);
+        // The detail stays generic: why the token failed goes only in the header (RFC 6750).
+        await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.Unauthorized,
+            "about:blank",
+            "Unauthorized",
+            UnauthorizedDetail,
+            ProjectsRoute
+        );
+        AuthenticationHeaderValue challenge = response.Headers.WwwAuthenticate.ShouldHaveSingleItem(
+            because
+        );
+        challenge.Scheme.ShouldBe("Bearer", because);
+        challenge.Parameter.ShouldNotBeNull(because);
+        challenge.Parameter.ShouldStartWith("error=\"invalid_token\"", Case.Sensitive, because);
     }
 
     [Theory]
@@ -96,7 +123,15 @@ public sealed class AuthenticationEndpointTests(BanderasApiFactory factory)
 
         HttpResponseMessage response = await client.GetAsync(ProjectsRoute);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        // The shape #124's ForbiddenException must match: same members, title and type.
+        await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.Forbidden,
+            "about:blank",
+            "Forbidden",
+            ForbiddenDetail,
+            ProjectsRoute
+        );
     }
 
     [Theory]
