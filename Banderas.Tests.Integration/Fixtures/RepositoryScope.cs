@@ -17,6 +17,7 @@ internal sealed class RepositoryScope : IDisposable
         DbContext = _scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
         Projects = _scope.ServiceProvider.GetRequiredService<ProjectRepository>();
         Flags = _scope.ServiceProvider.GetRequiredService<FlagDefinitionRepository>();
+        Audit = _scope.ServiceProvider.GetRequiredService<AuditRepository>();
     }
 
     public BanderasDbContext DbContext { get; }
@@ -24,6 +25,8 @@ internal sealed class RepositoryScope : IDisposable
     public ProjectRepository Projects { get; }
 
     public FlagDefinitionRepository Flags { get; }
+
+    public AuditRepository Audit { get; }
 
     public void Dispose() => _scope.Dispose();
 }

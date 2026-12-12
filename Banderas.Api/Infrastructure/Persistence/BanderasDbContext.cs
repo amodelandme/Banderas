@@ -16,6 +16,8 @@ public sealed class BanderasDbContext : DbContext
 
     public DbSet<EnvironmentConfig> EnvironmentConfigs => Set<EnvironmentConfig>();
 
+    public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BanderasDbContext).Assembly);

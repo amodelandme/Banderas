@@ -31,7 +31,7 @@ public sealed class FlagConfigServiceProductionRuleTests : IntegrationTestBase
     {
         await CreateFlagAsync();
         using RepositoryScope scope = new(Factory.Services);
-        FlagConfigService service = new(scope.Projects, scope.Flags);
+        FlagConfigService service = new(scope.Projects, scope.Flags, scope.Audit);
 
         ForbiddenException exception = await Should.ThrowAsync<ForbiddenException>(() =>
             service.UpdateConfigAsync(Project, FlagKey, "production", TurnOn(), Editor)
@@ -49,7 +49,7 @@ public sealed class FlagConfigServiceProductionRuleTests : IntegrationTestBase
     {
         await CreateFlagAsync();
         using RepositoryScope scope = new(Factory.Services);
-        FlagConfigService service = new(scope.Projects, scope.Flags);
+        FlagConfigService service = new(scope.Projects, scope.Flags, scope.Audit);
 
         await service.UpdateConfigAsync(Project, FlagKey, "staging", TurnOn(), Editor);
 
@@ -61,7 +61,7 @@ public sealed class FlagConfigServiceProductionRuleTests : IntegrationTestBase
     {
         await CreateFlagAsync();
         using RepositoryScope scope = new(Factory.Services);
-        FlagConfigService service = new(scope.Projects, scope.Flags);
+        FlagConfigService service = new(scope.Projects, scope.Flags, scope.Audit);
 
         await service.UpdateConfigAsync(Project, FlagKey, "production", TurnOn(), Admin);
 
@@ -74,7 +74,7 @@ public sealed class FlagConfigServiceProductionRuleTests : IntegrationTestBase
         // The rule is checked as soon as the Environment is loaded, so an Editor learns nothing about which
         // Flags exist from a production config route.
         using RepositoryScope scope = new(Factory.Services);
-        FlagConfigService service = new(scope.Projects, scope.Flags);
+        FlagConfigService service = new(scope.Projects, scope.Flags, scope.Audit);
 
         await Should.ThrowAsync<ForbiddenException>(() =>
             service.UpdateConfigAsync(Project, "no.such-flag", "production", TurnOn(), Editor)
@@ -112,7 +112,7 @@ public sealed class FlagConfigServiceProductionRuleTests : IntegrationTestBase
     private async Task<EnvironmentConfigResponse> GetConfigAsync(string environment)
     {
         using RepositoryScope scope = new(Factory.Services);
-        return await new FlagConfigService(scope.Projects, scope.Flags).GetConfigAsync(
+        return await new FlagConfigService(scope.Projects, scope.Flags, scope.Audit).GetConfigAsync(
             Project,
             FlagKey,
             environment

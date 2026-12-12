@@ -15,11 +15,17 @@ public sealed class FlagService
 {
     private readonly ProjectRepository _projects;
     private readonly FlagDefinitionRepository _flags;
+    private readonly AuditRepository _audit;
 
-    public FlagService(ProjectRepository projects, FlagDefinitionRepository flags)
+    public FlagService(
+        ProjectRepository projects,
+        FlagDefinitionRepository flags,
+        AuditRepository audit
+    )
     {
         _projects = projects;
         _flags = flags;
+        _audit = audit;
     }
 
     /// <summary>
@@ -69,6 +75,7 @@ public sealed class FlagService
                 );
 
                 await _flags.AddAsync(flag, ct);
+                _audit.Add(AuditTrail.FlagCreated(caller, project.Key, flag));
                 await _flags.SaveChangesAsync(ct);
                 return FlagDefinitionMappings.ToResponse(flag, environments);
             },
@@ -149,6 +156,8 @@ public sealed class FlagService
                     ct
                 );
 
+                FlagDefinitionState before = AuditTrail.DefinitionOf(flag);
+
                 // Null means no change for description, tags and Variations.
                 flag.UpdateDefinition(
                     Clean(request.Name),
@@ -164,6 +173,9 @@ public sealed class FlagService
                     environments,
                     EngineVariationReader.Instance
                 );
+
+                // Only once the change succeeded, so a refused change leaves no entry.
+                _audit.Add(AuditTrail.FlagUpdated(caller, project.Key, before, flag));
                 await _flags.SaveChangesAsync(ct);
                 return true;
             },
@@ -195,6 +207,7 @@ public sealed class FlagService
             {
                 FlagDefinition flag = await _flags.GetRequiredForUpdateAsync(project, flagKey, ct);
                 flag.Archive();
+                _audit.Add(AuditTrail.FlagArchived(caller, project.Key, flag.Key));
                 await _flags.SaveChangesAsync(ct);
                 return true;
             },

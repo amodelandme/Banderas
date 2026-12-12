@@ -48,6 +48,16 @@ _Avoid_: Health check, flag audit, AI analysis
 The **Variation** a **Flag** serves in an **Environment** where it is turned off.
 _Avoid_: Disabled value, fallback
 
+### Accountability
+
+**Audit Entry**:
+A record of one management action, such as creating a **Flag** or changing its settings in an **Environment**: who did it, when, and the before and after of what changed. Never changed or deleted.
+_Avoid_: Event, history item, log line
+
+**Actor**:
+Whoever made a change recorded in an **Audit Entry**: a person, or the system itself when Banderas seeds data.
+_Avoid_: User (also means the person an Evaluation is for), author
+
 ### Evaluation
 
 **Evaluation**:

@@ -29,9 +29,10 @@ public static class DefaultProjectSeeding
     ];
 
     /// <summary>The migration that creates the tables this seeding writes to.</summary>
-    private static readonly string RequiredMigrationId = typeof(AddProjectsAndEnvironments)
-        .GetCustomAttribute<MigrationAttribute>()!
-        .Id;
+    private static readonly string RequiredMigrationId = MigrationId<AddProjectsAndEnvironments>();
+
+    /// <summary>The migration that creates the audit log, which this seeding also writes to once applied.</summary>
+    private static readonly string AuditMigrationId = MigrationId<AddAuditEntries>();
 
     /// <summary>Registers the default-Project seeding as both EF Core seeding delegates.</summary>
     /// <returns>The same builder, so the generic builder's <c>Options</c> keep their type.</returns>
@@ -56,11 +57,14 @@ public static class DefaultProjectSeeding
     private static async Task SeedAsync(BanderasDbContext db, CancellationToken ct)
     {
         // Seeding also runs after a downgrade, possibly to before the tables existed.
-        IEnumerable<string> applied = await db.Database.GetAppliedMigrationsAsync(ct);
+        List<string> applied = [.. await db.Database.GetAppliedMigrationsAsync(ct)];
         if (!applied.Contains(RequiredMigrationId))
         {
             return;
         }
+
+        // Each row added is audited as the system caller (#125), but only where the audit log exists.
+        bool audit = applied.Contains(AuditMigrationId);
 
         // A non-HTTP input surface: clean its own input.
         string projectKey = Clean(Project.DefaultKey);
@@ -69,6 +73,13 @@ public static class DefaultProjectSeeding
         {
             project = new Project(projectKey, Clean("Default"));
             await db.Projects.AddAsync(project, ct);
+            if (audit)
+            {
+                await db.AuditEntries.AddAsync(
+                    AuditTrail.ProjectCreated(Caller.System, project),
+                    ct
+                );
+            }
         }
 
         Guid projectId = project.Id;
@@ -81,15 +92,24 @@ public static class DefaultProjectSeeding
         {
             if (!existing.Contains(Clean(key)))
             {
-                await db.Environments.AddAsync(
-                    new Environment(project, Clean(key), Clean(name), isProduction),
-                    ct
-                );
+                Environment environment = new(project, Clean(key), Clean(name), isProduction);
+                await db.Environments.AddAsync(environment, ct);
+                if (audit)
+                {
+                    await db.AuditEntries.AddAsync(
+                        AuditTrail.EnvironmentCreated(Caller.System, project.Key, environment),
+                        ct
+                    );
+                }
             }
         }
 
         await db.SaveChangesAsync(ct);
     }
+
+    private static string MigrationId<TMigration>()
+        where TMigration : Migration =>
+        typeof(TMigration).GetCustomAttribute<MigrationAttribute>()!.Id;
 
     private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 }

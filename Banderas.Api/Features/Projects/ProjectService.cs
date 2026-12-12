@@ -13,11 +13,17 @@ public sealed class ProjectService
 {
     private readonly ProjectRepository _projects;
     private readonly FlagDefinitionRepository _flags;
+    private readonly AuditRepository _audit;
 
-    public ProjectService(ProjectRepository projects, FlagDefinitionRepository flags)
+    public ProjectService(
+        ProjectRepository projects,
+        FlagDefinitionRepository flags,
+        AuditRepository audit
+    )
     {
         _projects = projects;
         _flags = flags;
+        _audit = audit;
     }
 
     /// <exception cref="DuplicateProjectKeyException">The key is taken.</exception>
@@ -38,6 +44,7 @@ public sealed class ProjectService
         }
 
         await _projects.AddAsync(project, ct);
+        _audit.Add(AuditTrail.ProjectCreated(caller, project));
         await _projects.SaveChangesAsync(ct);
         return ToResponse(project);
     }
@@ -100,6 +107,8 @@ public sealed class ProjectService
                 {
                     flag.AddDefaultConfig(environment);
                 }
+
+                _audit.Add(AuditTrail.EnvironmentCreated(caller, project.Key, environment));
 
                 await _projects.SaveChangesAsync(ct);
                 return ToResponse(environment);

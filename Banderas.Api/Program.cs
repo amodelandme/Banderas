@@ -1,4 +1,5 @@
 using Azure.Identity;
+using Banderas.Api.Features.Audit;
 using Banderas.Api.Features.Flags;
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Api.Features.Projects;
@@ -25,6 +26,7 @@ builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddProjectsFeature();
 builder.Services.AddFlagsFeature();
+builder.Services.AddAuditFeature();
 builder.Services.AddRemoteEvaluationFeature(builder.Environment);
 builder.Services.AddHealthAnalysisFeature(builder.Configuration, builder.Environment);
 

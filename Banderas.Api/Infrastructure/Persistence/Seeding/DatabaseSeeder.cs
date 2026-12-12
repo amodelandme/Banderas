@@ -168,12 +168,14 @@ public sealed class DatabaseSeeder(
                         continue;
                     }
 
-                    EntityEntry<FlagDefinition> entry = await db.FlagDefinitions.AddAsync(
-                        seed.ToFlagDefinition(project, environments),
-                        ct
+                    (FlagDefinition flag, IReadOnlyList<AuditEntry> audit) = seed.ToFlagDefinition(
+                        project,
+                        environments
                     );
+                    EntityEntry<FlagDefinition> entry = await db.FlagDefinitions.AddAsync(flag, ct);
                     entry.Property(FlagDefinitionConfiguration.IsSeededProperty).CurrentValue =
                         true;
+                    await db.AuditEntries.AddRangeAsync(audit, ct);
                     inserted++;
                 }
 
@@ -207,9 +209,12 @@ public sealed class DatabaseSeeder(
         /// <summary>
         /// Builds the definition from cleaned input, as Flag create does, then applies each config through the
         /// same configure operation as the HTTP path (<see cref="EnvironmentConfigRules.TryConfigure"/>).
+        /// Returns the audit entries the system caller leaves (#125): a <c>flag.created</c>, then one
+        /// <c>flag.config.updated</c> per config set, from the default config to the seeded one, so the history
+        /// explains how each Environment got configured.
         /// </summary>
         /// <exception cref="InvalidOperationException">The manifest names a config that operation rejects.</exception>
-        public FlagDefinition ToFlagDefinition(
+        public (FlagDefinition Flag, IReadOnlyList<AuditEntry> Audit) ToFlagDefinition(
             Project project,
             IReadOnlyList<Environment> environments
         )
@@ -223,6 +228,7 @@ public sealed class DatabaseSeeder(
                 FlagDescription.Normalize(InputSanitizer.Clean(Description)),
                 FlagTags.Normalize(InputSanitizer.CleanCollection(Tags))
             );
+            List<AuditEntry> audit = [AuditTrail.FlagCreated(Caller.System, project.Key, flag)];
 
             foreach (SeedConfig config in Configs)
             {
@@ -234,6 +240,7 @@ public sealed class DatabaseSeeder(
                     continue; // The Project has no such Environment; nothing to configure.
                 }
 
+                ConfigState before = AuditTrail.ConfigOf(flag.GetConfig(environment));
                 using JsonDocument rollout = JsonDocument.Parse(config.Rollout.ToJson());
                 IReadOnlyDictionary<string, string[]> errors = EnvironmentConfigRules.TryConfigure(
                     flag,
@@ -249,9 +256,20 @@ public sealed class DatabaseSeeder(
                             + string.Join(" ", errors.SelectMany(error => error.Value))
                     );
                 }
+
+                audit.Add(
+                    AuditTrail.ConfigUpdated(
+                        Caller.System,
+                        project.Key,
+                        environment.Key,
+                        flag.Key,
+                        before,
+                        AuditTrail.ConfigOf(flag.GetConfig(environment))
+                    )
+                );
             }
 
-            return flag;
+            return (flag, audit);
         }
     }
 
