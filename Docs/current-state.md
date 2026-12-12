@@ -77,6 +77,15 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - **Fix:** order the uses (for example by Environment, then field) in
   `FlagDefinition.UpdateDefinition`, with a test.
 
+### KI-010 — Variation keys accept a trailing newline
+
+- `Variation.KeyPattern` (`^[a-z0-9\-_]+$`) ends in `$`, which in .NET also matches before a final
+  `\n`. `Variation` and `VariationMenuRules` both use it, so a key like `"on\n"` is accepted.
+  `FlagTags.Pattern` already uses `\z`. Found in the #138 review.
+- **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. First check stored Variations
+  for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
+  read, so such a row would throw once the rule is tightened.
+
 ---
 
 ## Guardrails — not now
