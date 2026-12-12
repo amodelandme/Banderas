@@ -57,7 +57,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
    - Health Analysis staleness ignores config edits (configs have no timestamp).
-3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec, #119 any time.
+3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec. #119 and its
+   follow-up #138 (the published limits are checked against the Domain constants) are done.
    The deferred candidates and their triggers are in `Docs/roadmap.md`.
 
 ---
