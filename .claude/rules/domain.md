@@ -20,7 +20,8 @@ The domain is never in an invalid state. It references no other project: no EF C
 - Every mutation guards on `IsArchived` and throws `FlagDomainException` (409). Archived is terminal and retires the Flag in every Environment.
 - `UpdatedAt` is the time the *definition* last changed. Config changes don't bump it; each `EnvironmentConfig` has its own `Version`.
 - `UpdateDefinition` rejects removing a Variation a config uses (`VariationInUseException`, listing each use) before it rejects a kind change while any config is on (`FlagDomainException`).
-- `EnvironmentConfig.UsedVariations()` reads the stored rollout's top-level `variation` and `otherwise`. A new rollout type with another Variation field must update it.
+- `UpdateDefinition` learns which Variations each stored rollout serves from the `IVariationReader` port (`Ports/`), which the API answers with the engine (`EngineVariationReader`). The Domain never reads rollout JSON itself. `VariationInUseException` lists uses ordered by Environment, then field.
+- "This Flag's config in that Environment" is `FindConfig` (nullable) or `GetConfig` (throws `InvalidOperationException`, 500: configs are eager, so a missing one is corrupted data). Only evaluation uses `FindConfig`, and fails closed.
 - `Version` is the optimistic-concurrency token (Postgres `xmin`). A conflict raises `FlagConcurrencyException`.
 - `IsSeeded` is an EF shadow property. Keep it, and every other persistence concern, in `Infrastructure/Persistence`.
 

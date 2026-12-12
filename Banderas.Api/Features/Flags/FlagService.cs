@@ -161,7 +161,8 @@ public sealed class FlagService
                     request.Variations is null
                         ? flag.Variations
                         : [.. request.Variations.Select(v => v.ToDomain())],
-                    environments
+                    environments,
+                    EngineVariationReader.Instance
                 );
                 await _flags.SaveChangesAsync(ct);
                 return true;

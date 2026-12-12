@@ -57,8 +57,9 @@ Re-run after changing the engine or its tests, and update this table when the sc
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
    - Health Analysis staleness ignores config edits (configs have no timestamp).
-3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec. #119 and its
-   follow-up #138 (the published limits are checked against the Domain constants) are done.
+3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use
+   from the engine), #119 and its follow-up #138 (the published limits are checked against the
+   Domain constants) are done.
    The deferred candidates and their triggers are in `Docs/roadmap.md`.
 
 ---
@@ -70,13 +71,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - The connection string must use the Docker Compose service name, not `localhost`. This is
   correct for the devcontainer. Don't change it.
 - **Long-term fix:** a full docker-compose devcontainer (Phase 7).
-
-### KI-009 — `variationsInUse` order follows the database
-
-- A 409 `VariationInUseException` lists its uses in the order the Flag's configs load, which
-  Postgres doesn't fix. The set is right; the order can change between calls. Found by #130.
-- **Fix:** order the uses (for example by Environment, then field) in
-  `FlagDefinition.UpdateDefinition`, with a test.
 
 ### KI-010 — Variation keys accept a trailing newline
 

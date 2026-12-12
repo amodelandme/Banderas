@@ -205,7 +205,7 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
   If the server cleaned `" user-123 "` silently, the same user could land in different Buckets
   on the server and in the SDK. A 400 makes the caller fix the value once, everywhere.
 - **Never cleaned.** The rollout is validated with the engine (`Rollout.Parse`, plus
-  `RolloutRules` for unknown fields and the 2,000-character cap) and stored as
+  `EnvironmentConfigRules` for unknown fields and the 2,000-character cap) and stored as
   `Rollout.ToJson()`. Variation keys that refer to the menu must match it exactly.
 - **Non-HTTP surfaces** (the seeder, future CLI or jobs) call `InputSanitizer` themselves.
   **AI prompts** have their own layer, `IPromptSanitizer`.
@@ -307,12 +307,23 @@ anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), re
 
 ### Set a Flag's config — `PUT /api/v1/projects/{project}/flags/{key}/environments/{environment}`
 
-1. The validator checks the shape and the rollout with the engine (`RolloutRules`). If invalid,
-   400.
-2. `FlagConfigService`, inside the Project lock, loads the Environment and the Flag (404, or 409
-   if archived) and runs `Rollout.Parse(json, menuKeys)` against the stored menu. A Variation
-   key outside the menu is a 400 with field errors.
-3. `FlagDefinition.Configure` replaces that one config; other Environments are untouched.
+1. The validator checks only the shape: every field present, the rollout a JSON object. If
+   not, 400.
+2. `FlagConfigService`, inside the Project lock, loads the Environment and the Flag (404) and
+   hands them to the one configure operation, `Shared/EnvironmentConfigRules.TryConfigure`
+   (#118). The seeder calls the same operation.
+3. `TryConfigure` rejects an Archived Flag (409), then parses the rollout once with the engine
+   and checks the 2,000-character cap, unknown fields, and that the Off Variation and every
+   Variation the rollout serves are in the menu. Any failure is a 400 with field errors.
+4. `FlagDefinition.Configure` replaces that one config; other Environments are untouched.
+
+```
+PUT …/config ─▶ validator (shape) ─▶ FlagConfigService ─┐
+                                                        ├─▶ EnvironmentConfigRules.TryConfigure
+DatabaseSeeder ─────────────────────────────────────────┘     │ parse once (engine), checks
+                                                              ▼
+                                                       FlagDefinition.Configure
+```
 
 ### AI health — `POST /api/v1/projects/{project}/health-analysis`
 
@@ -380,8 +391,33 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
     server maps between them. New behaviour needs a Ruleset change, not a DI registration.
 - **Rollouts as one `jsonb` document per config.**
   - *Benefit:* a new rollout type needs no schema migration; old SDKs ignore unknown fields.
-  - *Cost:* structure is enforced in code, not the database. `EnvironmentConfig.UsedVariations()`
-    reads the JSON in the Domain, which can't call the engine.
+  - *Cost:* structure is enforced in code, not the database, and the Domain, which can't
+    reference the engine, still needs to know which Variations a rollout serves (see below).
+- **The Domain asks the engine through a port it defines** (#118).
+  - *Problem:* `UpdateDefinition` must refuse to remove a Variation a config still serves, but
+    only the engine knows each rollout type's fields, and Domain and Evaluation reference
+    nothing. A hand-written copy in the Domain drifts the day a rollout type adds a field.
+  - *How:* the Domain declares `Ports/IVariationReader` (`ServedBy(rollout)` → field paths and
+    keys). `Banderas.Api/Shared/EngineVariationReader` implements it with
+    `Rollout.VariationReferences`, and `FlagService` passes it into `UpdateDefinition`.
+
+    ```
+    Banderas.Domain                     Banderas.Api                 Banderas.Evaluation
+    FlagDefinition.UpdateDefinition ─▶ IVariationReader ◀── EngineVariationReader ─▶ Rollout.VariationReferences
+                          (port, Domain-owned)         (adapter, stateless)
+    ```
+  - *Benefit:* one source of truth for "which Variations does this rollout serve"; nothing is
+    stored twice and no migration was needed. A guard test fails when a rollout type is added
+    without a Variation-in-use case.
+  - *Cost:* stored rollouts are parsed on every menu edit, and one that no longer parses (a
+    manual edit, or an engine release that tightens validation without migrating) is a 500.
+  - *Alternatives:* store the served keys on each config (a migration, and a second copy to
+    keep in step), or compute the in-use list in the API and pass it in (the rule leaves the
+    aggregate).
+- **A missing config is a broken invariant.** Configs are eager, so `FlagDefinition.GetConfig`
+  throws (500) when one is missing, and every reader uses it. Only evaluation uses
+  `FindConfig` and fails closed (Reason Error), so callers always get an answer to fall back
+  from.
 - **Flag definition plus a config per Environment** (ADR-0001, ADR-0002).
   - *Benefit:* one Flag across Environments: a Staging user is in the same Bucket in Production,
     and promotion compares configs of one Flag.

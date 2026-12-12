@@ -1,9 +1,14 @@
+using System.Reflection;
+using System.Text.Json.Serialization;
+using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
+using Banderas.Domain.Ports;
 using Banderas.Domain.ValueObjects;
 using Shouldly;
 using Environment = Banderas.Domain.Entities.Environment;
+using Rollout = Banderas.Evaluation.Rollout;
 
 namespace Banderas.Tests.Domain;
 
@@ -50,7 +55,8 @@ public sealed class FlagDefinitionUpdateTests
             description,
             tags ?? [],
             variations ?? flag.Variations,
-            Environments
+            Environments,
+            EngineVariationReader.Instance
         );
 
     // ---------------------------------------------------------------- Rename and metadata
@@ -189,15 +195,12 @@ public sealed class FlagDefinitionUpdateTests
         );
 
         // New configs use "off" as both the Off Variation and the everyone rollout's Variation.
-        thrown.Usages.ShouldBe(
-            [
-                new VariationUsage("staging", "offVariation", "off"),
-                new VariationUsage("staging", "rollout.variation", "off"),
-                new VariationUsage("production", "offVariation", "off"),
-                new VariationUsage("production", "rollout.variation", "off"),
-            ],
-            ignoreOrder: true
-        );
+        thrown.Usages.ShouldBe([
+            new VariationUsage("staging", "offVariation", "off"),
+            new VariationUsage("staging", "rollout.variation", "off"),
+            new VariationUsage("production", "offVariation", "off"),
+            new VariationUsage("production", "rollout.variation", "off"),
+        ]);
         thrown.StatusCode.ShouldBe(409);
         thrown.Message.ShouldContain("'off'", Case.Sensitive);
         flag.Variations.ShouldBe(OnOff);
@@ -224,6 +227,140 @@ public sealed class FlagDefinitionUpdateTests
         );
 
         thrown.Usages.ShouldBe([new VariationUsage("staging", "rollout.otherwise", "maybe")]);
+    }
+
+    /// <summary>
+    /// One rollout of each type, keyed by its <c>type</c> discriminator, that serves <c>c</c> in the field
+    /// named. Every rollout type must have a row: see <see cref="EveryRolloutType_HasARowInTheInUseTheory"/>.
+    /// </summary>
+    public static TheoryData<string, string, string> RolloutServingC() =>
+        new()
+        {
+            { "everyone", """{"type":"everyone","variation":"c"}""", "rollout.variation" },
+            {
+                "percentage",
+                """{"type":"percentage","percentage":10,"variation":"a","otherwise":"c"}""",
+                "rollout.otherwise"
+            },
+            {
+                "roles",
+                """{"type":"roles","roles":["beta"],"variation":"c","otherwise":"a"}""",
+                "rollout.variation"
+            },
+        };
+
+    [Theory]
+    [MemberData(nameof(RolloutServingC))]
+    public void Update_RemovingAVariationAnyRolloutTypeServes_IsRejected(
+        string type,
+        string rollout,
+        string field
+    )
+    {
+        FlagDefinition flag = Create(AbcMenu);
+        flag.Configure(Staging, isOn: true, offVariation: "a", rollout);
+
+        VariationInUseException thrown = Should.Throw<VariationInUseException>(() =>
+            Update(flag, [AbcMenu[0], AbcMenu[1]])
+        );
+
+        thrown.Usages.ShouldBe([new VariationUsage("staging", field, "c")], customMessage: type);
+        thrown.StatusCode.ShouldBe(409);
+        flag.Variations.ShouldBe(AbcMenu);
+    }
+
+    [Fact]
+    public void EveryRolloutType_HasARowInTheInUseTheory()
+    {
+        // When a new rollout type is added, this fails until the theory above covers it.
+        string[] types =
+        [
+            .. typeof(Rollout)
+                .GetCustomAttributes<JsonDerivedTypeAttribute>()
+                .Select(attribute => (string)attribute.TypeDiscriminator!),
+        ];
+        string[] covered = [.. RolloutServingC().Select(row => (string)row[0])];
+
+        types.ShouldNotBeEmpty();
+        covered.ShouldBe(types, ignoreOrder: true);
+    }
+
+    [Fact]
+    public void Update_VariationsInUse_AreOrderedByEnvironmentThenField()
+    {
+        // The configs are created production first; the uses still follow the Environment order given.
+        FlagDefinition flag = new(
+            Project,
+            "checkout.new-header",
+            "New header",
+            AbcMenu,
+            [Production, Staging]
+        );
+        flag.Configure(
+            Production,
+            false,
+            "c",
+            """{"type":"percentage","percentage":10,"variation":"c","otherwise":"c"}"""
+        );
+        flag.Configure(Staging, false, "a", """{"type":"everyone","variation":"c"}""");
+
+        VariationInUseException thrown = Should.Throw<VariationInUseException>(() =>
+            Update(flag, [AbcMenu[0], AbcMenu[1]])
+        );
+
+        thrown.Usages.ShouldBe([
+            new VariationUsage("staging", "rollout.variation", "c"),
+            new VariationUsage("production", "offVariation", "c"),
+            new VariationUsage("production", "rollout.variation", "c"),
+            new VariationUsage("production", "rollout.otherwise", "c"),
+        ]);
+    }
+
+    [Fact]
+    public void Update_AsksTheReaderForEachStoredRollout()
+    {
+        // The Domain doesn't read rollouts itself: a field only the reader knows about still blocks removal.
+        FlagDefinition flag = Create(AbcMenu);
+        StubReader reader = new(new VariationReference("rollout.splits[1].variation", "c"));
+
+        VariationInUseException thrown = Should.Throw<VariationInUseException>(() =>
+            flag.UpdateDefinition(
+                flag.Name,
+                null,
+                [],
+                [AbcMenu[0], AbcMenu[1]],
+                Environments,
+                reader
+            )
+        );
+
+        thrown.Usages.ShouldBe([
+            new VariationUsage("staging", "rollout.splits[1].variation", "c"),
+            new VariationUsage("production", "rollout.splits[1].variation", "c"),
+        ]);
+        reader.Rollouts.ShouldBe([
+            """{"type":"everyone","variation":"a"}""",
+            """{"type":"everyone","variation":"a"}""",
+        ]);
+    }
+
+    private static readonly IReadOnlyList<Variation> AbcMenu =
+    [
+        new("a", VariationKind.String, "\"a\""),
+        new("b", VariationKind.String, "\"b\""),
+        new("c", VariationKind.String, "\"c\""),
+    ];
+
+    /// <summary>Answers every rollout with the same references, and records what it was asked.</summary>
+    private sealed class StubReader(params VariationReference[] references) : IVariationReader
+    {
+        public List<string> Rollouts { get; } = [];
+
+        public IReadOnlyList<VariationReference> ServedBy(string rollout)
+        {
+            Rollouts.Add(rollout);
+            return references;
+        }
     }
 
     [Fact]

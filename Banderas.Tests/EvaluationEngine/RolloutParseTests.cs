@@ -159,6 +159,51 @@ public sealed class RolloutParseTests
         error.ShouldContain("empty role", Case.Sensitive);
     }
 
+    // ---------------------------------------------------------------- Variations served
+
+    // Paths are relative to the rollout, as JsonException.Path writes them, without "$.".
+    [Theory]
+    [InlineData("""{"type":"everyone","variation":"on"}""", "variation=on")]
+    [InlineData(
+        """{"type":"percentage","percentage":10,"variation":"on","otherwise":"off"}""",
+        "variation=on",
+        "otherwise=off"
+    )]
+    [InlineData(
+        """{"type":"roles","roles":["admin"],"variation":"on","otherwise":"off"}""",
+        "variation=on",
+        "otherwise=off"
+    )]
+    public void VariationReferences_ListEachVariationFieldWithItsPath(
+        string json,
+        params string[] expected
+    )
+    {
+        Rollout rollout = Rollout.Parse(json).Rollout.ShouldNotBeNull();
+
+        rollout.VariationReferences.Select(r => $"{r.Path}={r.Key}").ShouldBe(expected);
+    }
+
+    [Fact]
+    public void VariationKeys_AreTheDistinctKeysOfTheReferences()
+    {
+        Rollout rollout = new PercentageRollout(50m, "on", "on");
+
+        rollout.VariationReferences.Count.ShouldBe(2);
+        rollout.VariationKeys.ShouldBe(["on"]);
+    }
+
+    [Fact]
+    public void CheckMenu_NamesEachMissingVariationOnce_CaseSensitively()
+    {
+        Rollout rollout = new PercentageRollout(50m, "ON", "ON");
+
+        rollout
+            .CheckMenu(["on", "off"])
+            .ShouldBe(["The rollout serves Variation 'ON', which isn't in the Flag's menu."]);
+        new EveryoneRollout("on").CheckMenu(["on", "off"]).ShouldBeEmpty();
+    }
+
     [Fact]
     public void ToJson_WritesTheContractFieldNamesAndTypeDiscriminator()
     {

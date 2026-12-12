@@ -28,9 +28,21 @@ public abstract record Rollout
 
     private protected Rollout() { }
 
-    /// <summary>Every Variation key this rollout can serve. Each one must be in the Flag's menu.</summary>
+    /// <summary>
+    /// Every field that names a Variation this rollout can serve, with its path, in document order. Each key
+    /// must be in the Flag's menu.
+    /// </summary>
     [JsonIgnore]
-    public abstract IReadOnlyList<string> VariationKeys { get; }
+    public abstract IReadOnlyList<VariationReference> VariationReferences { get; }
+
+    /// <summary>Every Variation key this rollout can serve, once each: the keys of <see cref="VariationReferences"/>.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> VariationKeys =>
+        [
+            .. VariationReferences
+                .Select(reference => reference.Key)
+                .Distinct(StringComparer.Ordinal),
+        ];
 
     /// <summary>
     /// Parses and validates a rollout document: structure, known <c>type</c>, required fields, ranges,
@@ -81,17 +93,27 @@ public abstract record Rollout
             return result;
         }
 
+        IReadOnlyList<string> errors = result.Rollout.CheckMenu(variationKeys);
+        return errors.Count == 0 ? result : RolloutParseResult.Invalid(errors);
+    }
+
+    /// <summary>
+    /// Why this rollout can't be stored for a Flag whose menu is <paramref name="variationKeys"/>: one reason
+    /// for each Variation it serves that isn't in the menu (exact, case-sensitive). Empty when every one is.
+    /// </summary>
+    public IReadOnlyList<string> CheckMenu(IEnumerable<string> variationKeys)
+    {
+        ArgumentNullException.ThrowIfNull(variationKeys);
+
         HashSet<string> menu = new(variationKeys, StringComparer.Ordinal);
-        List<string> errors =
+        return
         [
-            .. result
-                .Rollout.VariationKeys.Where(key => !menu.Contains(key))
-                .Distinct(StringComparer.Ordinal)
+            .. VariationKeys
+                .Where(key => !menu.Contains(key))
                 .Select(key =>
                     $"The rollout serves Variation '{key}', which isn't in the Flag's menu."
                 ),
         ];
-        return errors.Count == 0 ? result : RolloutParseResult.Invalid(errors);
     }
 
     /// <summary>Serializes this rollout as a JSON document with its <c>type</c> discriminator.</summary>
@@ -164,7 +186,8 @@ public sealed record EveryoneRollout([property: JsonPropertyName("variation")] s
 {
     /// <inheritdoc/>
     [JsonIgnore] // Not inherited from the base declaration.
-    public override IReadOnlyList<string> VariationKeys => [Variation];
+    public override IReadOnlyList<VariationReference> VariationReferences =>
+        [new("variation", Variation)];
 
     private protected override IEnumerable<string> Validate() =>
         ValidateVariation(Variation, "variation");
@@ -188,7 +211,8 @@ public sealed record PercentageRollout(
 
     /// <inheritdoc/>
     [JsonIgnore] // Not inherited from the base declaration.
-    public override IReadOnlyList<string> VariationKeys => [Variation, Otherwise];
+    public override IReadOnlyList<VariationReference> VariationReferences =>
+        [new("variation", Variation), new("otherwise", Otherwise)];
 
     private protected override IEnumerable<string> Validate()
     {
@@ -223,7 +247,8 @@ public sealed record RolesRollout(
 {
     /// <inheritdoc/>
     [JsonIgnore] // Not inherited from the base declaration.
-    public override IReadOnlyList<string> VariationKeys => [Variation, Otherwise];
+    public override IReadOnlyList<VariationReference> VariationReferences =>
+        [new("variation", Variation), new("otherwise", Otherwise)];
 
     /// <summary>Whether any of the user's roles is listed. Case-insensitive, and otherwise exact.</summary>
     public bool Matches(IEnumerable<string> userRoles)
@@ -251,6 +276,14 @@ public sealed record RolesRollout(
         }
     }
 }
+
+/// <summary>One field of a rollout that names a Variation.</summary>
+/// <param name="Path">
+/// Where the field is, relative to the rollout, in <see cref="JsonException.Path"/> style without the
+/// leading <c>$.</c>: <c>variation</c>, <c>otherwise</c>, and later paths such as <c>splits[1].variation</c>.
+/// </param>
+/// <param name="Key">The Variation key the field holds.</param>
+public sealed record VariationReference(string Path, string Key);
 
 /// <summary>The outcome of <see cref="Rollout.Parse(string?)"/>: a valid rollout, or the reasons it is invalid.</summary>
 /// <param name="Rollout">The parsed rollout, or <see langword="null"/> when it is invalid.</param>
