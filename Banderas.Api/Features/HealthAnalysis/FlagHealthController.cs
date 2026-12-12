@@ -9,7 +9,7 @@ namespace Banderas.Api.Features.HealthAnalysis;
 
 /// <summary>The AI health analysis of one Project (Phase 2).</summary>
 [ApiController]
-[Authorize(Policy = AuthPolicies.AtLeastViewer)]
+[Authorize(Policy = AuthPolicies.AtLeastEditor)]
 [Route("api/v1/projects/{project}/health-analysis")]
 public sealed class FlagHealthController : ControllerBase
 {

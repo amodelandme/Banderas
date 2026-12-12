@@ -94,16 +94,29 @@ public static class AuthSetup
             .RequireAuthenticatedUser()
             .Build();
 
-        // Built from the same Caller the action receives, so a token the policy accepts always binds one.
+        AddRolePolicy(authorization, settings, AuthPolicies.AtLeastViewer, Role.Viewer);
+        AddRolePolicy(authorization, settings, AuthPolicies.AtLeastEditor, Role.Editor);
+        AddRolePolicy(authorization, settings, AuthPolicies.Admin, Role.Admin);
+    }
+
+    /// <summary>
+    /// A policy that requires a role of at least <paramref name="leastRole"/>. Built from the same
+    /// <see cref="Caller"/> the action receives, so a token the policy accepts always binds one.
+    /// </summary>
+    private static void AddRolePolicy(
+        AuthorizationOptions authorization,
+        JwtAuthenticationOptions settings,
+        string name,
+        Role leastRole
+    ) =>
         authorization.AddPolicy(
-            AuthPolicies.AtLeastViewer,
+            name,
             policy =>
                 policy
                     .RequireAuthenticatedUser()
                     .RequireAssertion(context =>
-                        CallerFactory.FromPrincipal(context.User, settings)
-                            is { Role: >= Role.Viewer }
+                        CallerFactory.FromPrincipal(context.User, settings)?.IsAtLeast(leastRole)
+                        == true
                     )
         );
-    }
 }

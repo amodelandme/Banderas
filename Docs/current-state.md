@@ -11,7 +11,8 @@
 
 **Phase 2 — Model Reset & Shared Evaluation Engine is complete.** Phases 0, 1, 1.5 and 2 are
 done; **Phase 3 — Two Security Planes** is in progress, specified in #122 (sub-issues #123–#128): #123
-(JWT login, `/health/live` and `/health/ready`) is done. The roadmap was
+(JWT login, `/health/live` and `/health/ready`) and #124 (role policies per action and the production rule
+in `FlagConfigService`) are done. The roadmap was
 re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
 
 Phase 2 (spec #84, sub-issues #85–#96) delivered:
@@ -50,7 +51,7 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   #124 → #128 in order (#123 is done). #117, #121 (the Archived-Flag rule in one place), #130 (one
+   #125 → #128 in order (#123 and #124 are done). #117, #121 (the Archived-Flag rule in one place), #130 (one
    error-handling pipeline), #131 (OpenAPI snapshot test), #140 (auth's 401/403 as ProblemDetails)
    and #141 (the bearer scheme in OpenAPI, for Scalar) are done.
    Phase 3 changes the OpenAPI document: update the snapshot on purpose (`.claude/rules/testing.md`).
@@ -81,6 +82,18 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. First check stored Variations
   for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
   read, so such a row would throw once the rule is tightened.
+
+### KI-011 — Framework-written client errors skip the house ProblemDetails shape
+
+- Some errors are answered by ASP.NET before an action runs, so they never reach `ProblemResponses`
+  and `.claude/rules/api.md`'s single shape. Confirmed: a request body without
+  `Content-Type: application/json` gets a 415 whose body has an RFC link as `type`, a `traceId`, and
+  no `detail` or `instance`. 405 and 406 are likely the same; not yet checked. Found in the #124 review.
+- **Impact:** low. Only a client built wrong triggers these, and its developer sees it while writing
+  the client, but a client that reads `detail` gets nothing.
+- **Fix:** first list which statuses the framework writes (`ApiBehaviorOptions.ClientErrorMapping`,
+  routing's 405), then answer each with `ProblemResponses` and test it with
+  `AssertProblemBodyAsync`. Worth doing before a generated client or SDK promises one error shape.
 
 ---
 

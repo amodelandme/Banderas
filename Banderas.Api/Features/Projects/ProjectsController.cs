@@ -37,6 +37,7 @@ public sealed class ProjectsController : ControllerBase
     /// <response code="400">Validation failed. See the errors collection.</response>
     /// <response code="409">A Project with this key already exists.</response>
     [HttpPost]
+    [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType<ProjectResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(
         StatusCodes.Status400BadRequest,
@@ -102,6 +103,7 @@ public sealed class ProjectsController : ControllerBase
     /// <response code="404">No Project has this key.</response>
     /// <response code="409">The Project already has an Environment with this key.</response>
     [HttpPost("{project}/environments")]
+    [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType<EnvironmentResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(
         StatusCodes.Status400BadRequest,

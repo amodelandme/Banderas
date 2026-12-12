@@ -1168,7 +1168,7 @@
           },
           "isProduction": {
             "type": "boolean",
-            "description": "Marks a production Environment. No behaviour yet (Phase 3)."
+            "description": "Marks a production Environment: only an Admin can change a Flag's config there."
           }
         },
         "additionalProperties": false,

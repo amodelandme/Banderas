@@ -52,6 +52,7 @@ public sealed class FlagsController : ControllerBase
     /// <response code="404">No Project has this key.</response>
     /// <response code="409">The Key is taken in the Project, including by an archived Flag.</response>
     [HttpPost]
+    [Authorize(Policy = AuthPolicies.AtLeastEditor)]
     [ProducesResponseType<FlagDefinitionResponse>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(
         StatusCodes.Status400BadRequest,
@@ -150,6 +151,7 @@ public sealed class FlagsController : ControllerBase
     /// it changes the kind while the Flag is on; or the Flag was changed by another request.
     /// </response>
     [HttpPut("{key}")]
+    [Authorize(Policy = AuthPolicies.AtLeastEditor)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(
         StatusCodes.Status400BadRequest,
@@ -194,6 +196,7 @@ public sealed class FlagsController : ControllerBase
     /// <response code="404">No Project has this key, or no Flag, archived or not, has this Key.</response>
     /// <response code="409">The Flag is already archived, or was changed by another request.</response>
     [HttpDelete("{key}")]
+    [Authorize(Policy = AuthPolicies.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(
         StatusCodes.Status400BadRequest,
@@ -275,6 +278,7 @@ public sealed class FlagsController : ControllerBase
     /// <response code="404">No Project, Environment or Flag has this key.</response>
     /// <response code="409">The Flag is archived, or the config was changed by another request.</response>
     [HttpPut("{key}/environments/{environment}")]
+    [Authorize(Policy = AuthPolicies.AtLeastEditor)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(
         StatusCodes.Status400BadRequest,
