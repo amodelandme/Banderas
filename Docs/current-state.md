@@ -83,6 +83,18 @@ Re-run after changing the engine or its tests, and update this table when the sc
   for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
   read, so such a row would throw once the rule is tightened.
 
+### KI-011 — Framework-written client errors skip the house ProblemDetails shape
+
+- Some errors are answered by ASP.NET before an action runs, so they never reach `ProblemResponses`
+  and `.claude/rules/api.md`'s single shape. Confirmed: a request body without
+  `Content-Type: application/json` gets a 415 whose body has an RFC link as `type`, a `traceId`, and
+  no `detail` or `instance`. 405 and 406 are likely the same; not yet checked. Found in the #124 review.
+- **Impact:** low. Only a client built wrong triggers these, and its developer sees it while writing
+  the client, but a client that reads `detail` gets nothing.
+- **Fix:** first list which statuses the framework writes (`ApiBehaviorOptions.ClientErrorMapping`,
+  routing's 405), then answer each with `ProblemResponses` and test it with
+  `AssertProblemBodyAsync`. Worth doing before a generated client or SDK promises one error shape.
+
 ---
 
 ## Guardrails — not now
