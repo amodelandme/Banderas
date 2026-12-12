@@ -319,7 +319,8 @@ Identical private static methods in both `CreateFlagRequestValidator` and
   cleaned in the validator and again in the service
 - Any non-HTTP input surface must call `InputSanitizer` independently
 - Any new rollout type is parsed and validated by the engine (`Rollout.Parse`), and
-  `EnvironmentConfig.UsedVariations()` must learn its Variation fields
+  lists every Variation field it has in `Rollout.VariationReferences` (the Domain reads
+  them through `IVariationReader`, #118)
 - When Phase 1.5 introduces the AI endpoint, a new ADR must document the prompt
   injection threat model specifically
 

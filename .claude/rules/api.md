@@ -12,7 +12,7 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 ## Controllers
 
 - Controllers are thin: guard route values, validate, call the feature's service, return its DTO. Business logic lives in the service; a controller never returns a `Banderas.Domain` type (`ArchitectureTests`, `EndpointReturnTypeTests`).
-- Mutating actions inject `IValidator<T>` and call `ValidateAsync()` manually at the top. An invalid request returns `400 ValidationProblemDetails` before any service code runs.
+- Mutating actions inject `IValidator<T>` and call `ValidateAsync()` manually at the top. An invalid request returns `400 ValidationProblemDetails` before any service code runs. One exception: a config update's validator checks only shape, and `EnvironmentConfigRules.TryConfigure` applies the rollout and menu rules inside the service (still a 400 with field errors), so the rollout is parsed once (#118).
 - In a controller with several validators, use action-scoped field names (`_createValidator`, `_configValidator`); a bare `_validator` is fine only in a controller with one.
 - `{project}`, `{environment}` and Flag `{key}` route values go through `RouteParameterGuard` (`ValidateProjectKey`, `ValidateEnvironmentKey`, `ValidateFlagKey`) at the top of the action.
 - The evaluate action returns 200 with the Evaluation Detail for every engine result, Reason Error included. Error code `FlagNotFound` alone becomes a 404 ProblemDetails with an `errorCode` extension, built by `ProblemResponses`.
