@@ -38,7 +38,8 @@ Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
 | Commit | Score | Killed | Survived | No coverage |
 |---|---|---|---|---|
 | `e9ec8ce` (`dev`, before #95) | 78.91% | 101 | 23 | 4 |
-| `ae52c45` (#95's new engine tests) | **98.44%** | 126 | 1 | 1 |
+| `ae52c45` (#95's new engine tests) | 98.44% | 126 | 1 | 1 |
+| #118 (`Rollout.VariationReferences`, `CheckMenu`), 2026-12-12 | **98.51%** | 132 | 1 | 1 |
 
 The two mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
 (a null menu has already failed the Off Variation check) and the `UnreachableException` message.
