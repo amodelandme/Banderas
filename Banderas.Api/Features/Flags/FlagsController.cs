@@ -1,6 +1,9 @@
+using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
+using Banderas.Api.Shared;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Features.Flags;
@@ -9,6 +12,7 @@ namespace Banderas.Api.Features.Flags;
 /// Flags in a Project (Phase 2, ADR-0001): a flag definition with one environment config per Environment.
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthPolicies.AtLeastViewer)]
 [Route("api/v1/projects/{project}/flags")]
 public sealed class FlagsController : ControllerBase
 {
@@ -41,6 +45,7 @@ public sealed class FlagsController : ControllerBase
     /// </remarks>
     /// <param name="project">The Project key.</param>
     /// <param name="request">The Flag Key, Name, description, tags and Variations.</param>
+    /// <param name="caller">The signed-in person, from their JWT (ADR-0012).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">The Flag was created.</response>
     /// <response code="400">Validation failed, or the Project key in the route is malformed.</response>
@@ -63,6 +68,7 @@ public sealed class FlagsController : ControllerBase
     public async Task<IActionResult> CreateFlagAsync(
         string project,
         [FromBody] CreateFlagDefinitionRequest request,
+        Caller caller,
         CancellationToken ct
     )
     {
@@ -74,7 +80,7 @@ public sealed class FlagsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        FlagDefinitionResponse created = await _flags.CreateFlagAsync(project, request, ct);
+        FlagDefinitionResponse created = await _flags.CreateFlagAsync(project, request, caller, ct);
         return CreatedAtRoute(nameof(GetFlagAsync), new { project, key = created.Key }, created);
     }
 
@@ -134,6 +140,7 @@ public sealed class FlagsController : ControllerBase
     /// <param name="project">The Project key.</param>
     /// <param name="key">The Flag Key.</param>
     /// <param name="request">The Name, and optionally the description, tags and Variations.</param>
+    /// <param name="caller">The signed-in person, from their JWT (ADR-0012).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The definition was updated.</response>
     /// <response code="400">Validation failed, or a key in the route is malformed.</response>
@@ -160,6 +167,7 @@ public sealed class FlagsController : ControllerBase
         string project,
         string key,
         [FromBody] UpdateFlagDefinitionRequest request,
+        Caller caller,
         CancellationToken ct
     )
     {
@@ -172,13 +180,14 @@ public sealed class FlagsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        await _flags.UpdateFlagAsync(project, key, request, ct);
+        await _flags.UpdateFlagAsync(project, key, request, caller, ct);
         return NoContent();
     }
 
     /// <summary>Archives a Flag in every Environment. Terminal: the Key is never reused.</summary>
     /// <param name="project">The Project key.</param>
     /// <param name="key">The Flag Key.</param>
+    /// <param name="caller">The signed-in person, from their JWT (ADR-0012).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The Flag was archived.</response>
     /// <response code="400">A key in the route is malformed.</response>
@@ -201,12 +210,13 @@ public sealed class FlagsController : ControllerBase
     public async Task<IActionResult> ArchiveFlagAsync(
         string project,
         string key,
+        Caller caller,
         CancellationToken ct
     )
     {
         RouteParameterGuard.ValidateProjectKey(project);
         RouteParameterGuard.ValidateFlagKey(key);
-        await _flags.ArchiveFlagAsync(project, key, ct);
+        await _flags.ArchiveFlagAsync(project, key, caller, ct);
         return NoContent();
     }
 
@@ -255,6 +265,7 @@ public sealed class FlagsController : ControllerBase
     /// <param name="key">The Flag Key.</param>
     /// <param name="environment">The Environment key.</param>
     /// <param name="request">On/off, the Off Variation and the rollout.</param>
+    /// <param name="caller">The signed-in person, from their JWT (ADR-0012).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="204">The config was replaced.</response>
     /// <response code="400">
@@ -282,6 +293,7 @@ public sealed class FlagsController : ControllerBase
         string key,
         string environment,
         [FromBody] UpdateEnvironmentConfigRequest request,
+        Caller caller,
         CancellationToken ct
     )
     {
@@ -295,7 +307,7 @@ public sealed class FlagsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        await _configs.UpdateConfigAsync(project, key, environment, request, ct);
+        await _configs.UpdateConfigAsync(project, key, environment, request, caller, ct);
         return NoContent();
     }
 }

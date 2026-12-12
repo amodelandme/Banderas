@@ -10,7 +10,8 @@
 ## Status
 
 **Phase 2 — Model Reset & Shared Evaluation Engine is complete.** Phases 0, 1, 1.5 and 2 are
-done; **Phase 3 — Two Security Planes** is next, specified in #122 (sub-issues #123–#128). The roadmap was
+done; **Phase 3 — Two Security Planes** is in progress, specified in #122 (sub-issues #123–#128): #123
+(JWT login, `/health/live` and `/health/ready`) is done. The roadmap was
 re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
 
 Phase 2 (spec #84, sub-issues #85–#96) delivered:
@@ -48,8 +49,9 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   #123 → #128 in order. #117, #121 (the Archived-Flag rule in one place), #130 (one
-   error-handling pipeline, so auth's 401/403 land in it) and #131 (OpenAPI snapshot test) are done.
+   #124 → #128 in order (#123 is done). #117, #121 (the Archived-Flag rule in one place), #130 (one
+   error-handling pipeline), #131 (OpenAPI snapshot test), #140 (auth's 401/403 as ProblemDetails)
+   and #141 (the bearer scheme in OpenAPI, for Scalar) are done.
    Phase 3 changes the OpenAPI document: update the snapshot on purpose (`.claude/rules/testing.md`).
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
@@ -79,7 +81,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Guardrails — not now
 
-- No authentication or authorization (Phase 3)
+- No per-Project roles, SDK Key expiry or distributed rate limits (after v1.0; #122 "Out of scope")
+- No header-based or otherwise fake dev auth: Development uses `dotnet user-jwts` (#122)
 - No targeting rules (Phase 4) until a targeting spec is approved
 - No SDK, Ruleset or OFREP endpoints (Phase 5)
 - No caching beyond the in-memory Ruleset planned for Phase 5; no Redis before v1.0

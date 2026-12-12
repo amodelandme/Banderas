@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Banderas.Api.Features.Flags;
 using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Tests.Helpers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -24,13 +25,15 @@ public sealed class AiStartupResilienceTests
 
     public AiStartupResilienceTests(MissingAzureOpenAiEndpointFactory factory)
     {
-        _client = factory.CreateClient(
-            new WebApplicationFactoryClientOptions
-            {
-                BaseAddress = new Uri("https://localhost"),
-                AllowAutoRedirect = false,
-            }
-        );
+        _client = factory
+            .CreateClient(
+                new WebApplicationFactoryClientOptions
+                {
+                    BaseAddress = new Uri("https://localhost"),
+                    AllowAutoRedirect = false,
+                }
+            )
+            .AsAdmin();
     }
 
     [Fact]
@@ -114,6 +117,7 @@ public sealed class AiStartupResilienceTests
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment("Staging");
+            builder.UseTestAuthentication();
 
             builder.ConfigureAppConfiguration(config =>
             {

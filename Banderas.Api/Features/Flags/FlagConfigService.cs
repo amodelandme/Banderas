@@ -1,4 +1,5 @@
 using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
 using Banderas.Evaluation;
@@ -62,10 +63,12 @@ public sealed class FlagConfigService
         string flagKey,
         string environmentKey,
         UpdateEnvironmentConfigRequest request,
+        Caller caller,
         CancellationToken ct = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(caller);
 
         Project project = await _projects.GetRequiredAsync(projectKey, ct);
 

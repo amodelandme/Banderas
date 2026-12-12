@@ -33,10 +33,12 @@ public sealed class FlagService
     public async Task<FlagDefinitionResponse> CreateFlagAsync(
         string projectKey,
         CreateFlagDefinitionRequest request,
+        Caller caller,
         CancellationToken ct = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(caller);
 
         Project project = await _projects.GetRequiredAsync(projectKey, ct);
         string key = Clean(request.Key);
@@ -126,10 +128,12 @@ public sealed class FlagService
         string projectKey,
         string flagKey,
         UpdateFlagDefinitionRequest request,
+        Caller caller,
         CancellationToken ct = default
     )
     {
         ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(caller);
 
         Project project = await _projects.GetRequiredAsync(projectKey, ct);
 
@@ -174,9 +178,12 @@ public sealed class FlagService
     public async Task ArchiveFlagAsync(
         string projectKey,
         string flagKey,
+        Caller caller,
         CancellationToken ct = default
     )
     {
+        ArgumentNullException.ThrowIfNull(caller);
+
         Project project = await _projects.GetRequiredAsync(projectKey, ct);
 
         // Under the Project lock, so an Environment created at the same time never adds a config to a

@@ -6,6 +6,10 @@
 @run = 1
 @flagKey = smoke.checkout-redesign-{{run}}
 @missingFlagKey = does-not-exist
+# A person's JWT for the management requests (the evaluate requests stay anonymous until SDK Keys).
+# Make one with `dotnet user-jwts create --project Banderas.Api --role Admin --claim name="Your Name"`
+# and paste its token here. Development only; it's valid for three months.
+@token = paste-a-dotnet-user-jwts-token-here
 
 # Smoke test walkthrough for local development. @host is the `local` launch profile's port (5227);
 # the `http` profile (devcontainer) listens on 5000.
@@ -21,17 +25,33 @@
 # and serves it.
 
 # =========================
+# Health probes (anonymous, status only)
+# =========================
+
+### Liveness: no database call → 200 Healthy
+GET {{host}}/health/live
+
+### Readiness: checks Postgres → 200 Healthy, or 503 Unhealthy when it's down
+GET {{host}}/health/ready
+
+### No token on a management route → 401
+GET {{host}}/api/v1/projects
+
+# =========================
 # Projects and Environments
 # =========================
 
 ### List Projects (the seeded `default` is always there)
 GET {{host}}/api/v1/projects
+Authorization: Bearer {{token}}
 
 ### Get the default Project
 GET {{host}}/api/v1/projects/{{project}}
+Authorization: Bearer {{token}}
 
 ### List its Environments
 GET {{host}}/api/v1/projects/{{project}}/environments
+Authorization: Bearer {{token}}
 
 # =========================
 # Seeded Flags: read and evaluate
@@ -39,9 +59,11 @@ GET {{host}}/api/v1/projects/{{project}}/environments
 
 ### List the Project's Flags, each with its config in every Environment
 GET {{host}}/api/v1/projects/{{project}}/flags
+Authorization: Bearer {{token}}
 
 ### Get the multivariate seeded Flag (three Number Variations)
 GET {{host}}/api/v1/projects/{{project}}/flags/new-dashboard
+Authorization: Bearer {{token}}
 
 ### Evaluate dark-mode: on with an "everyone" rollout → "on", Reason Default
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/dark-mode/evaluate
@@ -90,6 +112,7 @@ Content-Type: application/json
 
 ### Create a Flag: it gets an off config in every Environment
 POST {{host}}/api/v1/projects/{{project}}/flags
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -105,6 +128,7 @@ Content-Type: application/json
 
 ### Turn it on in development with a 50% rollout
 PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -115,10 +139,12 @@ Content-Type: application/json
 
 ### Get its development config
 GET {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
+Authorization: Bearer {{token}}
 
 ### Rename it and update its metadata (the Key, salt and every user's Bucket stay the same)
 ###   Omitted description/tags/variations mean "no change"; "" clears the description, [] the tags.
 PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -141,12 +167,14 @@ Content-Type: application/json
 ### Analyze the Project's Flags with the default staleness threshold (30 days)
 ###   Returns 503 when Azure OpenAI isn't configured.
 POST {{host}}/api/v1/projects/{{project}}/health-analysis
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {}
 
 ### Analyze with a custom staleness threshold (7 days)
 POST {{host}}/api/v1/projects/{{project}}/health-analysis
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -159,6 +187,8 @@ Content-Type: application/json
 
 ### Archive the new Flag (terminal: its Key stays taken)
 DELETE {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
+Authorization: Bearer {{token}}
 
 ### Confirm it is gone → 404
 GET {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
+Authorization: Bearer {{token}}

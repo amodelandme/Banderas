@@ -1,5 +1,4 @@
 using System.Reflection;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -23,10 +22,7 @@ public sealed class EndpointReturnTypeTests
     [Fact]
     public void Endpoints_DoNotReturnDomainTypes()
     {
-        using WebApplicationFactory<Program> factory =
-            new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
-                builder.UseEnvironment("Testing").UseSetting("Azure:KeyVaultUri", "")
-            );
+        using WebApplicationFactory<Program> factory = InMemoryApp.Create();
 
         IReadOnlyList<Endpoint> endpoints =
         [
@@ -38,19 +34,29 @@ public sealed class EndpointReturnTypeTests
         // Guards the check below against passing on nothing.
         endpoints.ShouldNotBeEmpty();
 
-        // An endpoint with no handler method can't be checked: say so rather than skip it. A new kind
-        // (a health probe, say) is added here on purpose.
-        string[] uncheckable = [.. endpoints.Where(e => Handler(e) is null).Select(Describe)];
+        // An endpoint with no handler method can't be checked: say so rather than skip it. A new kind is
+        // added here on purpose. The health probes are middleware that write only "Healthy" or "Unhealthy".
+        string[] uncheckable =
+        [
+            .. endpoints
+                .Where(e => Handler(e) is null && !HealthProbeRoutes.Contains(RawText(e)))
+                .Select(Describe),
+        ];
         uncheckable.ShouldBeEmpty("these endpoints have no handler method to check");
 
         string[] offenders =
         [
             .. endpoints
-                .Where(e => MentionsDomainType(Handler(e)!.ReturnType))
+                .Where(e => Handler(e) is not null && MentionsDomainType(Handler(e)!.ReturnType))
                 .Select(e => $"{Describe(e)} returns {Handler(e)!.ReturnType}"),
         ];
         offenders.ShouldBeEmpty("endpoints speak only in DTOs");
     }
+
+    private static readonly string[] HealthProbeRoutes = ["/health/live", "/health/ready"];
+
+    private static string? RawText(Endpoint endpoint) =>
+        (endpoint as RouteEndpoint)?.RoutePattern.RawText;
 
     /// <summary>The method that handles the endpoint: the controller action, or the Minimal API handler.</summary>
     private static MethodInfo? Handler(Endpoint endpoint) =>

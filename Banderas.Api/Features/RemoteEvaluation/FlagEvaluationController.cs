@@ -2,12 +2,17 @@ using Banderas.Api.Infrastructure.Http;
 using Banderas.Evaluation;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Features.RemoteEvaluation;
 
 /// <summary>Evaluates a Flag in one Environment with the shared engine (Phase 2, ADR-0005).</summary>
 [ApiController]
+// Anonymous ON PURPOSE, and only until #126 (Phase 3, 4/6) puts the SdkKey scheme on this route: today's
+// callers send no credential, and requiring a person's JWT here would be the wrong plane (ADR-0007).
+// AnonymousEndpointTests allows this route by name, so removing it there is part of that ticket.
+[AllowAnonymous]
 [Route("api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate")]
 public sealed class FlagEvaluationController : ControllerBase
 {

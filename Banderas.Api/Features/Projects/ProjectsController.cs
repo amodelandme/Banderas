@@ -1,12 +1,16 @@
+using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
+using Banderas.Api.Shared;
 using FluentValidation;
 using FluentValidation.Results;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Features.Projects;
 
 /// <summary>Projects and their Environments (Phase 2, ADR-0002).</summary>
 [ApiController]
+[Authorize(Policy = AuthPolicies.AtLeastViewer)]
 [Route("api/v1/projects")]
 public sealed class ProjectsController : ControllerBase
 {
@@ -27,6 +31,7 @@ public sealed class ProjectsController : ControllerBase
 
     /// <summary>Creates a Project.</summary>
     /// <param name="request">The Project's permanent key and display Name.</param>
+    /// <param name="caller">The signed-in person, from their JWT (ADR-0012).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">The Project was created.</response>
     /// <response code="400">Validation failed. See the errors collection.</response>
@@ -43,6 +48,7 @@ public sealed class ProjectsController : ControllerBase
     )]
     public async Task<IActionResult> CreateProjectAsync(
         [FromBody] CreateProjectRequest request,
+        Caller caller,
         CancellationToken ct
     )
     {
@@ -52,7 +58,7 @@ public sealed class ProjectsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        ProjectResponse created = await _service.CreateProjectAsync(request, ct);
+        ProjectResponse created = await _service.CreateProjectAsync(request, caller, ct);
         return CreatedAtRoute(nameof(GetProjectAsync), new { project = created.Key }, created);
     }
 
@@ -89,6 +95,7 @@ public sealed class ProjectsController : ControllerBase
     /// <summary>Creates an Environment in a Project.</summary>
     /// <param name="project">The Project key.</param>
     /// <param name="request">The Environment's permanent key, display Name and production marker.</param>
+    /// <param name="caller">The signed-in person, from their JWT (ADR-0012).</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="201">The Environment was created.</response>
     /// <response code="400">Validation failed, or the Project key in the route is malformed.</response>
@@ -111,6 +118,7 @@ public sealed class ProjectsController : ControllerBase
     public async Task<IActionResult> CreateEnvironmentAsync(
         string project,
         [FromBody] CreateEnvironmentRequest request,
+        Caller caller,
         CancellationToken ct
     )
     {
@@ -122,7 +130,12 @@ public sealed class ProjectsController : ControllerBase
             return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
         }
 
-        EnvironmentResponse created = await _service.CreateEnvironmentAsync(project, request, ct);
+        EnvironmentResponse created = await _service.CreateEnvironmentAsync(
+            project,
+            request,
+            caller,
+            ct
+        );
         return CreatedAtRoute(nameof(GetEnvironmentsAsync), new { project }, created);
     }
 
