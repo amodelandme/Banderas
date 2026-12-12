@@ -1,4 +1,5 @@
 using Banderas.Domain.Exceptions;
+using Banderas.Domain.Ports;
 using Banderas.Domain.ValueObjects;
 
 namespace Banderas.Domain.Entities;
@@ -134,6 +135,38 @@ public sealed class FlagDefinition
     }
 
     /// <summary>
+    /// This Flag's config in <paramref name="environment"/>, or <see langword="null"/> when it has none.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>The missing-config policy.</b> Configs are eager: a live Flag gets one in every Environment of its
+    /// Project when either is created, so a missing config is a broken invariant (corrupted data), never a
+    /// state a request can reach. Callers use <see cref="GetConfig"/>, which treats it as one (HTTP 500).
+    /// </para>
+    /// <para>
+    /// Only evaluation calls this directly: it fails closed instead (Reason Error), because the Flag's
+    /// callers must always get an answer they can fall back from.
+    /// </para>
+    /// </remarks>
+    public EnvironmentConfig? FindConfig(Environment environment)
+    {
+        ArgumentNullException.ThrowIfNull(environment);
+        return _configs.Find(c => c.EnvironmentId == environment.Id);
+    }
+
+    /// <summary>
+    /// This Flag's config in <paramref name="environment"/>. A missing one is a broken invariant (see
+    /// <see cref="FindConfig"/> for the policy).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The Flag has no config in the Environment.</exception>
+    public EnvironmentConfig GetConfig(Environment environment) =>
+        FindConfig(environment)
+        ?? throw new InvalidOperationException(
+            $"Flag '{Key}' has no config in Environment '{environment.Key}'. Configs are eager, so "
+                + "the data is corrupted."
+        );
+
+    /// <summary>
     /// Replaces the Flag's config in <paramref name="environment"/>: on/off, the Off Variation and the
     /// rollout. Every other Environment is left as it is, and the definition's <see cref="UpdatedAt"/> doesn't
     /// change.
@@ -146,17 +179,14 @@ public sealed class FlagDefinition
     /// including that every Variation it serves is in the menu.
     /// </param>
     /// <exception cref="BanderasValidationException">The Off Variation isn't in the menu, or the rollout is blank.</exception>
-    /// <exception cref="FlagDomainException">The Flag is archived, or has no config in the Environment.</exception>
+    /// <exception cref="FlagDomainException">The Flag is archived.</exception>
+    /// <exception cref="InvalidOperationException">The Flag has no config in the Environment (see <see cref="FindConfig"/>).</exception>
     public void Configure(Environment environment, bool isOn, string offVariation, string rollout)
     {
         ArgumentNullException.ThrowIfNull(environment);
         EnsureNotArchived();
 
-        EnvironmentConfig config =
-            _configs.Find(c => c.EnvironmentId == environment.Id)
-            ?? throw new FlagDomainException(
-                $"Flag '{Key}' has no config in Environment '{environment.Key}'."
-            );
+        EnvironmentConfig config = GetConfig(environment);
 
         if (!Variations.Any(v => string.Equals(v.Key, offVariation, StringComparison.Ordinal)))
         {
@@ -176,7 +206,8 @@ public sealed class FlagDefinition
     /// <summary>
     /// Replaces the definition: Name, description, tags and Variations. The Key and salt never change, so a
     /// rename leaves every user's Bucket where it was. Configs are left as they are, so the new menu must
-    /// still hold every Variation key they use.
+    /// still hold every Variation key they use: each config's Off Variation, and every Variation its rollout
+    /// serves, as <paramref name="variationReader"/> reads them.
     /// </summary>
     /// <param name="name">Already cleaned by the caller; 1–200 characters.</param>
     /// <param name="description">
@@ -184,9 +215,15 @@ public sealed class FlagDefinition
     /// </param>
     /// <param name="tags">Already cleaned and normalized by the caller (<see cref="FlagTags"/>).</param>
     /// <param name="variations">The new menu: 1–20 entries, one kind, unique keys and values.</param>
-    /// <param name="environments">The Project's Environments, to name them in errors.</param>
+    /// <param name="environments">The Project's Environments, in order, to name and order them in errors.</param>
+    /// <param name="variationReader">Reads which Variations each stored rollout serves (the engine, through a port).</param>
     /// <exception cref="BanderasValidationException">The Name, description or tags are invalid.</exception>
-    /// <exception cref="VariationInUseException">A config uses a Variation key the new menu removes.</exception>
+    /// <exception cref="VariationInUseException">
+    /// A config uses a Variation key the new menu removes. Its uses are ordered by Environment (the order of
+    /// <paramref name="environments"/>), then field: the Off Variation first, then the rollout's fields in the
+    /// reader's order.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">A stored rollout doesn't parse (see <see cref="IVariationReader"/>).</exception>
     /// <exception cref="FlagDomainException">
     /// The Flag is archived, the menu breaks an invariant, or the kind changes while a config is on.
     /// </exception>
@@ -195,11 +232,13 @@ public sealed class FlagDefinition
         string? description,
         IReadOnlyList<string> tags,
         IReadOnlyList<Variation> variations,
-        IEnumerable<Environment> environments
+        IEnumerable<Environment> environments,
+        IVariationReader variationReader
     )
     {
         ArgumentNullException.ThrowIfNull(tags);
         ArgumentNullException.ThrowIfNull(environments);
+        ArgumentNullException.ThrowIfNull(variationReader);
         EnsureNotArchived();
 
         string validName = RequireValidName(name);
@@ -207,26 +246,36 @@ public sealed class FlagDefinition
         IReadOnlyList<string> validTags = RequireValidTags(tags);
         VariationMenu.EnsureValid(variations);
 
-        Dictionary<Guid, string> environmentKeys = environments.ToDictionary(e => e.Id, e => e.Key);
+        List<Environment> environmentOrder = [.. environments];
+        Dictionary<Guid, string> environmentKeys = environmentOrder.ToDictionary(
+            e => e.Id,
+            e => e.Key
+        );
         string EnvironmentKey(EnvironmentConfig config) =>
             environmentKeys.GetValueOrDefault(
                 config.EnvironmentId,
                 config.EnvironmentId.ToString()
             );
+        int EnvironmentPosition(EnvironmentConfig config)
+        {
+            int position = environmentOrder.FindIndex(e => e.Id == config.EnvironmentId);
+            return position < 0 ? int.MaxValue : position;
+        }
 
         HashSet<string> keptKeys = new(variations.Select(v => v.Key), StringComparer.Ordinal);
         List<VariationUsage> inUse =
         [
-            .. _configs.SelectMany(config =>
-                config
-                    .UsedVariations()
-                    .Where(use => !keptKeys.Contains(use.Variation))
-                    .Select(use => new VariationUsage(
-                        EnvironmentKey(config),
-                        use.Field,
-                        use.Variation
-                    ))
-            ),
+            .. _configs
+                .OrderBy(EnvironmentPosition) // Stable: configs of unknown Environments keep their order.
+                .SelectMany(config =>
+                    UsedVariations(config, variationReader)
+                        .Where(use => !keptKeys.Contains(use.Variation))
+                        .Select(use => new VariationUsage(
+                            EnvironmentKey(config),
+                            use.Field,
+                            use.Variation
+                        ))
+                ),
         ];
         if (inUse.Count > 0)
         {
@@ -254,6 +303,19 @@ public sealed class FlagDefinition
         UpdatedAt = DateTime.UtcNow;
     }
 
+    /// <summary>
+    /// The Variation keys a config uses, by field as the API names it: its Off Variation, then each one its
+    /// rollout serves, in the reader's order.
+    /// </summary>
+    private static IEnumerable<VariationReference> UsedVariations(
+        EnvironmentConfig config,
+        IVariationReader variationReader
+    ) =>
+        [
+            new VariationReference("offVariation", config.OffVariation),
+            .. variationReader.ServedBy(config.Rollout),
+        ];
+
     /// <summary>Retires the Flag in every Environment. Terminal: the Key stays taken.</summary>
     /// <exception cref="FlagDomainException">The Flag is already archived.</exception>
     public void Archive()
@@ -267,7 +329,7 @@ public sealed class FlagDefinition
 
     /// <summary>
     /// The one check behind "an Archived Flag can't be changed". Every mutation calls it first; a caller
-    /// that checks a change against the stored Flag before mutating (the config's menu check) calls it
+    /// that checks a change against the stored Flag before mutating (the configure operation) calls it
     /// earlier, so an Archived Flag answers 409 whatever the change.
     /// </summary>
     /// <exception cref="FlagDomainException">The Flag is archived.</exception>

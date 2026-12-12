@@ -79,6 +79,21 @@ public sealed class FlagHealthInputBuilderTests
     }
 
     [Fact]
+    public void Build_WhenAFlagHasNoConfigInAnEnvironment_ThrowsInsteadOfLeavingItOut()
+    {
+        // Corrupted data (configs are eager): the AI must not be told the Environment doesn't exist.
+        Environment staging = new(_project, "staging", "Staging", false);
+
+        Should.Throw<InvalidOperationException>(() =>
+            FlagHealthInputBuilder.Build(
+                [_development, staging, _production],
+                [NewFlag("dark-mode", "Dark mode")],
+                Marking
+            )
+        );
+    }
+
+    [Fact]
     public void Build_NullDescription_StaysNull()
     {
         FlagHealthInputBuilder

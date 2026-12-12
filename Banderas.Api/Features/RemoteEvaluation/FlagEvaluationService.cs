@@ -80,11 +80,9 @@ public sealed class FlagEvaluationService
             .. flag.Variations.Select(v => new RulesetVariation(v.Key, ToEngine(v.Kind), v.Value)),
         ];
 
-        // Eager configs: a live Flag has one in every Environment of its Project. If one is missing anyway,
-        // fail closed: an on Flag with no rollout, which the engine answers with Reason Error / ParseError.
-        EnvironmentConfig? config = flag.Configs.SingleOrDefault(c =>
-            c.EnvironmentId == environment.Id
-        );
+        // A missing config is a broken invariant (FindConfig), but evaluation fails closed rather than
+        // throw: an on Flag with no rollout, which the engine answers with Reason Error / ParseError.
+        EnvironmentConfig? config = flag.FindConfig(environment);
         return new RulesetFlag(
             flag.Key,
             variations,

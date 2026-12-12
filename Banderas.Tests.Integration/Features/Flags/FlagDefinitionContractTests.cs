@@ -112,18 +112,36 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         }
     }
 
-    [Fact]
-    public async Task EnvironmentConfigMenuError_HasTheValidationProblemShapeAsync()
+    // Every rule the configure operation applies answers with this one shape: the menu checks, and since #118
+    // the rollout rules too (length, the engine's parse, unknown fields), which the validator used to answer
+    // without "type", "detail" and "instance". The change was accepted on #118.
+    [Theory]
+    [InlineData(
+        """{"isOn":true,"offVariation":"nope","rollout":{"type":"everyone","variation":"control"}}""",
+        "OffVariation"
+    )]
+    [InlineData(
+        """{"isOn":true,"offVariation":"control","rollout":{"type":"everyone","variation":"nope"}}""",
+        "Rollout"
+    )]
+    [InlineData(
+        """{"isOn":true,"offVariation":"control","rollout":{"type":"gradual"}}""",
+        "Rollout"
+    )]
+    [InlineData(
+        """{"isOn":true,"offVariation":"control","rollout":{"type":"everyone","variation":"control","otherwise":"control"}}""",
+        "Rollout"
+    )]
+    public async Task EnvironmentConfigRuleError_HasTheValidationProblemShapeAsync(
+        string json,
+        string field
+    )
     {
         await CreateContractFlagAsync();
 
         HttpResponseMessage response = await Client.PutAsync(
             $"{FlagsRoute}/contract.flag/environments/staging",
-            new StringContent(
-                """{"isOn":true,"offVariation":"nope","rollout":{"type":"everyone","variation":"control"}}""",
-                System.Text.Encoding.UTF8,
-                "application/json"
-            )
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json")
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -137,7 +155,11 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
             );
         body.RootElement.GetProperty("status").GetInt32().ShouldBe(400);
         body.RootElement.GetProperty("errors")
-            .GetProperty("OffVariation")
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe([field]);
+        body.RootElement.GetProperty("errors")
+            .GetProperty(field)
             .EnumerateArray()
             .ShouldHaveSingleItem()
             .ValueKind.ShouldBe(JsonValueKind.String);

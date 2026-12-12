@@ -18,7 +18,7 @@ Layout and reasons: ADR-0010.
 ## Service boundary
 
 - Public service methods take route keys and request DTOs (or the engine's `EvaluationContext`) and return response DTOs. Entities are loaded, changed and mapped inside the service (`FlagDefinitionMappings`, `FlagMappings`, private `ToResponse` overloads), so a controller never sees one.
-- Use the repositories' "find or throw" lookups: `ProjectRepository.GetRequiredAsync` / `GetRequiredEnvironmentAsync` (404) and `FlagDefinitionRepository.GetRequiredAsync` (404) or `GetRequiredForUpdateAsync` (404 only for an unknown Key: it returns an Archived Flag, and the Flag's mutation answers 409). A service that checks the change against the stored Flag before mutating (the config's menu check) calls `flag.EnsureNotArchived()` first, so an Archived Flag is 409 whatever the body.
+- Use the repositories' "find or throw" lookups: `ProjectRepository.GetRequiredAsync` / `GetRequiredEnvironmentAsync` (404) and `FlagDefinitionRepository.GetRequiredAsync` (404) or `GetRequiredForUpdateAsync` (404 only for an unknown Key: it returns an Archived Flag, and the Flag's mutation answers 409). A service that checks the change against the stored Flag before mutating calls `flag.EnsureNotArchived()` first (for configs, `EnvironmentConfigRules.TryConfigure` does), so an Archived Flag is 409 whatever the body.
 - Work that decides which configs exist, or checks a config against the menu, runs inside `ProjectRepository.InProjectLockAsync` (see `persistence.md`).
 
 ## Evaluation
@@ -33,7 +33,7 @@ Layout and reasons: ADR-0010.
 - Controllers call `IValidator<T>.ValidateAsync()` manually; validators are registered explicitly in the feature's `Add…Feature()`.
 - FluentValidation v12 has no `.Transform()`. Validate cleaned values inside `Must()` lambdas, then clean again in the service before persisting (Names, descriptions, tags, new keys).
 - Reuse the shared rule sets: `ScopeRequestRules` (Project and Environment key and Name), `FlagMetadataRules` (Name, description, tags; the limits and tag pattern are the Domain's `FlagName`, `FlagDescription` and `FlagTags`), `VariationMenuRules`.
-- A rollout is validated with the engine (`Banderas.Evaluation.Rollout.Parse`). `RolloutRules` adds only the write-time rejection of fields the type doesn't define and the 2,000-character cap. The menu check needs the stored Flag, so `FlagConfigService` runs `Rollout.Parse(json, menuKeys)` and throws `BanderasValidationException` with field errors. Store the rollout as `Rollout.ToJson()`; it is never sanitized.
+- A config is written only through `Shared/EnvironmentConfigRules.TryConfigure` (HTTP path and seeder alike): it rejects an Archived Flag, parses the rollout once with the engine, adds the 2,000-character cap and the rejection of fields the type doesn't define, checks the Off Variation and served Variations against the menu, then calls `FlagDefinition.Configure` with `Rollout.ToJson()`. It returns field errors; `FlagConfigService` throws them as `BanderasValidationException`. `UpdateEnvironmentConfigRequestValidator` checks only that the fields are present and the rollout is a JSON object. The rollout is never sanitized.
 - Variation keys that refer to the menu (Off Variation, rollout `variation` / `otherwise`) match exactly and case-sensitively, uncleaned.
 
 ## DTOs

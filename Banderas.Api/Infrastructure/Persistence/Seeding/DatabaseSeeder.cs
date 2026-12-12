@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
@@ -9,7 +10,6 @@ using EveryoneRollout = Banderas.Evaluation.EveryoneRollout;
 using PercentageRollout = Banderas.Evaluation.PercentageRollout;
 using RolesRollout = Banderas.Evaluation.RolesRollout;
 using Rollout = Banderas.Evaluation.Rollout;
-using RolloutParseResult = Banderas.Evaluation.RolloutParseResult;
 
 namespace Banderas.Api.Infrastructure.Persistence.Seeding;
 
@@ -205,10 +205,10 @@ public sealed class DatabaseSeeder(
     )
     {
         /// <summary>
-        /// Builds the definition from cleaned input, as Flag create does, then applies each config after the
-        /// engine has validated its rollout against the menu.
+        /// Builds the definition from cleaned input, as Flag create does, then applies each config through the
+        /// same configure operation as the HTTP path (<see cref="EnvironmentConfigRules.TryConfigure"/>).
         /// </summary>
-        /// <exception cref="InvalidOperationException">The manifest names a rollout the engine rejects.</exception>
+        /// <exception cref="InvalidOperationException">The manifest names a config that operation rejects.</exception>
         public FlagDefinition ToFlagDefinition(
             Project project,
             IReadOnlyList<Environment> environments
@@ -224,7 +224,6 @@ public sealed class DatabaseSeeder(
                 FlagTags.Normalize(InputSanitizer.CleanCollection(Tags))
             );
 
-            string[] menu = [.. Variations.Select(v => v.Key)];
             foreach (SeedConfig config in Configs)
             {
                 Environment? environment = environments.FirstOrDefault(e =>
@@ -235,21 +234,21 @@ public sealed class DatabaseSeeder(
                     continue; // The Project has no such Environment; nothing to configure.
                 }
 
-                RolloutParseResult rollout = Rollout.Parse(config.Rollout.ToJson(), menu);
-                if (rollout.Rollout is null)
-                {
-                    throw new InvalidOperationException(
-                        $"Seed Flag '{Key}' has an invalid rollout in '{config.Environment}': "
-                            + string.Join(" ", rollout.Errors)
-                    );
-                }
-
-                flag.Configure(
+                using JsonDocument rollout = JsonDocument.Parse(config.Rollout.ToJson());
+                IReadOnlyDictionary<string, string[]> errors = EnvironmentConfigRules.TryConfigure(
+                    flag,
                     environment,
                     config.IsOn,
                     config.OffVariation,
-                    rollout.Rollout.ToJson()
+                    rollout.RootElement
                 );
+                if (errors.Count > 0)
+                {
+                    throw new InvalidOperationException(
+                        $"Seed Flag '{Key}' has an invalid config in '{config.Environment}': "
+                            + string.Join(" ", errors.SelectMany(error => error.Value))
+                    );
+                }
             }
 
             return flag;

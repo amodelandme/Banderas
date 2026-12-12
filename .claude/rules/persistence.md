@@ -33,4 +33,4 @@ Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go thr
 ## Seeding
 
 - Data every install needs (the `default` Project and its `development`, `staging`, `production` Environments) is seeded by `DefaultProjectSeeding` through EF Core's `UseSeeding`/`UseAsyncSeeding`, so it runs wherever migrations are applied.
-- `DatabaseSeeder` holds Development-only demo Flags. It is a non-HTTP input surface, so it calls `InputSanitizer` itself. It takes the Project lock like Flag create, and checks each rollout with `Rollout.Parse(json, menu)` before `Configure`. `SEED_RESET=true` re-creates seeded, non-archived Flags only.
+- `DatabaseSeeder` holds Development-only demo Flags. It is a non-HTTP input surface, so it calls `InputSanitizer` itself. It takes the Project lock like Flag create, and applies each config through `EnvironmentConfigRules.TryConfigure`, the same configure operation as the HTTP path. `SEED_RESET=true` re-creates seeded, non-archived Flags only.

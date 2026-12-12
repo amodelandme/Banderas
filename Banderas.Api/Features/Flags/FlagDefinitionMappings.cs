@@ -7,7 +7,10 @@ namespace Banderas.Api.Features.Flags;
 /// <summary>Maps a Flag and its configs to response DTOs, for <see cref="FlagService"/> and <see cref="FlagConfigService"/>.</summary>
 internal static class FlagDefinitionMappings
 {
-    /// <summary>The Flag with its config in each Environment, in Environment order.</summary>
+    /// <summary>
+    /// The Flag with its config in each Environment, in Environment order. A missing config is a broken
+    /// invariant (<see cref="FlagDefinition.GetConfig"/>), never an Environment left out.
+    /// </summary>
     public static FlagDefinitionResponse ToResponse(
         FlagDefinition flag,
         IReadOnlyList<Environment> environments
@@ -22,11 +25,8 @@ internal static class FlagDefinitionMappings
             flag.CreatedAt,
             flag.UpdatedAt,
             [
-                .. environments.Join(
-                    flag.Configs,
-                    environment => environment.Id,
-                    config => config.EnvironmentId,
-                    (environment, config) => ToResponse(config, environment.Key)
+                .. environments.Select(environment =>
+                    ToResponse(flag.GetConfig(environment), environment.Key)
                 ),
             ]
         );

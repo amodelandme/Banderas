@@ -447,16 +447,6 @@ public sealed class FlagDefinitionTests
     }
 
     [Fact]
-    public void Configure_RejectsAnEnvironmentWithoutAConfig()
-    {
-        FlagDefinition flag = Create(environments: [Environments[0]]);
-
-        Should.Throw<FlagDomainException>(() =>
-            flag.Configure(Environments[1], isOn: true, offVariation: "on", RolloutServingOn)
-        );
-    }
-
-    [Fact]
     public void Configure_RejectsAnArchivedFlag()
     {
         FlagDefinition flag = Create();

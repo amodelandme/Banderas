@@ -62,21 +62,24 @@ public static class FlagHealthInputBuilder
             ],
             flag.CreatedAt,
             flag.UpdatedAt,
-            [
-                .. environments.Join(
-                    flag.Configs,
-                    environment => environment.Id,
-                    config => config.EnvironmentId,
-                    (environment, config) =>
-                        new EnvironmentConfigHealthInput(
-                            sanitizer.Sanitize(environment.Key),
-                            config.IsOn,
-                            sanitizer.Sanitize(config.OffVariation),
-                            SanitizeJson(config.Rollout, sanitizer)
-                        )
-                ),
-            ]
+            [.. environments.Select(environment => ToSanitizedConfig(flag, environment, sanitizer))]
         );
+
+    /// <summary>A missing config is a broken invariant (<see cref="FlagDefinition.GetConfig"/>), never left out.</summary>
+    private static EnvironmentConfigHealthInput ToSanitizedConfig(
+        FlagDefinition flag,
+        Environment environment,
+        IPromptSanitizer sanitizer
+    )
+    {
+        EnvironmentConfig config = flag.GetConfig(environment);
+        return new(
+            sanitizer.Sanitize(environment.Key),
+            config.IsOn,
+            sanitizer.Sanitize(config.OffVariation),
+            SanitizeJson(config.Rollout, sanitizer)
+        );
+    }
 
     /// <summary>
     /// Sanitizes a JSON document string by string: every string value and property name goes through the

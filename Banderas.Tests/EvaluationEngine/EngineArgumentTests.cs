@@ -73,6 +73,27 @@ public sealed class EngineArgumentTests
     }
 
     [Fact]
+    public void ParseWithMenu_WhenVariationKeysIsNull_ThrowsEvenForAnInvalidDocument()
+    {
+        // The caller's bug is reported before parsing, not hidden behind the document's errors.
+        ArgumentNullException ex = Should.Throw<ArgumentNullException>(() =>
+            Rollout.Parse("not json", null!)
+        );
+
+        ex.ParamName.ShouldBe("variationKeys");
+    }
+
+    [Fact]
+    public void CheckMenu_WhenVariationKeysIsNull_Throws()
+    {
+        ArgumentNullException ex = Should.Throw<ArgumentNullException>(() =>
+            new EveryoneRollout("on").CheckMenu(null!)
+        );
+
+        ex.ParamName.ShouldBe("variationKeys");
+    }
+
+    [Fact]
     public void Matches_WhenUserRolesIsNull_Throws()
     {
         RolesRollout rollout = new(["admin"], "on", "off");
