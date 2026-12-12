@@ -20,7 +20,7 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 ## Errors
 
 - `app.UseExceptionHandler(ExceptionHandling.CreateOptions())`, first in `Program.cs`, maps exceptions to RFC 9457 ProblemDetails. It asks the registered `IExceptionHandler`s in registration order:
-  - `ValidationExceptionHandler` and `BanderasExceptionHandler`, registered by `AddHttp()` in that order: `BanderasException` subtypes → their `StatusCode` (400 / 404 / 409), with their `ProblemExtensions` (such as `variationsInUse`) copied into the body;
+  - `ValidationExceptionHandler` and `BanderasExceptionHandler`, registered by `AddHttp()` in that order: `BanderasException` subtypes → their `StatusCode` (400 / 403 / 404 / 409), with their `ProblemExtensions` (such as `variationsInUse`) copied into the body;
   - then the handlers features register with `AddExceptionHandler<T>()` in their `Add…Feature()` (Health Analysis's maps `AiAnalysisUnavailableException` → 503). A feature's exception gets a handler in that feature, never a case in `Infrastructure/Http`;
   - anything no handler takes → the fallback in `ExceptionHandling`: one Error log, then 500 with no internal details. Keep it the options' `ExceptionHandler`, not an `IExceptionHandler`: `AddHttp()` runs before the features, so a catch-all handler there would run first.
 - A handler that returns `true` writes the whole response and its own log, if any. `SuppressDiagnosticsCallback` keeps the middleware from logging the exception a second time.

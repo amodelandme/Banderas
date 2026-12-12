@@ -118,7 +118,7 @@ public sealed class FlagConfigService
     /// </summary>
     private static void EnsureMayChangeConfigIn(Environment environment, Caller caller)
     {
-        if (environment.IsProduction && caller.Role < Role.Admin)
+        if (environment.IsProduction && !caller.IsAtLeast(Role.Admin))
         {
             throw new ForbiddenException(
                 $"Only an Admin can change a Flag's config in '{environment.Key}', an Environment marked as production."

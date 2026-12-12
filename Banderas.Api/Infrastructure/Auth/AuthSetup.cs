@@ -115,8 +115,8 @@ public static class AuthSetup
                 policy
                     .RequireAuthenticatedUser()
                     .RequireAssertion(context =>
-                        CallerFactory.FromPrincipal(context.User, settings) is { } caller
-                        && caller.Role >= leastRole
+                        CallerFactory.FromPrincipal(context.User, settings)?.IsAtLeast(leastRole)
+                        == true
                     )
         );
 }
