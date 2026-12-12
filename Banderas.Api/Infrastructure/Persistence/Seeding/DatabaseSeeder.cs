@@ -168,14 +168,12 @@ public sealed class DatabaseSeeder(
                         continue;
                     }
 
-                    (FlagDefinition flag, IReadOnlyList<AuditEntry> audit) = seed.ToFlagDefinition(
-                        project,
-                        environments
-                    );
+                    (FlagDefinition flag, IReadOnlyList<AuditEntry> auditEntries) =
+                        seed.ToFlagDefinition(project, environments);
                     EntityEntry<FlagDefinition> entry = await db.FlagDefinitions.AddAsync(flag, ct);
                     entry.Property(FlagDefinitionConfiguration.IsSeededProperty).CurrentValue =
                         true;
-                    await db.AuditEntries.AddRangeAsync(audit, ct);
+                    await db.AuditEntries.AddRangeAsync(auditEntries, ct);
                     inserted++;
                 }
 
@@ -214,7 +212,7 @@ public sealed class DatabaseSeeder(
         /// explains how each Environment got configured.
         /// </summary>
         /// <exception cref="InvalidOperationException">The manifest names a config that operation rejects.</exception>
-        public (FlagDefinition Flag, IReadOnlyList<AuditEntry> Audit) ToFlagDefinition(
+        public (FlagDefinition Flag, IReadOnlyList<AuditEntry> AuditEntries) ToFlagDefinition(
             Project project,
             IReadOnlyList<Environment> environments
         )
@@ -228,7 +226,10 @@ public sealed class DatabaseSeeder(
                 FlagDescription.Normalize(InputSanitizer.Clean(Description)),
                 FlagTags.Normalize(InputSanitizer.CleanCollection(Tags))
             );
-            List<AuditEntry> audit = [AuditTrail.FlagCreated(Caller.System, project.Key, flag)];
+            List<AuditEntry> auditEntries =
+            [
+                AuditTrail.FlagCreated(Caller.System, project.Key, flag),
+            ];
 
             foreach (SeedConfig config in Configs)
             {
@@ -257,7 +258,7 @@ public sealed class DatabaseSeeder(
                     );
                 }
 
-                audit.Add(
+                auditEntries.Add(
                     AuditTrail.ConfigUpdated(
                         Caller.System,
                         project.Key,
@@ -269,7 +270,7 @@ public sealed class DatabaseSeeder(
                 );
             }
 
-            return (flag, audit);
+            return (flag, auditEntries);
         }
     }
 

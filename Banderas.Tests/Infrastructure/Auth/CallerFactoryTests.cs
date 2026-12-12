@@ -59,6 +59,8 @@ public sealed class CallerFactoryTests
     [Theory]
     [InlineData("sub")] // the default claim, not the configured one
     [InlineData("oid", "")]
+    [InlineData("oid", "   ")] // nothing left once cleaned: no one to record in the audit log
+    [InlineData("oid", "\u0007\u0001")]
     public void FromPrincipal_NoUserId_ReturnsNull(string claim, string value = "u-1")
     {
         ClaimsPrincipal user = Principal((claim, value), ("roles", "Admin"));

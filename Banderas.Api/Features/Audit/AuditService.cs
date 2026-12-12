@@ -1,6 +1,6 @@
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 
 namespace Banderas.Api.Features.Audit;
@@ -51,7 +51,7 @@ public sealed class AuditService
 
     private static AuditEntryResponse ToResponse(AuditEntry entry)
     {
-        using JsonDocument changes = JsonDocument.Parse(InReadingOrder(entry.Changes));
+        using JsonDocument changes = JsonDocument.Parse(AuditChanges.InReadingOrder(entry.Changes));
         return new(
             entry.Id,
             entry.OccurredAt,
@@ -62,25 +62,5 @@ public sealed class AuditService
             entry.Target,
             changes.RootElement.Clone()
         );
-    }
-
-    /// <summary>
-    /// The changes with <c>before</c> ahead of <c>after</c> in each field. <c>jsonb</c> stores an object's
-    /// members sorted by length, not as written, which would put <c>after</c> first.
-    /// </summary>
-    private static string InReadingOrder(string changes)
-    {
-        JsonObject fields = JsonNode.Parse(changes)!.AsObject();
-        JsonObject ordered = [];
-        foreach ((string field, JsonNode? change) in fields)
-        {
-            ordered[field] = new JsonObject
-            {
-                ["before"] = change?["before"]?.DeepClone(),
-                ["after"] = change?["after"]?.DeepClone(),
-            };
-        }
-
-        return ordered.ToJsonString();
     }
 }

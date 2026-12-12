@@ -37,8 +37,26 @@ internal sealed class AuditChanges
     /// <summary>The changes as JSON text: <c>{}</c> when nothing changed.</summary>
     public string ToJson() => _fields.ToJsonString();
 
+    /// <summary>
+    /// Stored changes with <c>before</c> ahead of <c>after</c> in each field again. <c>jsonb</c> stores an
+    /// object's members sorted by length, not as written, which puts <c>after</c> first.
+    /// </summary>
+    public static string InReadingOrder(string changes)
+    {
+        JsonObject ordered = [];
+        foreach ((string field, JsonNode? change) in JsonNode.Parse(changes)!.AsObject())
+        {
+            ordered[field] = Change(change?[Before]?.DeepClone(), change?[After]?.DeepClone());
+        }
+
+        return ordered.ToJsonString();
+    }
+
+    private const string Before = "before";
+    private const string After = "after";
+
     private static JsonObject Change(JsonNode? before, JsonNode? after) =>
-        new() { ["before"] = before, ["after"] = after };
+        new() { [Before] = before, [After] = after };
 
     private static JsonNode? ToNode(object? value) =>
         value switch

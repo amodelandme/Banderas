@@ -10,13 +10,14 @@ internal static class CallerFactory
     public const string NameClaim = "name";
 
     /// <summary>
-    /// The caller, or <c>null</c> when the token has no user ID or no known role. Role names are matched
+    /// The caller, or <c>null</c> when the token has no user ID (or one that is empty once cleaned) or no known role. Role names are matched
     /// exactly, as identity providers issue them; with several, the highest wins.
     /// </summary>
     public static Caller? FromPrincipal(ClaimsPrincipal user, JwtAuthenticationOptions options)
     {
+        // A user ID that is empty once cleaned identifies no one, and couldn't be recorded in the audit log.
         string? userId = user.FindFirst(options.UserIdClaim)?.Value;
-        if (string.IsNullOrEmpty(userId))
+        if (string.IsNullOrEmpty(userId) || InputSanitizer.Clean(userId)!.Length == 0)
         {
             return null;
         }

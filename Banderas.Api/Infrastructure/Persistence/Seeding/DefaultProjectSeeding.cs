@@ -64,7 +64,7 @@ public static class DefaultProjectSeeding
         }
 
         // Each row added is audited as the system caller (#125), but only where the audit log exists.
-        bool audit = applied.Contains(AuditMigrationId);
+        bool auditLogExists = applied.Contains(AuditMigrationId);
 
         // A non-HTTP input surface: clean its own input.
         string projectKey = Clean(Project.DefaultKey);
@@ -73,7 +73,7 @@ public static class DefaultProjectSeeding
         {
             project = new Project(projectKey, Clean("Default"));
             await db.Projects.AddAsync(project, ct);
-            if (audit)
+            if (auditLogExists)
             {
                 await db.AuditEntries.AddAsync(
                     AuditTrail.ProjectCreated(Caller.System, project),
@@ -94,7 +94,7 @@ public static class DefaultProjectSeeding
             {
                 Environment environment = new(project, Clean(key), Clean(name), isProduction);
                 await db.Environments.AddAsync(environment, ct);
-                if (audit)
+                if (auditLogExists)
                 {
                     await db.AuditEntries.AddAsync(
                         AuditTrail.EnvironmentCreated(Caller.System, project.Key, environment),

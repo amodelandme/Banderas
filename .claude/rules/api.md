@@ -7,7 +7,7 @@ paths:
 
 # HTTP rules (controllers, `Banderas.Api/Infrastructure/Http`, `Program.cs`)
 
-Every route is under `/api/v1/projects`. The route table is the OpenAPI document (`/openapi/v1.json`, Scalar at `/scalar/v1` in Development).
+Every route is under `/api/v1/projects`, except `GET /api/v1/audit` (Admin): the audit log spans Projects, so the Project is a filter there, not a path segment (#125). The route table is the OpenAPI document (`/openapi/v1.json`, Scalar at `/scalar/v1` in Development).
 
 ## Controllers
 
@@ -31,7 +31,7 @@ Every route is under `/api/v1/projects`. The route table is the OpenAPI document
 
 ## Request DTOs
 
-- Every request DTO carries `[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]`: an unknown field is a 400, not silently dropped. This is how server-owned fields like the salt, and a `defaultValue` on evaluate, are refused without appearing in the request schema.
+- Every request body DTO carries `[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]`: an unknown field is a 400, not silently dropped. Query-string DTOs (`AuditQueryRequest`) are bound by MVC, not System.Text.Json, so the attribute doesn't apply there. This is how server-owned fields like the salt, and a `defaultValue` on evaluate, are refused without appearing in the request schema.
 
 ## Composition root and Azure
 

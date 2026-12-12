@@ -7,7 +7,11 @@ namespace Banderas.Api.Features.Audit;
 /// Filters and paging for <c>GET /api/v1/audit</c>. Every filter is an exact match, and they combine. Pages
 /// are newest first; pass a page's <c>nextBefore</c> as <see cref="Before"/> to read the next one.
 /// </summary>
-public sealed class AuditQueryRequest
+/// <remarks>
+/// Bound from the query string, so <c>[JsonUnmappedMemberHandling]</c> doesn't apply: an unknown query
+/// parameter is ignored, as on every GET.
+/// </remarks>
+public sealed record AuditQueryRequest
 {
     /// <summary>The page size when <see cref="Limit"/> is absent.</summary>
     public const int DefaultLimit = 50;

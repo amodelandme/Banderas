@@ -5,7 +5,7 @@ paths:
 
 # Persistence rules (`Banderas.Api/Infrastructure/Persistence`)
 
-Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go through `ProjectRepository` and `FlagDefinitionRepository`, concrete classes with no interfaces (ADR-0010).
+Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go through `ProjectRepository`, `FlagDefinitionRepository` and `AuditRepository`, concrete classes with no interfaces (ADR-0010).
 
 ## Queries
 
@@ -15,6 +15,7 @@ Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go thr
 - Retrieval is split by intent: `GetByKeyAsync` / `GetRequiredAsync` / `GetAllAsync` (`AsNoTracking`) for reads, `…ForUpdate…` (tracked) for paths that end in `SaveChangesAsync`.
 - "Find or throw" lives here, once: `GetRequiredAsync`, `GetRequiredEnvironmentAsync`, `GetRequiredForUpdateAsync`. Services call these rather than repeating `?? throw`.
 - Operations that decide which configs exist (Flag create, Environment create, archive, seeding) or check a config against the menu (config update, definition update) run inside `ProjectRepository.InProjectLockAsync`: one transaction holding `FOR NO KEY UPDATE` on the Project row. Do the reads they depend on inside the callback, after the lock is held, or two concurrent requests can each miss the other's row (#88).
+- `audit_entries` is append-only: `AuditRepository` has only `Add` and `FindAsync`, and a row trigger (`audit_entries_append_only`) refuses every `UPDATE` and `DELETE`. Clear it with `TRUNCATE`, which row triggers don't see (the integration tests do; so does a manual purge). It stores keys, not foreign keys, and `changes` is `jsonb`, which reorders object members: `AuditChanges.InReadingOrder` puts `before` back ahead of `after` on read.
 - Uniqueness: check `KeyExistsAsync` / `ExistsAsync` / `EnvironmentExistsAsync` first, and `SaveChangesAsync` translates a 23505 unique violation into `DuplicateProjectKeyException`, `DuplicateEnvironmentKeyException` or `DuplicateFlagKeyException`.
 
 ## Mapping
