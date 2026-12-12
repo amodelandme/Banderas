@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Banderas.Domain.Enums;
+using Banderas.Domain.ValueObjects;
 using FluentValidation;
 
 namespace Banderas.Api.Features.Flags;
@@ -13,12 +14,8 @@ namespace Banderas.Api.Features.Flags;
 /// </summary>
 internal static partial class VariationMenuRules
 {
-    public const int MaxCount = 20;
-    public const int MaxKeyLength = 50;
-    public const int MaxValueLength = 2000;
-
-    [GeneratedRegex("^[a-z0-9\\-_]+$", RegexOptions.CultureInvariant)]
-    private static partial Regex KeyPattern();
+    [GeneratedRegex(Variation.KeyPattern, RegexOptions.CultureInvariant)]
+    private static partial Regex KeyRegex();
 
     /// <summary>
     /// Applies the seven DD-2 invariants to a variation menu collection. Each
@@ -68,9 +65,9 @@ internal static partial class VariationMenuRules
         }
 
         // Invariant 2: max count
-        if (menu.Count > MaxCount)
+        if (menu.Count > VariationMenu.MaxCount)
         {
-            return VariationValidationMessage.TooMany(MaxCount);
+            return VariationValidationMessage.TooMany(VariationMenu.MaxCount);
         }
 
         // Per-element rules (invariants 6 + 7, plus value-is-valid-JSON-for-kind)
@@ -78,19 +75,19 @@ internal static partial class VariationMenuRules
         {
             VariationRequest v = menu[i];
 
-            if (string.IsNullOrWhiteSpace(v.Key) || !KeyPattern().IsMatch(v.Key))
+            if (string.IsNullOrWhiteSpace(v.Key) || !KeyRegex().IsMatch(v.Key))
             {
                 return VariationValidationMessage.KeyInvalidCharacters(i);
             }
 
-            if (v.Key.Length > MaxKeyLength)
+            if (v.Key.Length > Variation.MaxKeyLength)
             {
-                return VariationValidationMessage.KeyTooLong(i, MaxKeyLength);
+                return VariationValidationMessage.KeyTooLong(i, Variation.MaxKeyLength);
             }
 
-            if (v.Value is null || v.Value.Length > MaxValueLength)
+            if (v.Value is null || v.Value.Length > Variation.MaxValueLength)
             {
-                return VariationValidationMessage.ValueInvalid(i, MaxValueLength);
+                return VariationValidationMessage.ValueInvalid(i, Variation.MaxValueLength);
             }
 
             if (!FlagMappings.TryParseKind(v.Kind, out VariationKind parsedKind))

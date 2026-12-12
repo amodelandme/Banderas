@@ -1207,7 +1207,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Optional labels, at most 20, each at most 50 characters matching `^[a-z0-9\\-_]+$` after\nnormalization (trimmed, lowercased, deduplicated)."
+            "description": "Optional labels: at most 20, each at most 50 characters: lowercase letters, digits, hyphens and\nunderscores. Checked after normalization (trimmed, lowercased, deduplicated)."
           },
           "variations": {
             "type": "array",
@@ -1777,7 +1777,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The new tag set, replacing the old one: at most 20, each at most 50 characters matching\n`^[a-z0-9\\-_]+$` after normalization. `null` or absent leaves the tags unchanged;\nan empty list removes them."
+            "description": "The new tag set, replacing the old one: at most 20, each at most 50 characters: lowercase letters,\ndigits, hyphens and underscores, after normalization. `null` or absent leaves the tags\nunchanged; an empty list removes them."
           },
           "variations": {
             "type": [
@@ -1850,7 +1850,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "Human-facing label. Matches `^[a-z0-9\\-_]+$`, ≤50 chars."
+            "description": "Human-facing label. Matches `^[a-z0-9\\-_]+$`, at most 50 characters."
           },
           "kind": {
             "type": "string",
@@ -1861,7 +1861,7 @@
             "description": "JSON-encoded string matching the declared kind. For `String` kind, the value\nincludes the JSON quotes — e.g. `\"\\\"red-button\\\"\"`, not raw `red-button`."
           }
         },
-        "description": "Wire-form of a single variation in a flag's menu.\nDistinct from the domain `Variation` value object: this DTO carries operator\nintent (raw, possibly mis-cased string VariationRequest.Kind string) before validation."
+        "description": "Wire-form of a single variation in a flag's menu.\nDistinct from the domain `Variation` value object: this DTO carries operator\nintent (a raw, possibly mis-cased `kind` string) before validation."
       },
       "VariationResponse": {
         "required": [

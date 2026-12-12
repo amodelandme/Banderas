@@ -57,7 +57,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
    - Health Analysis staleness ignores config edits (configs have no timestamp).
-3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec, #119 any time.
+3. Code review follow-ups (10 December 2026): #118 before the Phase 4 spec. #119 and its
+   follow-up #138 (the published limits are checked against the Domain constants) are done.
    The deferred candidates and their triggers are in `Docs/roadmap.md`.
 
 ---
@@ -76,6 +77,15 @@ Re-run after changing the engine or its tests, and update this table when the sc
   Postgres doesn't fix. The set is right; the order can change between calls. Found by #130.
 - **Fix:** order the uses (for example by Environment, then field) in
   `FlagDefinition.UpdateDefinition`, with a test.
+
+### KI-010 — Variation keys accept a trailing newline
+
+- `Variation.KeyPattern` (`^[a-z0-9\-_]+$`) ends in `$`, which in .NET also matches before a final
+  `\n`. `Variation` and `VariationMenuRules` both use it, so a key like `"on\n"` is accepted.
+  `FlagTags.Pattern` already uses `\z`. Found in the #138 review.
+- **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. First check stored Variations
+  for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
+  read, so such a row would throw once the rule is tightened.
 
 ---
 
