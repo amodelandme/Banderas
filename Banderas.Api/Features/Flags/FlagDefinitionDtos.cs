@@ -15,8 +15,8 @@ namespace Banderas.Api.Features.Flags;
 /// <param name="Name">Display Name, 1–200 characters. Doesn't have to be unique.</param>
 /// <param name="Description">Optional, at most 500 characters.</param>
 /// <param name="Tags">
-/// Optional labels, at most 20, each at most 50 characters matching <c>^[a-z0-9\-_]+$</c> after
-/// normalization (trimmed, lowercased, deduplicated).
+/// Optional labels: at most 20, each at most 50 characters: lowercase letters, digits, hyphens and
+/// underscores. Checked after normalization (trimmed, lowercased, deduplicated).
 /// </param>
 /// <param name="Variations">
 /// The ordered Variation menu: 1–20 entries of one kind, with unique keys and values.
@@ -110,9 +110,9 @@ public sealed record UpdateEnvironmentConfigRequest(
 /// At most 500 characters. <see langword="null"/> or absent leaves it unchanged; an empty string removes it.
 /// </param>
 /// <param name="Tags">
-/// The new tag set, replacing the old one: at most 20, each at most 50 characters matching
-/// <c>^[a-z0-9\-_]+$</c> after normalization. <see langword="null"/> or absent leaves the tags unchanged;
-/// an empty list removes them.
+/// The new tag set, replacing the old one: at most 20, each at most 50 characters: lowercase letters,
+/// digits, hyphens and underscores, after normalization. <see langword="null"/> or absent leaves the tags
+/// unchanged; an empty list removes them.
 /// </param>
 /// <param name="Variations">
 /// The new ordered menu: 1–20 entries of one kind, with unique keys and values. <see langword="null"/> or

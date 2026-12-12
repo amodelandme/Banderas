@@ -30,8 +30,11 @@ public sealed partial record Variation
     /// <summary>Maximum length of <see cref="Value"/>, in characters.</summary>
     public const int MaxValueLength = 2000;
 
-    [GeneratedRegex("^[a-z0-9\\-_]+$", RegexOptions.CultureInvariant)]
-    private static partial Regex KeyPattern();
+    /// <summary>The characters a Variation key may contain.</summary>
+    public const string KeyPattern = @"^[a-z0-9\-_]+$";
+
+    [GeneratedRegex(KeyPattern, RegexOptions.CultureInvariant)]
+    private static partial Regex KeyRegex();
 
     public string Key { get; }
     public VariationKind Kind { get; }
@@ -54,7 +57,7 @@ public sealed partial record Variation
             );
         }
 
-        if (!KeyPattern().IsMatch(key))
+        if (!KeyRegex().IsMatch(key))
         {
             throw new FlagDomainException(
                 $"Variation key '{key}' may only contain lowercase letters, numbers, hyphens, and underscores."

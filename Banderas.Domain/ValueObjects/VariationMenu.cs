@@ -7,10 +7,10 @@ namespace Banderas.Domain.ValueObjects;
 /// The invariants of a Flag's ordered Variation menu: 1–20 entries, one <see cref="VariationKind"/>,
 /// case-insensitively unique keys and ordinally unique values.
 /// </summary>
-internal static class VariationMenu
+public static class VariationMenu
 {
     /// <summary>The most Variations a menu may hold.</summary>
-    internal const int MaxCount = 20;
+    public const int MaxCount = 20;
 
     /// <exception cref="FlagDomainException">The menu breaks an invariant.</exception>
     internal static void EnsureValid(IReadOnlyList<Variation> variations)
