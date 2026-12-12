@@ -50,6 +50,9 @@ public sealed class FlagConfigService
     /// </summary>
     /// <exception cref="ProjectNotFoundException">No Project has this key.</exception>
     /// <exception cref="EnvironmentNotFoundException">The Project has no Environment with this key.</exception>
+    /// <exception cref="ForbiddenException">
+    /// The Environment is marked as production and <paramref name="caller"/> isn't an Admin.
+    /// </exception>
     /// <exception cref="FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
     /// <exception cref="FlagDomainException">The Flag is archived.</exception>
     /// <exception cref="BanderasValidationException">
@@ -82,6 +85,10 @@ public sealed class FlagConfigService
                     environmentKey,
                     ct
                 );
+
+                // Before the Flag lookup, so a refused caller learns nothing about which Flags exist.
+                EnsureMayChangeConfigIn(environment, caller);
+
                 FlagDefinition flag = await _flags.GetRequiredForUpdateAsync(project, flagKey, ct);
 
                 // The validator checked only that each field is present.
@@ -102,5 +109,20 @@ public sealed class FlagConfigService
             },
             ct
         );
+    }
+
+    /// <summary>
+    /// The production rule (#122, ADR-0012): only an Admin changes a config in an Environment marked as
+    /// production. The route's policy has already required at least Editor; this is the part it can't see,
+    /// because only the loaded Environment says whether it is production.
+    /// </summary>
+    private static void EnsureMayChangeConfigIn(Environment environment, Caller caller)
+    {
+        if (environment.IsProduction && caller.Role < Role.Admin)
+        {
+            throw new ForbiddenException(
+                $"Only an Admin can change a Flag's config in '{environment.Key}', an Environment marked as production."
+            );
+        }
     }
 }

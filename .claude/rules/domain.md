@@ -9,7 +9,7 @@ The domain is never in an invalid state. It references no other project: no EF C
 
 ## Aggregates
 
-- `Project` and `Environment` have an immutable `ScopeKey` (`^[a-z0-9][a-z0-9-]{0,49}$`) and a `ScopeName`. `Environment.IsProduction` is stored only; nothing branches on it before Phase 3.
+- `Project` and `Environment` have an immutable `ScopeKey` (`^[a-z0-9][a-z0-9-]{0,49}$`) and a `ScopeName`. `Environment.IsProduction` drives one rule, in `FlagConfigService`, not in the Domain: only an Admin changes a config in a production Environment (ADR-0012).
 - `FlagDefinition` is the aggregate root for a Flag. It owns one `EnvironmentConfig` per Environment of its Project; configs change only through it (`AddDefaultConfig`, `Configure`), and `EnvironmentConfig`'s mutators stay `internal`.
 - The Flag Key (`FlagKey`) and the salt (`FlagSalt.Generate()`, 32 lowercase hex characters) are set once in the constructor and never change. The Flag Name (`FlagName`) is display text.
 - A new config starts off, with the first Variation as Off Variation and an `everyone` rollout serving it: the first Variation in the menu is every new config's Off Variation, so operators put their "off" value first.
@@ -37,4 +37,4 @@ The domain is never in an invalid state. It references no other project: no EF C
 
 ## Exceptions
 
-- Domain exceptions extend `BanderasException` and carry their status code. `BanderasExceptionHandler` (`Infrastructure/Http`) maps them to 400/404/409 ProblemDetails, and copies `ProblemExtensions` (such as `variationsInUse`) into the body.
+- Domain exceptions extend `BanderasException` and carry their status code. `BanderasExceptionHandler` (`Infrastructure/Http`) maps them to 400/403/404/409 ProblemDetails, and copies `ProblemExtensions` (such as `variationsInUse`) into the body.

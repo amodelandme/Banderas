@@ -9,4 +9,13 @@ public static class AuthPolicies
 {
     /// <summary>A person with any Banderas role: Viewer, Editor or Admin. Every management route needs it.</summary>
     public const string AtLeastViewer = "AtLeastViewer";
+
+    /// <summary>
+    /// An Editor or Admin: create and edit Flags, change configs (in production too, as far as the policy
+    /// knows: <c>FlagConfigService</c> then refuses an Editor there) and run Health Analysis.
+    /// </summary>
+    public const string AtLeastEditor = "AtLeastEditor";
+
+    /// <summary>An Admin: create Projects and Environments, and archive Flags.</summary>
+    public const string Admin = "Admin";
 }

@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Banderas.Api.Infrastructure.Http;
 
 /// <summary>
-/// Answers a <see cref="BanderasException"/> with a ProblemDetails of its declared status code (400 / 404 /
-/// 409), with its <see cref="BanderasException.ProblemExtensions"/> (such as <c>variationsInUse</c>) copied
+/// Answers a <see cref="BanderasException"/> with a ProblemDetails of its declared status code (400 / 403 /
+/// 404 / 409), with its <see cref="BanderasException.ProblemExtensions"/> (such as <c>variationsInUse</c>) copied
 /// into the body. Domain errors are expected outcomes, so nothing is logged.
 /// </summary>
 internal sealed class BanderasExceptionHandler : IExceptionHandler
