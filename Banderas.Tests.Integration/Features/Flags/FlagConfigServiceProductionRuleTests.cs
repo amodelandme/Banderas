@@ -123,6 +123,6 @@ public sealed class FlagConfigServiceProductionRuleTests : IntegrationTestBase
         new(
             IsOn: true,
             OffVariation: "off",
-            JsonDocument.Parse("""{"type":"everyone","variation":"on"}""").RootElement
+            JsonElement.Parse("""{"type":"everyone","variation":"on"}""")
         );
 }
