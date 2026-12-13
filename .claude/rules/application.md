@@ -10,10 +10,10 @@ Layout and reasons: ADR-0010.
 
 ## Placement
 
-- A class one feature uses lives in that feature's folder (`Projects`, `Flags`, `RemoteEvaluation`, `HealthAnalysis`, `Audit`), even when it talks to an outside system. When a second feature needs it, move it to `Shared/`. A feature never references another feature, and `Infrastructure/` and `Shared/` never reference a feature; `ArchitectureTests` fails the build otherwise. When shared plumbing needs a feature's piece (an exception handler, an OpenAPI transformer), the feature registers it.
+- A class one feature uses lives in that feature's folder (`Projects`, `Flags`, `RemoteEvaluation`, `HealthAnalysis`, `Audit`, `SdkKeys`), even when it talks to an outside system. When a second feature needs it, move it to `Shared/`. A feature never references another feature, and `Infrastructure/` and `Shared/` never reference a feature; `ArchitectureTests` fails the build otherwise. When shared plumbing needs a feature's piece (an exception handler, an OpenAPI transformer), the feature registers it.
 - Each feature registers its own services in one extension method (`AddFlagsFeature()`, `AddHealthAnalysisFeature(config, env)`…), called from `Program.cs`.
 - Services and repositories are concrete classes. Add an interface only for two or more implementations (`IAiFlagAnalyzer`, `ITelemetryService`) or a test seam a real implementation can't give (`IPromptSanitizer`).
-- One service per feature area: `ProjectService` (Projects and Environments), `FlagService` (flag definitions), `FlagConfigService` (a Flag's config in one Environment), `FlagEvaluationService`, `FlagHealthService`, `AuditService` (reads the audit log). Add a method to the area's service rather than a handler per use case.
+- One service per feature area: `ProjectService` (Projects and Environments), `FlagService` (flag definitions), `FlagConfigService` (a Flag's config in one Environment), `FlagEvaluationService`, `FlagHealthService`, `AuditService` (reads the audit log), `SdkKeyService` (an Environment's SDK Keys: create under the Project lock so the two-per-kind limit holds, list, revoke). Add a method to the area's service rather than a handler per use case.
 
 ## Service boundary
 

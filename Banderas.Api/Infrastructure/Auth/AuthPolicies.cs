@@ -17,6 +17,12 @@ public static class AuthPolicies
     /// </summary>
     public const string AtLeastEditor = "AtLeastEditor";
 
-    /// <summary>An Admin: create Projects and Environments, and archive Flags.</summary>
+    /// <summary>An Admin: create Projects and Environments, archive Flags, and create, list and revoke SDK Keys.</summary>
     public const string Admin = "Admin";
+
+    /// <summary>
+    /// An application with an active SDK Key (Server or Client) for the route's Project and Environment: the
+    /// evaluate route. Authenticates with the SdkKey scheme only, so a person's JWT is a 401 there (#126).
+    /// </summary>
+    public const string SdkKey = "SdkKey";
 }

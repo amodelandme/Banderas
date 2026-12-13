@@ -4,7 +4,7 @@ namespace Banderas.Domain.Entities;
 
 /// <summary>
 /// The fixed list of audited management actions, named <c>noun.verb</c> (#122). An <see cref="AuditEntry"/>
-/// accepts no other. SDK Key actions join with SDK Keys (#126).
+/// accepts no other.
 /// </summary>
 public static class AuditActions
 {
@@ -14,6 +14,8 @@ public static class AuditActions
     public const string FlagUpdated = "flag.updated";
     public const string FlagArchived = "flag.archived";
     public const string FlagConfigUpdated = "flag.config.updated";
+    public const string SdkKeyCreated = "sdk_key.created";
+    public const string SdkKeyRevoked = "sdk_key.revoked";
 
     /// <summary>Every audited action.</summary>
     public static FrozenSet<string> All { get; } =
@@ -24,6 +26,8 @@ public static class AuditActions
             FlagCreated,
             FlagUpdated,
             FlagArchived,
-            FlagConfigUpdated
+            FlagConfigUpdated,
+            SdkKeyCreated,
+            SdkKeyRevoked
         );
 }

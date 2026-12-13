@@ -6,7 +6,7 @@ namespace Banderas.Api.Infrastructure.Http;
 public static class HttpSetup
 {
     /// <summary>
-    /// Registers the controllers, their JSON options, the OpenAPI document with its shared transformers, and
+    /// Registers the controllers, their JSON options, the CORS policies, the OpenAPI document with its shared transformers, and
     /// the exception handlers for domain errors. A feature registers the transformers of its own schemas and
     /// the handlers of its own exceptions.
     /// </summary>
@@ -27,6 +27,8 @@ public static class HttpSetup
                 // parser's own message names internal .NET types (input security model §6).
                 options.AllowInputFormatterExceptionMessages = false;
             });
+
+        services.AddCorsPolicies();
 
         services.AddOpenApi(options =>
         {

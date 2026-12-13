@@ -74,7 +74,8 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
     [Fact]
     public async Task FlagNotFound_ProblemDetails_ShapeAsync()
     {
-        HttpResponseMessage response = await Client.PostAsync(
+        using HttpClient client = await CreateSdkKeyClientAsync("staging");
+        HttpResponseMessage response = await client.PostAsync(
             EvaluateRoute,
             new StringContent("""{"userId":"u-1"}""", Encoding.UTF8, "application/json")
         );
@@ -137,7 +138,8 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
 
     private async Task<JsonDocument> EvaluateAsync(string request)
     {
-        HttpResponseMessage response = await Client.PostAsync(
+        using HttpClient client = await CreateSdkKeyClientAsync("staging");
+        HttpResponseMessage response = await client.PostAsync(
             EvaluateRoute,
             new StringContent(request, Encoding.UTF8, "application/json")
         );

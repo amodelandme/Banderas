@@ -10,13 +10,273 @@
     "version": "v1"
   },
   "paths": {
+    "/api/v1/projects/{project}/environments/{environment}/keys": {
+      "post": {
+        "tags": [
+          "SdkKeys"
+        ],
+        "summary": "Creates an SDK Key for the Environment.",
+        "description": "The response holds the key itself, once: store it now. An Environment has at most two active keys of\neach kind; to rotate one, create a new key, deploy it, then revoke the old one.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "description": "The Environment key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Cancellation token.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSdkKeyRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSdkKeyRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSdkKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The key was created. The body is the only place the key appears.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSdkKeyResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSdkKeyResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSdkKeyResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed, or a route value is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project or Environment has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The Environment already has two active keys of this kind: revoke one first.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "SdkKeys"
+        ],
+        "summary": "Lists the Environment's SDK Keys, revoked ones included, oldest first.",
+        "description": "Each key's hint, kind, label and times; never the key or its hash.",
+        "operationId": "GetSdkKeysAsync",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "description": "The Environment key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The keys.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SdkKeyResponse"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SdkKeyResponse"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SdkKeyResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A route value is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project or Environment has this key.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/projects/{project}/environments/{environment}/keys/{id}": {
+      "delete": {
+        "tags": [
+          "SdkKeys"
+        ],
+        "summary": "Revokes an SDK Key.",
+        "description": "The key is refused (401) from the next request on. Revoking a revoked key changes nothing and is still a\n204.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "path",
+            "description": "The Project key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "path",
+            "description": "The Environment key.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The key's ID, from the create response or the list.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The key is revoked."
+          },
+          "400": {
+            "description": "A route value is malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No Project or Environment has this key, or the Environment has no SDK Key with this ID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate": {
       "post": {
         "tags": [
           "FlagEvaluation"
         ],
         "summary": "Evaluates a Flag for one user in one Environment.",
-        "description": "Returns the Evaluation Detail: the Variation served, its value as real JSON, the Reason and, on\nReason Error, an error code. Every result is a 200 except an unknown or archived Flag Key, which is a\n404 with `errorCode: FlagNotFound`. On Reason Error there is no Variation and no value: apply\nyour own default. A user has the same Bucket in every Environment.",
+        "description": "Returns the Evaluation Detail: the Variation served, its value as real JSON, the Reason and, on\nReason Error, an error code. Every result is a 200 except an unknown or archived Flag Key, which is a\n404 with `errorCode: FlagNotFound`. On Reason Error there is no Variation and no value: apply\nyour own default. A user has the same Bucket in every Environment.\n\nSend an SDK Key of this Environment as `Authorization: Bearer bnd_…`. No key, an unknown or revoked\nkey, or a person's JWT is a 401; a key for another Project or Environment is a 403.",
         "parameters": [
           {
             "name": "project",
@@ -89,7 +349,7 @@
             }
           },
           "400": {
-            "description": "Validation failed (for example a user ID or role with leading or trailing whitespace), or a route\nvalue is malformed.",
+            "description": "Validation failed (for example a user ID or role with leading or trailing whitespace), or the Flag Key\nin the route is malformed.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -99,7 +359,7 @@
             }
           },
           "404": {
-            "description": "No Project or Environment has this key, or no non-archived Flag has this Key\n(`errorCode: FlagNotFound`).",
+            "description": "No non-archived Flag has this Key (`errorCode: FlagNotFound`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -108,7 +368,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "SdkKey": [ ]
+          }
+        ]
       }
     },
     "/api/v1/projects": {
@@ -1374,6 +1639,49 @@
         },
         "description": "One page of the audit log, newest first."
       },
+      "CreatedSdkKeyResponse": {
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "hint",
+          "key",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's ID, for revoking it.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`\"Server\"` or `\"Client\"`."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the key is used, or `null`."
+          },
+          "hint": {
+            "type": "string",
+            "description": "The key's last four characters, as the list shows them."
+          },
+          "key": {
+            "type": "string",
+            "description": "The key: send it as `Authorization: Bearer &lt;key&gt;`. Store it now; it is never shown again."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC time the key was created.",
+            "format": "date-time"
+          }
+        },
+        "description": "A new SDK Key, the only response that ever holds the key itself."
+      },
       "CreateEnvironmentRequest": {
         "required": [
           "key",
@@ -1462,6 +1770,27 @@
         },
         "additionalProperties": false,
         "description": "Creates a Project."
+      },
+      "CreateSdkKeyRequest": {
+        "required": [
+          "kind"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "`\"Server\"` (a secret key for backend applications) or `\"Client\"` (a key assumed public, for browser\nand mobile apps). Case-insensitive."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional: where the key is used, at most 100 characters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "Creates an SDK Key for one Environment."
       },
       "EnvironmentConfigResponse": {
         "required": [
@@ -1946,6 +2275,62 @@
           }
         }
       },
+      "SdkKeyResponse": {
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "hint",
+          "createdAt",
+          "lastUsedAt",
+          "revokedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The key's ID, for revoking it.",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "description": "`\"Server\"` or `\"Client\"`."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Where the key is used, or `null`."
+          },
+          "hint": {
+            "type": "string",
+            "description": "The key's last four characters, to tell keys apart."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "UTC time the key was created.",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "UTC time the key was last accepted on a request for its Environment, to the minute; `null` if never.",
+            "format": "date-time"
+          },
+          "revokedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "UTC time the key was revoked; `null` while it is active.",
+            "format": "date-time"
+          }
+        },
+        "description": "An SDK Key as listed: never the key itself or its hash."
+      },
       "UpdateEnvironmentConfigRequest": {
         "required": [
           "isOn",
@@ -2117,10 +2502,18 @@
         "description": "A person's JWT from the configured identity provider.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
+      },
+      "SdkKey": {
+        "type": "http",
+        "description": "An application's SDK Key for one Environment: bnd_srv_… (Server Key) or bnd_cli_… (Client Key).",
+        "scheme": "bearer"
       }
     }
   },
   "tags": [
+    {
+      "name": "SdkKeys"
+    },
     {
       "name": "FlagEvaluation"
     },

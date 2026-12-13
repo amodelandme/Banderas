@@ -1,18 +1,22 @@
+using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
 using Banderas.Evaluation;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Banderas.Api.Features.RemoteEvaluation;
 
-/// <summary>Evaluates a Flag in one Environment with the shared engine (Phase 2, ADR-0005).</summary>
+/// <summary>
+/// Evaluates a Flag in one Environment with the shared engine (Phase 2, ADR-0005). Applications call it with an
+/// SDK Key for that Environment, Server or Client, never a person's JWT (ADR-0007, #126). Browsers on any origin
+/// may call it, without cookies: the key is the access control.
+/// </summary>
 [ApiController]
-// Anonymous ON PURPOSE, and only until #126 (Phase 3, 4/6) puts the SdkKey scheme on this route: today's
-// callers send no credential, and requiring a person's JWT here would be the wrong plane (ADR-0007).
-// AnonymousEndpointTests allows this route by name, so removing it there is part of that ticket.
-[AllowAnonymous]
+[Authorize(Policy = AuthPolicies.SdkKey)]
+[EnableCors(CorsPolicies.AnyOrigin)]
 [Route("api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate")]
 public sealed class FlagEvaluationController : ControllerBase
 {
@@ -37,6 +41,9 @@ public sealed class FlagEvaluationController : ControllerBase
     /// Reason Error, an error code. Every result is a 200 except an unknown or archived Flag Key, which is a
     /// 404 with <c>errorCode: FlagNotFound</c>. On Reason Error there is no Variation and no value: apply
     /// your own default. A user has the same Bucket in every Environment.
+    ///
+    /// Send an SDK Key of this Environment as <c>Authorization: Bearer bnd_…</c>. No key, an unknown or revoked
+    /// key, or a person's JWT is a 401; a key for another Project or Environment is a 403.
     /// </remarks>
     /// <param name="project">The Project key.</param>
     /// <param name="environment">The Environment key.</param>
@@ -45,13 +52,10 @@ public sealed class FlagEvaluationController : ControllerBase
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The Evaluation Detail, including Reason Error.</response>
     /// <response code="400">
-    /// Validation failed (for example a user ID or role with leading or trailing whitespace), or a route
-    /// value is malformed.
+    /// Validation failed (for example a user ID or role with leading or trailing whitespace), or the Flag Key
+    /// in the route is malformed.
     /// </response>
-    /// <response code="404">
-    /// No Project or Environment has this key, or no non-archived Flag has this Key
-    /// (<c>errorCode: FlagNotFound</c>).
-    /// </response>
+    /// <response code="404">No non-archived Flag has this Key (<c>errorCode: FlagNotFound</c>).</response>
     [HttpPost]
     [ProducesResponseType<FlagEvaluationResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(
