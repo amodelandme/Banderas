@@ -304,6 +304,56 @@ public sealed class FlagDefinition
     }
 
     /// <summary>
+    /// The uses, by the configs of <paramref name="environments"/>, of Variations whose kind or value
+    /// <paramref name="variations"/> would change: the input to the production rule for definition updates
+    /// (#148). A use counts whether the config is on or off, because an off config still serves its Off
+    /// Variation. Keys the new menu removes aren't listed: removing a used key is
+    /// <see cref="VariationInUseException"/>'s. Values compare exactly (ordinal), as <see cref="Variation"/>'s
+    /// own equality does, so a reformatted Json value counts as changed.
+    /// </summary>
+    /// <param name="variations">The new menu, as it would be passed to <see cref="UpdateDefinition"/>.</param>
+    /// <param name="environments">The Environments whose configs count, in the order uses are listed.</param>
+    /// <param name="variationReader">Reads which Variations each stored rollout serves (the engine, through a port).</param>
+    /// <returns>The uses, ordered by Environment, then field as <see cref="VariationInUseException"/> orders them.</returns>
+    /// <exception cref="InvalidOperationException">A stored rollout doesn't parse (see <see cref="IVariationReader"/>).</exception>
+    public IReadOnlyList<VariationUsage> ChangedVariationsUsedIn(
+        IReadOnlyList<Variation> variations,
+        IEnumerable<Environment> environments,
+        IVariationReader variationReader
+    )
+    {
+        ArgumentNullException.ThrowIfNull(variations);
+        ArgumentNullException.ThrowIfNull(environments);
+        ArgumentNullException.ThrowIfNull(variationReader);
+
+        Dictionary<string, Variation> current = Variations.ToDictionary(
+            v => v.Key,
+            StringComparer.Ordinal
+        );
+        HashSet<string> changed = new(
+            variations
+                .Where(v => current.TryGetValue(v.Key, out Variation? old) && old != v)
+                .Select(v => v.Key),
+            StringComparer.Ordinal
+        );
+        if (changed.Count == 0)
+        {
+            return [];
+        }
+
+        return
+        [
+            .. environments.SelectMany(environment =>
+                _configs
+                    .Where(config => config.EnvironmentId == environment.Id)
+                    .SelectMany(config => UsedVariations(config, variationReader))
+                    .Where(use => changed.Contains(use.Variation))
+                    .Select(use => new VariationUsage(environment.Key, use.Field, use.Variation))
+            ),
+        ];
+    }
+
+    /// <summary>
     /// The Variation keys a config uses, by field as the API names it: its Off Variation, then each one its
     /// rollout serves, in the reader's order.
     /// </summary>

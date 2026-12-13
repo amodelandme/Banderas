@@ -136,7 +136,8 @@ public sealed class FlagsController : ControllerBase
     /// Renaming is safe: the Key and salt never change, so no user moves to another Bucket. Leave out (or send
     /// <c>null</c> for) the description, tags or Variations to keep them; an empty description or tag list
     /// removes them. Configs aren't changed, so the new menu must keep every Variation key a config uses, and
-    /// the kind can change only while the Flag is off in every Environment.
+    /// the kind can change only while the Flag is off in every Environment. Only an Admin may change the value
+    /// (or kind) of a Variation that a config in an Environment marked as production uses, on or off.
     /// </remarks>
     /// <param name="project">The Project key.</param>
     /// <param name="key">The Flag Key.</param>

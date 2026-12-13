@@ -124,6 +124,10 @@ public sealed class FlagService
     /// </summary>
     /// <exception cref="ProjectNotFoundException">No Project has this key.</exception>
     /// <exception cref="FlagNotFoundException">No Flag, archived or not, has this Key.</exception>
+    /// <exception cref="ForbiddenException">
+    /// The new menu changes the value of a Variation a config in an Environment marked as production uses, and
+    /// <paramref name="caller"/> isn't an Admin. Checked before the Variation-in-use rule.
+    /// </exception>
     /// <exception cref="VariationInUseException">
     /// A config uses a Variation key the new menu removes.
     /// </exception>
@@ -159,6 +163,16 @@ public sealed class FlagService
                 FlagDefinitionState before = AuditTrail.DefinitionOf(flag);
 
                 // Null means no change for description, tags and Variations.
+                IReadOnlyList<Variation> variations = request.Variations is null
+                    ? flag.Variations
+                    : [.. request.Variations.Select(v => v.ToDomain())];
+
+                // Before the definition changes, so a refused caller changes nothing. After the archived
+                // guard (an Archived Flag is 409 whatever the body) but before the Variation-in-use check,
+                // as FlagConfigService checks the production rule first (403 before that 409).
+                flag.EnsureNotArchived();
+                EnsureMayChangeVariations(flag, variations, environments, caller);
+
                 flag.UpdateDefinition(
                     Clean(request.Name),
                     request.Description is null
@@ -167,9 +181,7 @@ public sealed class FlagService
                     request.Tags is null
                         ? flag.Tags
                         : FlagTags.Normalize(InputSanitizer.CleanCollection(request.Tags)),
-                    request.Variations is null
-                        ? flag.Variations
-                        : [.. request.Variations.Select(v => v.ToDomain())],
+                    variations,
                     environments,
                     EngineVariationReader.Instance
                 );
@@ -181,6 +193,42 @@ public sealed class FlagService
             },
             ct
         );
+    }
+
+    /// <summary>
+    /// The production rule for definitions (#148): only an Admin changes the value of a Variation that a config
+    /// in an Environment marked as production uses, on or off, because the menu is shared and the change would
+    /// reach production at once. The route's policy has already required at least Editor; this is the part it
+    /// can't see, because only the loaded configs say what production uses.
+    /// </summary>
+    private static void EnsureMayChangeVariations(
+        FlagDefinition flag,
+        IReadOnlyList<Variation> variations,
+        IReadOnlyList<Environment> environments,
+        Caller caller
+    )
+    {
+        if (caller.IsAtLeast(Role.Admin))
+        {
+            return;
+        }
+
+        IReadOnlyList<VariationUsage> uses = flag.ChangedVariationsUsedIn(
+            variations,
+            environments.Where(e => e.IsProduction),
+            EngineVariationReader.Instance
+        );
+        if (uses.Count > 0)
+        {
+            string where = string.Join(
+                ", ",
+                uses.Select(use => $"'{use.Variation}' in '{use.Environment}'").Distinct()
+            );
+            throw new ForbiddenException(
+                "Only an Admin can change the value of a Variation that an Environment marked as production "
+                    + $"uses: {where}."
+            );
+        }
     }
 
     /// <summary>Archives a Flag in every Environment. Terminal: its Key is never reused.</summary>

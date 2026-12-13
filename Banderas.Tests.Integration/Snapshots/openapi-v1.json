@@ -816,7 +816,7 @@
           "Flags"
         ],
         "summary": "Updates a Flag's definition: Name, description, tags and Variations.",
-        "description": "Renaming is safe: the Key and salt never change, so no user moves to another Bucket. Leave out (or send\n`null` for) the description, tags or Variations to keep them; an empty description or tag list\nremoves them. Configs aren't changed, so the new menu must keep every Variation key a config uses, and\nthe kind can change only while the Flag is off in every Environment.",
+        "description": "Renaming is safe: the Key and salt never change, so no user moves to another Bucket. Leave out (or send\n`null` for) the description, tags or Variations to keep them; an empty description or tag list\nremoves them. Configs aren't changed, so the new menu must keep every Variation key a config uses, and\nthe kind can change only while the Flag is off in every Environment. Only an Admin may change the value\n(or kind) of a Variation that a config in an Environment marked as production uses, on or off.",
         "parameters": [
           {
             "name": "project",
