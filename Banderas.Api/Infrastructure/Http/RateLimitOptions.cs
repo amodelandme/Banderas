@@ -28,7 +28,7 @@ public enum RateLimitCategory
 
 /// <summary>
 /// One category's budget: each caller in it gets a token bucket that holds up to <see cref="TokenLimit"/> tokens, each request takes one, and
-/// <see cref="TokensPerPeriod"/> come back every <see cref="ReplenishmentPeriod"/>. A full bucket allows a burst of
+/// <see cref="TokensPerPeriod"/> come back every <see cref="ReplenishmentPeriod"/>. A full allowance permits a burst of
 /// <see cref="TokenLimit"/>; the sustained rate is <see cref="TokensPerPeriod"/> per period.
 /// </summary>
 public sealed class TokenBucketBudget
@@ -54,9 +54,9 @@ public sealed class TokenBucketBudget
 /// <summary>
 /// The budgets of the rate-limit categories, from the <c>RateLimits</c> section. <c>appsettings.json</c> holds the
 /// spec's starting budgets (#122) and is their one source: a category left unset fails startup
-/// (<see cref="RateLimitOptionsValidator"/>). There, each bucket holds the whole budget (the burst) and tokens come
+/// (<see cref="RateLimitOptionsValidator"/>). There, each allowance holds the whole budget (the burst) and tokens come
 /// back a few at a time (the sustained rate), so a caller who spent it waits seconds, not the rest of the window. A
-/// caller starting with a full bucket can therefore send up to about twice the budget in the first window.
+/// caller starting with a full allowance can therefore send up to about twice the budget in the first window.
 /// </summary>
 public sealed class RateLimitOptions
 {

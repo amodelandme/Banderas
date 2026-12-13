@@ -97,6 +97,20 @@ Re-run after changing the engine or its tests, and update this table when the sc
   routing's 405), then answer each with `ProblemResponses` and test it with
   `AssertProblemBodyAsync`. Worth doing before a generated client or SDK promises one error shape.
 
+### KI-012 — Trusted proxies are not configured yet
+
+- Banderas believes `X-Forwarded-For` only from loopback and the addresses in
+  `ForwardedHeaders:KnownProxies` / `KnownNetworks` (#127). Both lists ship empty, because nothing
+  runs behind a proxy yet.
+- **Impact:** none today. Once Banderas runs behind Azure ingress (Container Apps, App Service, Front
+  Door), every request without a valid credential seems to come from the proxy's IP, so all such
+  clients share one 30/minute Allowance: one noisy client gets the others a 429. Requests with a JWT
+  or SDK Key are not affected; their Allowance is per person or per key.
+- **Fix (configuration only, no code change):** when the first Azure deployment is set up, set
+  `ForwardedHeaders__KnownNetworks__0` to the ingress subnet in CIDR notation (Container Apps' ingress
+  addresses change, so trust its subnet rather than single addresses). Then check that a 429 from one
+  client IP leaves another alone.
+
 ---
 
 ## Guardrails — not now

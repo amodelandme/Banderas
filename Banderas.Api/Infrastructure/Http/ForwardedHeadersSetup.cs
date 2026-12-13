@@ -7,7 +7,7 @@ namespace Banderas.Api.Infrastructure.Http;
 /// <summary>
 /// The proxies whose <c>X-Forwarded-For</c> and <c>X-Forwarded-Proto</c> the API believes, from the
 /// <c>ForwardedHeaders</c> section (#127). Loopback is always trusted. Anyone else can write those headers, so
-/// believing them from an unknown address would let a client pick its own IP, and its own rate-limit bucket.
+/// believing them from an unknown address would let a client pick its own IP, and so its own Allowance.
 /// </summary>
 public sealed class TrustedProxyOptions
 {

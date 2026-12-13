@@ -110,6 +110,10 @@ _Avoid_: Private key, backend key
 A public **SDK Key** for browser and mobile apps. It can only request **Remote Evaluation**, and never sees a **Ruleset**.
 _Avoid_: Public key, frontend key, browser key
 
+**Allowance**:
+How many requests one caller may still send before Banderas refuses them for a while. The caller is a person, an **SDK Key** or, with no valid credential, a client IP address. Each request uses one; it refills over time.
+_Avoid_: Bucket (a rollout slot), quota, partition
+
 **Admin**:
 A person who can change anything in every **Project**, including **Environments** marked as production. Roles apply to the whole installation, not to one Project.
 

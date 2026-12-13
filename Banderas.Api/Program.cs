@@ -38,7 +38,7 @@ WebApplication app = builder.Build();
 // Must be first: it wraps the entire pipeline.
 app.UseExceptionHandler(ExceptionHandling.CreateOptions());
 
-// Before anything reads the client IP or scheme: HTTPS redirection, and the rate limiter's no-credential bucket.
+// Before anything reads the client IP or scheme: HTTPS redirection, and the rate limiter's no-credential allowance.
 app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())

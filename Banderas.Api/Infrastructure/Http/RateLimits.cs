@@ -20,7 +20,7 @@ public sealed class PersonRateLimitAttribute(RateLimitCategory category) : Attri
 
 /// <summary>
 /// Rate limits (#127): ASP.NET Core's rate limiter with one global, partitioned token-bucket limiter, per instance.
-/// Every request draws from exactly one bucket, keyed by who is calling:
+/// Every request draws from exactly one allowance, keyed by who is calling:
 /// <list type="bullet">
 /// <item>an SDK Key: <see cref="RateLimitCategory.ServerKey"/> or <see cref="RateLimitCategory.ClientKey"/>, by key ID;</item>
 /// <item>a person's JWT: <see cref="RateLimitCategory.Management"/>, or the endpoint's
@@ -42,8 +42,8 @@ public static class RateLimits
 
     private static readonly TimeSpan FallbackRetryAfter = TimeSpan.FromMinutes(1);
 
-    /// <summary>The bucket a request draws from: its category and whose bucket in it.</summary>
-    internal readonly record struct BucketKey(RateLimitCategory Category, string Caller);
+    /// <summary>The allowance a request draws from: its category and whose allowance in it.</summary>
+    internal readonly record struct AllowanceKey(RateLimitCategory Category, string Caller);
 
     public static IServiceCollection AddRateLimits(this IServiceCollection services)
     {
@@ -59,17 +59,18 @@ public static class RateLimits
             .Configure<IOptions<RateLimitOptions>, IOptions<JwtAuthenticationOptions>>(
                 (limiter, budgets, jwt) =>
                 {
-                    limiter.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, BucketKey>(
-                        context =>
-                        {
-                            BucketKey key = BucketFor(context, jwt.Value);
-                            TokenBucketBudget budget = budgets.Value.For(key.Category);
-                            return RateLimitPartition.GetTokenBucketLimiter(
-                                key,
-                                _ => budget.ToLimiterOptions()
-                            );
-                        }
-                    );
+                    limiter.GlobalLimiter = PartitionedRateLimiter.Create<
+                        HttpContext,
+                        AllowanceKey
+                    >(context =>
+                    {
+                        AllowanceKey key = AllowanceFor(context, jwt.Value);
+                        TokenBucketBudget budget = budgets.Value.For(key.Category);
+                        return RateLimitPartition.GetTokenBucketLimiter(
+                            key,
+                            _ => budget.ToLimiterOptions()
+                        );
+                    });
                     limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                     limiter.OnRejected = (rejected, _) =>
                         new ValueTask(WriteRejectionAsync(rejected.HttpContext, rejected.Lease));
@@ -79,13 +80,13 @@ public static class RateLimits
         return services;
     }
 
-    /// <summary>The bucket <paramref name="context"/>'s request draws from, from its user and endpoint.</summary>
-    internal static BucketKey BucketFor(HttpContext context, JwtAuthenticationOptions jwt)
+    /// <summary>The allowance <paramref name="context"/>'s request draws from, from its user and endpoint.</summary>
+    internal static AllowanceKey AllowanceFor(HttpContext context, JwtAuthenticationOptions jwt)
     {
         ClaimsPrincipal user = context.User;
 
         // Only the SdkKey scheme issues these claims; checking the identity's scheme keeps a JWT that happens to
-        // carry a claim of the same name out of a key's bucket.
+        // carry a claim of the same name out of a key's allowance.
         ClaimsIdentity? key = user.Identities.FirstOrDefault(identity =>
             identity.IsAuthenticated
             && identity.AuthenticationType == SdkKeyAuthentication.SchemeName
@@ -98,7 +99,7 @@ public static class RateLimits
             )
         )
         {
-            // A kind added later gets no bucket by accident: it falls through to the client IP until it has one.
+            // A kind added later gets no allowance by accident: it falls through to the client IP until it has one.
             RateLimitCategory? category = kind switch
             {
                 SdkKeyKind.Server => RateLimitCategory.ServerKey,
@@ -107,7 +108,7 @@ public static class RateLimits
             };
             if (category is { } keyCategory)
             {
-                return new BucketKey(keyCategory, keyId);
+                return new AllowanceKey(keyCategory, keyId);
             }
         }
 
@@ -119,11 +120,11 @@ public static class RateLimits
             RateLimitCategory category =
                 context.GetEndpoint()?.Metadata.GetMetadata<PersonRateLimitAttribute>()?.Category
                 ?? RateLimitCategory.Management;
-            return new BucketKey(category, userId);
+            return new AllowanceKey(category, userId);
         }
 
-        // No address (an in-process test server, a Unix socket): one shared bucket for all such requests.
-        return new BucketKey(
+        // No address (an in-process test server, a Unix socket): one shared allowance for all such requests.
+        return new AllowanceKey(
             RateLimitCategory.NoCredential,
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown"
         );

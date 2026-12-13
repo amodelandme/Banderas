@@ -18,7 +18,7 @@ namespace Banderas.Tests.Integration.Infrastructure.Http;
 /// <summary>
 /// Rate limits (#127): each partition answers 429 with <c>Retry-After</c> once its budget is spent, one caller's
 /// exhaustion leaves the others alone, and the health probes are never limited. Each test starts its own host,
-/// so its buckets start full, with a budget of <see cref="Budget"/> requests an hour in every category.
+/// so its allowances start full, with a budget of <see cref="Budget"/> requests an hour in every category.
 /// </summary>
 [Collection("Integration")]
 [Trait("Category", "Integration")]
@@ -71,7 +71,7 @@ public sealed class RateLimitTests(BanderasApiFactory factory) : IntegrationTest
             await ada.PostAsJsonAsync(HealthAnalysisRoute, new { }),
             HealthAnalysisRoute
         );
-        // Health Analysis has its own bucket: Ada's management budget is untouched.
+        // Health Analysis has its own allowance: Ada's management budget is untouched.
         (await ada.GetAsync(ProjectsRoute)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await grace.PostAsJsonAsync(HealthAnalysisRoute, new { })).StatusCode.ShouldBe(
             HttpStatusCode.OK
@@ -111,7 +111,7 @@ public sealed class RateLimitTests(BanderasApiFactory factory) : IntegrationTest
 
         await SpendBudgetAsync(() => first.GetAsync(ProjectsRoute), HttpStatusCode.Unauthorized);
 
-        // The same bucket whichever route or refused credential: the limit is on the client IP.
+        // The same allowance whichever route or refused credential: the limit is on the client IP.
         await AssertTooManyRequestsAsync(await EvaluateAsync(first), StagingEvaluate);
         (await second.GetAsync(ProjectsRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -129,7 +129,7 @@ public sealed class RateLimitTests(BanderasApiFactory factory) : IntegrationTest
 
         try
         {
-            // Each claims a different client IP, but only a known proxy is believed: all share 10.0.0.9's bucket.
+            // Each claims a different client IP, but only a known proxy is believed: all share 10.0.0.9's allowance.
             foreach (HttpClient client in clients[..Budget])
             {
                 (await client.GetAsync(ProjectsRoute)).StatusCode.ShouldBe(
@@ -203,14 +203,14 @@ public sealed class RateLimitTests(BanderasApiFactory factory) : IntegrationTest
             instance: instance
         );
 
-        // The bucket refills once an hour: never longer than that to wait, and never "now".
+        // The allowance refills once an hour: never longer than that to wait, and never "now".
         TimeSpan? retryAfter = response.Headers.RetryAfter?.Delta;
         retryAfter.ShouldNotBeNull("a 429 must say when to retry");
         retryAfter.Value.ShouldBeInRange(TimeSpan.FromSeconds(1), TimeSpan.FromHours(1));
     }
 
     /// <summary>
-    /// A host of its own, so its buckets start full: each caller may send <see cref="Budget"/> requests an
+    /// A host of its own, so its allowances start full: each caller may send <see cref="Budget"/> requests an
     /// hour in every category, and <see cref="TrustedProxy"/> is the one known proxy.
     /// </summary>
     private WebApplicationFactory<Program> CreateLimitedHost() =>
