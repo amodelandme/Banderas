@@ -12,7 +12,8 @@ public static class AuthPolicies
 
     /// <summary>
     /// An Editor or Admin: create and edit Flags, change configs (in production too, as far as the policy
-    /// knows: <c>FlagConfigService</c> then refuses an Editor there) and run Health Analysis.
+    /// knows: <c>FlagConfigService</c> then refuses an Editor there, and <c>FlagService</c> refuses an Editor
+    /// who changes the value of a Variation production uses) and run Health Analysis.
     /// </summary>
     public const string AtLeastEditor = "AtLeastEditor";
 

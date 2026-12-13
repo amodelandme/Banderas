@@ -114,7 +114,7 @@ _Avoid_: Public key, frontend key, browser key
 A person who can change anything in every **Project**, including **Environments** marked as production. Roles apply to the whole installation, not to one Project.
 
 **Editor**:
-A person who can create and edit **Flags** in every **Project**, and change their settings in **Environments** not marked as production. An Editor can't archive a **Flag**, because archiving affects production too.
+A person who can create and edit **Flags** in every **Project**, and change their settings in **Environments** not marked as production. An Editor can't change the value of a **Variation** that an Environment marked as production uses, or archive a **Flag**, because both affect production too.
 
 **Viewer**:
 A person who can read **Flags** and their settings but change nothing.

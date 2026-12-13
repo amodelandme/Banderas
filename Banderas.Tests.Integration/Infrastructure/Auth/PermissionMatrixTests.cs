@@ -9,7 +9,8 @@ namespace Banderas.Tests.Integration.Infrastructure.Auth;
 /// <summary>
 /// The permissions matrix of #122 (ticket 2/6), each role × each management endpoint: a role the matrix
 /// allows gets the endpoint's 2xx, any other gets a 403 ProblemDetails. Role-only rows are answered by the
-/// route's policy; the production config row by <c>FlagConfigService</c> (ADR-0012).
+/// route's policy; the production rows by the services: <c>FlagConfigService</c> for configs (ADR-0012),
+/// <c>FlagService</c> for Variations production uses (#148).
 /// </summary>
 [Collection("Integration")]
 [Trait("Category", "Integration")]
@@ -20,8 +21,11 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
     private const string FlagKey = "checkout.new-header";
     private const string Flag = $"{Flags}/{FlagKey}";
     private const string PolicyForbiddenDetail = "You don't have permission to do this.";
-    private const string ProductionRuleDetail =
+    private const string ProductionConfigDetail =
         "Only an Admin can change a Flag's config in 'production', an Environment marked as production.";
+    private const string ProductionVariationDetail =
+        "Only an Admin can change the value of a Variation that an Environment marked as production uses: "
+        + "'off' in 'production'.";
 
     private static readonly string[] Roles = ["Viewer", "Editor", "Admin"];
 
@@ -36,7 +40,7 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
     /// <summary>
     /// Every management endpoint, with the least role the matrix allows to call it. <c>PolicyRole</c>, when
     /// lower, is the least role the route's policy lets through to the service, whose data-dependent rule
-    /// refuses the rest with its own detail.
+    /// refuses the rest with <c>RuleDetail</c>.
     /// </summary>
     private static readonly Endpoint[] Endpoints =
     [
@@ -66,6 +70,34 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
         new("get a Flag", HttpMethod.Get, Flag, "Viewer"),
         new("create a Flag", HttpMethod.Post, Flags, "Editor", FlagBody("checkout.other")),
         new("update a Flag", HttpMethod.Put, Flag, "Editor", new { name = "Renamed header" }),
+        new(
+            // A new config uses the first Variation, "off", in production too: swapping the values changes it.
+            "change the value of a Variation production uses",
+            HttpMethod.Put,
+            Flag,
+            "Admin",
+            new
+            {
+                name = "New header",
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "off",
+                        kind = "Boolean",
+                        value = "true",
+                    },
+                    new
+                    {
+                        key = "on",
+                        kind = "Boolean",
+                        value = "false",
+                    },
+                },
+            },
+            PolicyRole: "Editor",
+            RuleDetail: ProductionVariationDetail
+        ),
         new("archive a Flag", HttpMethod.Delete, Flag, "Admin"),
         new("get a config", HttpMethod.Get, $"{Flag}/environments/staging", "Viewer"),
         new(
@@ -81,7 +113,8 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
             $"{Flag}/environments/production",
             "Admin",
             TurnOn,
-            PolicyRole: "Editor"
+            PolicyRole: "Editor",
+            RuleDetail: ProductionConfigDetail
         ),
         new(
             "run Health Analysis",
@@ -144,7 +177,10 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
                 "about:blank",
                 "Forbidden",
                 Allows(endpoint.PolicyRole ?? endpoint.LeastRole, role)
-                    ? ProductionRuleDetail
+                    ? endpoint.RuleDetail
+                        ?? throw new InvalidOperationException(
+                            $"'{endpoint.Name}' has a PolicyRole but no RuleDetail."
+                        )
                     : PolicyForbiddenDetail,
                 endpoint.Route
             );
@@ -182,6 +218,7 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
         string Route,
         string LeastRole,
         object? Body = null,
-        string? PolicyRole = null
+        string? PolicyRole = null,
+        string? RuleDetail = null
     );
 }
