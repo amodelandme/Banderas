@@ -27,6 +27,7 @@ public sealed class DefaultProjectSeedingTests(BanderasApiFactory factory)
             await db.Database.MigrateAsync();
 
             await AssertDefaultProjectAsync(db);
+            await AssertAuditedBySystemAsync(db);
         }
         finally
         {
@@ -44,6 +45,7 @@ public sealed class DefaultProjectSeedingTests(BanderasApiFactory factory)
             db.Database.Migrate(); // seeding runs again even with nothing to apply
 
             await AssertDefaultProjectAsync(db);
+            await AssertAuditedBySystemAsync(db); // once: the second run added no rows
         }
         finally
         {
@@ -66,6 +68,24 @@ public sealed class DefaultProjectSeedingTests(BanderasApiFactory factory)
                 .UseDefaultProjectSeeding()
                 .Options
         );
+    }
+
+    /// <summary>One entry by the system caller for each row seeding added (#125).</summary>
+    private static async Task AssertAuditedBySystemAsync(BanderasDbContext db)
+    {
+        List<AuditEntry> entries = await db
+            .AuditEntries.AsNoTracking()
+            .OrderBy(e => e.Id)
+            .ToListAsync();
+        entries
+            .Select(e => (e.Action, e.ProjectKey, e.EnvironmentKey, e.Target))
+            .ShouldBe([
+                ("project.created", "default", null, "default"),
+                ("environment.created", "default", "development", "development"),
+                ("environment.created", "default", "staging", "staging"),
+                ("environment.created", "default", "production", "production"),
+            ]);
+        entries.ShouldAllBe(e => e.ActorId == "system" && e.ActorName == "System");
     }
 
     private static async Task AssertDefaultProjectAsync(BanderasDbContext db)

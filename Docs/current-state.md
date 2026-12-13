@@ -51,7 +51,7 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   #125 → #128 in order (#123 and #124 are done). #117, #121 (the Archived-Flag rule in one place), #130 (one
+   #126 → #128 in order (#123, #124 and #125 are done). #117, #121 (the Archived-Flag rule in one place), #130 (one
    error-handling pipeline), #131 (OpenAPI snapshot test), #140 (auth's 401/403 as ProblemDetails)
    and #141 (the bearer scheme in OpenAPI, for Scalar) are done.
    Phase 3 changes the OpenAPI document: update the snapshot on purpose (`.claude/rules/testing.md`).

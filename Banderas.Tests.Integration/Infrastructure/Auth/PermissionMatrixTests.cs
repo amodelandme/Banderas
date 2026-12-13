@@ -90,6 +90,7 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
             "Editor",
             new { }
         ),
+        new("read the audit log", HttpMethod.Get, "/api/v1/audit", "Admin"),
     ];
 
     public PermissionMatrixTests(BanderasApiFactory factory)

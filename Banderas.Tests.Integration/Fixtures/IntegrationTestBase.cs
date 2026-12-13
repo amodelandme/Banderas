@@ -55,8 +55,9 @@ public abstract class IntegrationTestBase : IAsyncLifetime
     {
         using IServiceScope scope = _factory.Services.CreateScope();
         BanderasDbContext dbContext = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
+        // TRUNCATE, because the audit log's append-only trigger refuses DELETE; row triggers don't fire on it.
         await dbContext.Database.ExecuteSqlRawAsync(
-            "DELETE FROM environment_configs; DELETE FROM flag_definitions;"
+            "TRUNCATE audit_entries; DELETE FROM environment_configs; DELETE FROM flag_definitions;"
         );
 
         // Keep only the seeded default Project and its three Environments.

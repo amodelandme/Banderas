@@ -1146,10 +1146,234 @@
           }
         ]
       }
+    },
+    "/api/v1/audit": {
+      "get": {
+        "tags": [
+          "Audit"
+        ],
+        "summary": "Lists audit entries, newest first, one page at a time.",
+        "description": "Filters are exact matches and combine. To read the next (older) page, send the same filters with\n`before` set to this page's `nextBefore`; the last page has `nextBefore: null`. To jump\nto an earlier time, use `to`.",
+        "parameters": [
+          {
+            "name": "project",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "target",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of entries.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A paging or time-range parameter is invalid. See the errors collection.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "AuditActorResponse": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Their stable user ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their display name at the time of the change."
+          }
+        },
+        "description": "The person (or `system`) behind an audit entry."
+      },
+      "AuditEntryResponse": {
+        "required": [
+          "id",
+          "occurredAt",
+          "actor",
+          "action",
+          "project",
+          "environment",
+          "target",
+          "changes"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "description": "The entry's ID: increases with each entry, and is the paging cursor.",
+            "format": "int64"
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "UTC time of the change.",
+            "format": "date-time"
+          },
+          "actor": {
+            "description": "Who made the change.",
+            "$ref": "#/components/schemas/AuditActorResponse"
+          },
+          "action": {
+            "type": "string",
+            "description": "What was done: `project.created`, `environment.created`, `flag.created`, `flag.updated`,\n`flag.archived` or `flag.config.updated`."
+          },
+          "project": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Project key."
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The Environment key, for actions in one Environment."
+          },
+          "target": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What was acted on, within its scope: a Project, Environment or Flag key."
+          },
+          "changes": {
+            "description": "The fields that changed: `{\"field\": {\"before\": …, \"after\": …}}`. A create has `before: null` on\nevery field; an update that changed nothing has `{}`. The fields come in no particular order.",
+            "$ref": "#/components/schemas/JsonElement"
+          }
+        },
+        "description": "One management action in the audit log."
+      },
+      "AuditPageResponse": {
+        "required": [
+          "entries",
+          "nextBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditEntryResponse"
+            },
+            "description": "The entries on this page, newest first."
+          },
+          "nextBefore": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The `before` value for the next (older) page, or `null` when this is the last page.",
+            "format": "int64"
+          }
+        },
+        "description": "One page of the audit log, newest first."
+      },
       "CreateEnvironmentRequest": {
         "required": [
           "key",
@@ -1908,6 +2132,9 @@
     },
     {
       "name": "Flags"
+    },
+    {
+      "name": "Audit"
     }
   ]
 }

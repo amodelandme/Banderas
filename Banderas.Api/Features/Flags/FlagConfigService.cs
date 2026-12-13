@@ -14,11 +14,17 @@ public sealed class FlagConfigService
 {
     private readonly ProjectRepository _projects;
     private readonly FlagDefinitionRepository _flags;
+    private readonly AuditRepository _audit;
 
-    public FlagConfigService(ProjectRepository projects, FlagDefinitionRepository flags)
+    public FlagConfigService(
+        ProjectRepository projects,
+        FlagDefinitionRepository flags,
+        AuditRepository audit
+    )
     {
         _projects = projects;
         _flags = flags;
+        _audit = audit;
     }
 
     /// <summary>A Flag's config in one Environment.</summary>
@@ -90,6 +96,7 @@ public sealed class FlagConfigService
                 EnsureMayChangeConfigIn(environment, caller);
 
                 FlagDefinition flag = await _flags.GetRequiredForUpdateAsync(project, flagKey, ct);
+                ConfigState before = AuditTrail.ConfigOf(flag.GetConfig(environment));
 
                 // The validator checked only that each field is present.
                 IReadOnlyDictionary<string, string[]> errors = EnvironmentConfigRules.TryConfigure(
@@ -104,6 +111,17 @@ public sealed class FlagConfigService
                     throw new BanderasValidationException(errors);
                 }
 
+                // Only once the change succeeded, so a refused change leaves no entry.
+                _audit.Add(
+                    AuditTrail.ConfigUpdated(
+                        caller,
+                        project.Key,
+                        environment.Key,
+                        flag.Key,
+                        before,
+                        AuditTrail.ConfigOf(flag.GetConfig(environment))
+                    )
+                );
                 await _flags.SaveChangesAsync(ct);
                 return true;
             },

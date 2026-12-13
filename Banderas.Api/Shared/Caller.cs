@@ -11,6 +11,12 @@ namespace Banderas.Api.Shared;
 public sealed record Caller(string UserId, string Name, Role Role)
 {
     /// <summary>
+    /// The installation itself, for writers that have no person behind them: seeding today, jobs and the CLI
+    /// later (ADR-0012). It acts as an Admin and is recorded in the audit log as <c>system</c>.
+    /// </summary>
+    public static Caller System { get; } = new("system", "System", Role.Admin);
+
+    /// <summary>
     /// Whether the caller's role is <paramref name="role"/> or above. The one place that relies on
     /// <see cref="Shared.Role"/>'s declaration order, for the policies and the services alike.
     /// </summary>

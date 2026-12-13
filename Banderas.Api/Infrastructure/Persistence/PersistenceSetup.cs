@@ -23,6 +23,7 @@ public static class PersistenceSetup
 
         services.AddScoped<ProjectRepository>();
         services.AddScoped<FlagDefinitionRepository>();
+        services.AddScoped<AuditRepository>();
         services.AddScoped<DatabaseSeeder>();
 
         services
