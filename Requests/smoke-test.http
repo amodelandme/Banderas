@@ -10,6 +10,9 @@
 # Make one with `dotnet user-jwts create --project Banderas.Api --role Admin --claim name="Your Name"`
 # and paste its token here. Development only; it's valid for three months.
 @token = paste-a-dotnet-user-jwts-token-here
+# Optional: an Editor's JWT, for the permission checks below. `dotnet user-jwts create --project Banderas.Api
+# --role Editor --claim name="Eddie Editor"`. Roles apply in every Project (ADR-0011).
+@editorToken = paste-an-editor-token-here
 
 # Smoke test walkthrough for local development. @host is the `local` launch profile's port (5227);
 # the `http` profile (devcontainer) listens on 5000.
@@ -23,6 +26,9 @@
 #   • Json: "{\"theme\":\"dark\"}".
 # The first Variation in the menu is the safe default: every new environment config is off
 # and serves it.
+#
+# Every error is a ProblemDetails (application/problem+json): 401 for a missing or bad credential,
+# 403 when the credential is valid but not allowed, 429 with Retry-After past a rate limit.
 
 # =========================
 # Health probes (anonymous, status only)
@@ -180,6 +186,21 @@ Content-Type: application/json
   "rollout": { "type": "percentage", "percentage": 50, "variation": "on", "otherwise": "off" }
 }
 
+### An Editor changes a config in production → 403: only an Admin may (ADR-0012)
+PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/production
+Authorization: Bearer {{editorToken}}
+Content-Type: application/json
+
+{
+  "isOn": true,
+  "offVariation": "off",
+  "rollout": { "type": "everyone", "variation": "on" }
+}
+
+### An Editor can't archive a Flag either → 403 (Admin only)
+DELETE {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
+Authorization: Bearer {{editorToken}}
+
 ### Get its development config
 GET {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
 Authorization: Bearer {{token}}
@@ -217,6 +238,8 @@ Content-Type: application/json
 {}
 
 ### Analyze with a custom staleness threshold (7 days)
+###   Health Analysis has its own rate limit: a burst of 3 per person, then one every 6 minutes.
+###   Send this a few times in a row: the fourth is a 429 with Retry-After.
 POST {{host}}/api/v1/projects/{{project}}/health-analysis
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -244,3 +267,29 @@ Authorization: Bearer {{token}}
 ### Revoke the key: from the next request on, evaluate answers it 401
 DELETE {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/keys/{{createKey.response.body.$.id}}
 Authorization: Bearer {{token}}
+
+### Evaluate with the revoked key → 401
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/dark-mode/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42"
+}
+
+# =========================
+# Audit log (Admin)
+# =========================
+
+### Newest first: the changes above, each with who made it and the fields before and after.
+###   The sdk_key.* entries hold kind, hint and label, never the key. Seeding's entries have actor "system".
+GET {{host}}/api/v1/audit?project={{project}}&limit=20
+Authorization: Bearer {{token}}
+
+### Only the entries about the new Flag (created, updated, config updated, archived)
+GET {{host}}/api/v1/audit?project={{project}}&target={{flagKey}}
+Authorization: Bearer {{token}}
+
+### An Editor can't read the audit log → 403
+GET {{host}}/api/v1/audit
+Authorization: Bearer {{editorToken}}

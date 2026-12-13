@@ -47,7 +47,7 @@ The plan was re-sequenced after the December 2026 architecture review. Decisions
 | 1 | MVP Completion | ✅ Complete |
 | 1.5 | Azure Foundation + AI Integration | ✅ Complete |
 | 2 | Model Reset & Shared Evaluation Engine | ✅ Complete |
-| 3 | Two Security Planes | Planned |
+| 3 | Two Security Planes | ✅ Complete |
 | 4 | Targeting | Planned |
 | 5 | Delivery to Apps (SDK) | ⭐ Key milestone |
 | 6 | Insight & AI | Planned |
@@ -126,9 +126,9 @@ mutation score is recorded.
 
 ---
 
-## 🔐 Phase 3 — Two Security Planes
+## ✅ Phase 3 — Two Security Planes
 
-ADR-0007 and ADR-0008.
+Spec #122 (sub-issues #123–#128). ADR-0007, ADR-0008, ADR-0011, ADR-0012.
 
 **Before starting:**
 
@@ -140,15 +140,21 @@ ADR-0007 and ADR-0008.
 
 **Phase 3:**
 
-* [ ] JWT bearer auth for people through any OIDC provider; Entra ID app roles by default
-      (Admin, Editor, Viewer)
-* [ ] Only Admins change Environments marked as production
-* [ ] Server Keys and Client Keys per Environment: hashed, two active keys for rotation,
-      last-used time
-* [ ] Rate limits partitioned by user identity, Server Key and Client Key
-* [ ] Audit log of management actions, written in the same transaction
+* [x] JWT bearer auth for people through any OIDC provider; Entra ID app roles by default
+      (Admin, Editor, Viewer); `/health/live` and `/health/ready` — #123
+* [x] 401 and 403 as ProblemDetails; the bearer scheme in OpenAPI — #140, #141
+* [x] Role policies per action; only Admins change Environments marked as production — #124,
+      and the Variation values production uses — #148
+* [x] Audit log of management actions, written in the same transaction — #125
+* [x] Server Keys and Client Keys per Environment: hashed, two active keys for rotation,
+      last-used time; CORS on evaluate only — #126
+* [x] Rate limits partitioned by user identity, Server Key, Client Key and client IP; Forwarded
+      Headers from known proxies — #127
+* [x] 401, 403 and 429 declared in OpenAPI — #145
+* [x] Docs sweep — #128
 
-**Done when:** no endpoint is anonymous except health probes.
+**Done when:** no endpoint is anonymous except health probes. ✅ Met: the fallback policy closes
+every endpoint, and `AnonymousEndpointTests` fails on any anonymous one but the two probes.
 
 ---
 
@@ -209,6 +215,10 @@ cleanup PR.
 
 * [ ] `azd` + Bicep template: Container Apps, Postgres Flexible Server, Key Vault, App
       Insights, Managed Identity, private networking
+* [ ] Trusted proxies for the ingress subnet, so the no-credential rate limit is per client
+      (KI-012)
+* [ ] An audit-log retention period (kept until purged by hand since Phase 3; the threat model
+      records why)
 * [ ] CD on tag
 * [ ] Load test and p99 evaluation latency target
 * [ ] Full docker-compose devcontainer (resolves KI-007)

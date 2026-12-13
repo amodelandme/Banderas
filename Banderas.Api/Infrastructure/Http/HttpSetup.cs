@@ -38,6 +38,7 @@ public static class HttpSetup
             options.AddDocumentTransformer<ApiInfoTransformer>();
             options.AddDocumentTransformer<BearerSecurityTransformer>();
             options.AddOperationTransformer<BearerSecurityTransformer>();
+            options.AddOperationTransformer<ErrorResponsesTransformer>();
         });
 
         return services;
