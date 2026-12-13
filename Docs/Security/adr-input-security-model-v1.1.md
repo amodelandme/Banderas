@@ -184,7 +184,7 @@ revoke; each Environment holds two active keys of each kind for that reason.
   (ADR-0007). Lookup is an equality match on a unique index; an attacker picks the key, not its hash, so
   timing can't guide them byte by byte.
 - **No cache.** Every evaluate request looks the key up, so a revoked key fails on the next request.
-- **`lastUsedAt`** is written at most once a minute per key (an in-memory gate per instance plus a
+- **`lastUsedAt`** is written only when the key is accepted (not on a 403), at most once a minute per key (an in-memory gate per instance plus a
   conditional `UPDATE`), and a failed write never fails the request.
 - **CORS.** Evaluate allows any origin, `POST` with `Authorization` and `Content-Type`, no credentials
   (cookies): the key, not the origin, is the access control. Management routes send no CORS headers.

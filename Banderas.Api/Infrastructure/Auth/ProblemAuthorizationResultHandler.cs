@@ -12,8 +12,8 @@ namespace Banderas.Api.Infrastructure.Auth;
 /// </summary>
 /// <remarks>
 /// The 401's <c>detail</c> is generic on purpose: why a token failed (expired, bad signature, wrong audience,
-/// revoked SDK Key) is reported only in the header, as RFC 6750 says. A 403 uses the failed requirement's
-/// <see cref="AuthorizationFailureReason"/> when it gives one, else a generic <c>detail</c>.
+/// revoked SDK Key) is reported only in the header, as RFC 6750 says. A 403's <c>detail</c> is generic too, except
+/// for <see cref="SdkKeyScopeHandler"/>'s reason (a key for another Environment), written for the caller.
 /// </remarks>
 internal sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
@@ -43,11 +43,15 @@ internal sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddlewa
         }
         else if (authorizeResult.Forbidden)
         {
-            // A requirement that says why (an SDK Key for another Environment) is more use to the caller.
+            // Only the SDK Key scope check says why: its reason was written for the caller. Another
+            // requirement's reason never reaches the body unless it is added here on purpose.
             string detail =
                 authorizeResult
-                    .AuthorizationFailure?.FailureReasons.Select(reason => reason.Message)
-                    .FirstOrDefault(message => !string.IsNullOrEmpty(message))
+                    .AuthorizationFailure?.FailureReasons.Where(r =>
+                        r.Handler is SdkKeyScopeHandler
+                    )
+                    .Select(reason => reason.Message)
+                    .FirstOrDefault()
                 ?? ForbiddenDetail;
             await WriteProblemAsync(context, StatusCodes.Status403Forbidden, detail);
         }

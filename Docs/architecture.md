@@ -198,8 +198,8 @@ POST …/environments/staging/flags/x/evaluate   Authorization: Bearer bnd_cli_�
   UseAuthentication ─ JwtBearer skips bnd_ tokens (no log noise)
   UseAuthorization ─ policy SdkKey
       SdkKey scheme ── sdk_keys by hash ─▶ none/revoked: 401
-                   └─ lastUsedAt (≤ once a minute)
       scope check ── key's project/env == route's? ─▶ no: 403
+                  └─ yes: lastUsedAt (≤ once a minute per key)
   FlagEvaluationController ─▶ FlagEvaluationService ─▶ Evaluator
 ```
 

@@ -40,9 +40,8 @@ public sealed class SdkKeyService
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(caller);
 
-        Project project = await _projects.GetRequiredAsync(projectKey, ct);
-        Environment environment = await _projects.GetRequiredEnvironmentAsync(
-            project,
+        (Project project, Environment environment) = await GetEnvironmentAsync(
+            projectKey,
             environmentKey,
             ct
         );
@@ -89,9 +88,8 @@ public sealed class SdkKeyService
         CancellationToken ct = default
     )
     {
-        Project project = await _projects.GetRequiredAsync(projectKey, ct);
-        Environment environment = await _projects.GetRequiredEnvironmentAsync(
-            project,
+        (Project project, Environment environment) = await GetEnvironmentAsync(
+            projectKey,
             environmentKey,
             ct
         );
@@ -117,19 +115,40 @@ public sealed class SdkKeyService
     {
         ArgumentNullException.ThrowIfNull(caller);
 
-        Project project = await _projects.GetRequiredAsync(projectKey, ct);
-        Environment environment = await _projects.GetRequiredEnvironmentAsync(
-            project,
+        (Project project, Environment environment) = await GetEnvironmentAsync(
+            projectKey,
             environmentKey,
             ct
         );
-        SdkKey key = await _keys.GetRequiredForUpdateAsync(project, environment, id, ct);
+        // Under the Project lock, so of two DELETEs at once only the first sees an active key and writes the
+        // audit entry; the second waits, then reads the key as revoked.
+        await _projects.InProjectLockAsync(
+            project.Id,
+            async () =>
+            {
+                SdkKey key = await _keys.GetRequiredForUpdateAsync(project, environment, id, ct);
+                if (key.Revoke(DateTime.UtcNow))
+                {
+                    _audit.Add(AuditTrail.SdkKeyRevoked(caller, project.Key, environment.Key, key));
+                    await _keys.SaveChangesAsync(ct);
+                }
 
-        if (key.Revoke(DateTime.UtcNow))
-        {
-            _audit.Add(AuditTrail.SdkKeyRevoked(caller, project.Key, environment.Key, key));
-            await _keys.SaveChangesAsync(ct);
-        }
+                return key.RevokedAt;
+            },
+            ct
+        );
+    }
+
+    /// <exception cref="ProjectNotFoundException">No Project has this key.</exception>
+    /// <exception cref="EnvironmentNotFoundException">The Project has no Environment with this key.</exception>
+    private async Task<(Project Project, Environment Environment)> GetEnvironmentAsync(
+        string projectKey,
+        string environmentKey,
+        CancellationToken ct
+    )
+    {
+        Project project = await _projects.GetRequiredAsync(projectKey, ct);
+        return (project, await _projects.GetRequiredEnvironmentAsync(project, environmentKey, ct));
     }
 
     private static SdkKeyResponse ToResponse(SdkKey key) =>

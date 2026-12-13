@@ -286,6 +286,23 @@ public sealed class SdkKeyEndpointTests(BanderasApiFactory factory) : Integratio
     }
 
     [Fact]
+    public async Task Revoke_Concurrently_LeavesOneEntryAsync()
+    {
+        string id = (await CreateOkAsync()).GetProperty("id").GetString()!;
+
+        HttpResponseMessage[] responses = await Task.WhenAll(
+            Enumerable.Range(0, 5).Select(_ => RevokeAsync(id))
+        );
+
+        responses.ShouldAllBe(r => r.StatusCode == HttpStatusCode.NoContent);
+        HttpResponseMessage audit = await Client.GetAsync("/api/v1/audit?limit=200");
+        AuditPageResponse page = (
+            await audit.Content.ReadFromJsonAsync<AuditPageResponse>(JsonOptions)
+        )!;
+        page.Entries.Count(e => e.Action == "sdk_key.revoked").ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Create_RefusedAt409_LeavesNoEntryAsync()
     {
         await CreateOkAsync();

@@ -174,6 +174,21 @@ public sealed class SdkKeyAuthenticationEndpointTests(BanderasApiFactory factory
         second.ShouldBe(first);
     }
 
+    [Fact]
+    public async Task Evaluate_KeyRefusedWith403_DoesNotCountAsUseAsync()
+    {
+        using HttpClient client = await CreateSdkKeyClientAsync("staging");
+
+        (
+            await EvaluateAsync(
+                client,
+                "/api/v1/projects/default/environments/production/flags/no-such-flag/evaluate"
+            )
+        ).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        (await LastUsedAtAsync()).ShouldBeNull();
+    }
+
     // ---------------------------------------------------------------- CORS
 
     [Fact]

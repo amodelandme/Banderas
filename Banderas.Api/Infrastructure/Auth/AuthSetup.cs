@@ -123,6 +123,7 @@ public static class AuthSetup
         // request, where UseAuthentication runs this default scheme before the route's SdkKey policy. A
         // management route still answers it 401, as it does any request without a JWT.
         jwt.Events ??= new JwtBearerEvents();
+        Func<MessageReceivedContext, Task> previous = jwt.Events.OnMessageReceived;
         jwt.Events.OnMessageReceived = context =>
         {
             if (
@@ -131,9 +132,10 @@ public static class AuthSetup
             )
             {
                 context.NoResult();
+                return Task.CompletedTask;
             }
 
-            return Task.CompletedTask;
+            return previous(context);
         };
     }
 

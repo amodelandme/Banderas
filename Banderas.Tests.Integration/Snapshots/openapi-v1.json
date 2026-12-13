@@ -2317,7 +2317,7 @@
               "null",
               "string"
             ],
-            "description": "UTC time the key last authenticated a request, to the minute; `null` if never.",
+            "description": "UTC time the key was last accepted on a request for its Environment, to the minute; `null` if never.",
             "format": "date-time"
           },
           "revokedAt": {

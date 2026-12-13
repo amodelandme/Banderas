@@ -41,6 +41,7 @@ public static class SdkKeyAuthentication
 /// Authenticates an application by its SDK Key, sent as <c>Authorization: Bearer bnd_…</c> (ADR-0007). The
 /// key is looked up by its SHA-256 on every request, with no cache, so a revoked key fails from the next request
 /// on. Anything else in the header, a person's JWT included, fails: the route decides the scheme, never the token.
+/// The key's last use is recorded later, by <see cref="SdkKeyScopeHandler"/>, once the key is allowed on the route.
 /// </summary>
 /// <remarks>
 /// The lookup is an equality match on the hash's unique index. Its timing can't help an attacker: they choose the
@@ -50,8 +51,7 @@ internal sealed class SdkKeyAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    SdkKeyRepository keys,
-    SdkKeyUsageGate usage
+    SdkKeyRepository keys
 ) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
@@ -76,8 +76,6 @@ internal sealed class SdkKeyAuthenticationHandler(
         {
             return AuthenticateResult.Fail("Unknown or revoked SDK Key.");
         }
-
-        await usage.RecordAsync(credential.Id, keys, Context.RequestAborted);
 
         ClaimsIdentity identity = new(
             [

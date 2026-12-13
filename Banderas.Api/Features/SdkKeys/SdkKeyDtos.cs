@@ -17,7 +17,7 @@ public sealed record CreateSdkKeyRequest(string Kind, string? Label = null);
 /// <param name="Label">Where the key is used, or <c>null</c>.</param>
 /// <param name="Hint">The key's last four characters, to tell keys apart.</param>
 /// <param name="CreatedAt">UTC time the key was created.</param>
-/// <param name="LastUsedAt">UTC time the key last authenticated a request, to the minute; <c>null</c> if never.</param>
+/// <param name="LastUsedAt">UTC time the key was last accepted on a request for its Environment, to the minute; <c>null</c> if never.</param>
 /// <param name="RevokedAt">UTC time the key was revoked; <c>null</c> while it is active.</param>
 public sealed record SdkKeyResponse(
     Guid Id,

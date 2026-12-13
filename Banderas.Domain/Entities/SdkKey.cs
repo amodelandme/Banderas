@@ -28,7 +28,7 @@ public sealed class SdkKey
 
     public DateTime CreatedAt { get; init; } = DateTime.UtcNow;
 
-    /// <summary>The last time the key authenticated a request, recorded at most once a minute.</summary>
+    /// <summary>The last time the key was accepted on a request for its Environment, recorded at most once a minute.</summary>
     public DateTime? LastUsedAt { get; private set; }
 
     /// <summary>When the key was revoked; it is refused from the next request on.</summary>
