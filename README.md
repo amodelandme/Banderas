@@ -9,7 +9,7 @@ with AI-assisted flag analysis and a first-class .NET SDK as core product featur
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com)
 [![CI](https://img.shields.io/github/actions/workflow/status/amodelandme/Banderas/ci.yml?label=CI&logo=github)](https://github.com/amodelandme/Banderas/actions)
 [![Tests](https://img.shields.io/badge/Tests-604%20passing-brightgreen?logo=github)](#testing)
-[![Phase](https://img.shields.io/badge/Phase-2%20Complete-brightgreen)](#️-roadmap)
+[![Phase](https://img.shields.io/badge/Phase-3%20Complete-brightgreen)](#️-roadmap)
 
 ---
 
