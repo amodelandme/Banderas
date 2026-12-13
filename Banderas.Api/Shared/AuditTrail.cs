@@ -167,6 +167,58 @@ internal static class AuditTrail
         );
     }
 
+    /// <summary>
+    /// An SDK Key was created: its kind, hint and label, never the key or its hash. The target is the key's ID,
+    /// the one its revoke route takes.
+    /// </summary>
+    public static AuditEntry SdkKeyCreated(
+        Caller caller,
+        string projectKey,
+        string environmentKey,
+        SdkKey key
+    )
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        return Entry(
+            caller,
+            AuditActions.SdkKeyCreated,
+            projectKey,
+            environmentKey,
+            key.Id.ToString(),
+            new AuditChanges()
+                .Created("kind", key.Kind.ToString())
+                .Created("hint", key.Hint)
+                .Created("label", key.Label)
+        );
+    }
+
+    /// <summary>
+    /// An SDK Key was revoked: the same kind, hint and label as its creation, each going to <c>null</c>, so the
+    /// entry says which credential stopped working without a second lookup. The entry's time is the revocation's.
+    /// </summary>
+    public static AuditEntry SdkKeyRevoked(
+        Caller caller,
+        string projectKey,
+        string environmentKey,
+        SdkKey key
+    )
+    {
+        ArgumentNullException.ThrowIfNull(key);
+
+        return Entry(
+            caller,
+            AuditActions.SdkKeyRevoked,
+            projectKey,
+            environmentKey,
+            key.Id.ToString(),
+            new AuditChanges()
+                .Removed("kind", key.Kind.ToString())
+                .Removed("hint", key.Hint)
+                .Removed("label", key.Label)
+        );
+    }
+
     private static AuditEntry Entry(
         Caller caller,
         string action,

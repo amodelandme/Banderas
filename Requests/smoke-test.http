@@ -6,7 +6,7 @@
 @run = 1
 @flagKey = smoke.checkout-redesign-{{run}}
 @missingFlagKey = does-not-exist
-# A person's JWT for the management requests (the evaluate requests stay anonymous until SDK Keys).
+# A person's JWT for the management requests. The evaluate requests send an SDK Key instead, made below.
 # Make one with `dotnet user-jwts create --project Banderas.Api --role Admin --claim name="Your Name"`
 # and paste its token here. Development only; it's valid for three months.
 @token = paste-a-dotnet-user-jwts-token-here
@@ -54,6 +54,44 @@ GET {{host}}/api/v1/projects/{{project}}/environments
 Authorization: Bearer {{token}}
 
 # =========================
+# SDK Keys: what applications send to evaluate (Admin)
+# =========================
+
+### Create a Server Key for the Environment: the response is the only time the key is shown.
+###   An Environment holds two active keys of each kind; a third is a 409, so revoke old ones (below).
+# @name createKey
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/keys
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "kind": "Server",
+  "label": "smoke test"
+}
+
+### List the Environment's keys: hint, kind, label and times, never the key
+GET {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/keys
+Authorization: Bearer {{token}}
+
+### Evaluate with a person's JWT → 401: evaluate accepts SDK Keys only
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/dark-mode/evaluate
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42"
+}
+
+### Evaluate in another Environment with this key → 403
+POST {{host}}/api/v1/projects/{{project}}/environments/production/flags/dark-mode/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42"
+}
+
+# =========================
 # Seeded Flags: read and evaluate
 # =========================
 
@@ -67,6 +105,7 @@ Authorization: Bearer {{token}}
 
 ### Evaluate dark-mode: on with an "everyone" rollout → "on", Reason Default
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/dark-mode/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
 
 {
@@ -75,6 +114,7 @@ Content-Type: application/json
 
 ### Evaluate beta-features with a matching role → "on", Reason TargetingMatch
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/beta-features/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
 
 {
@@ -84,6 +124,7 @@ Content-Type: application/json
 
 ### Evaluate new-dashboard (30% rollout) → "high" or "low", Reason Split
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/new-dashboard/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
 
 {
@@ -92,6 +133,7 @@ Content-Type: application/json
 
 ### Evaluate maintenance-mode: off → its Off Variation "off", Reason Disabled
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/maintenance-mode/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
 
 {
@@ -100,6 +142,7 @@ Content-Type: application/json
 
 ### Evaluate an unknown Flag Key → 404 with errorCode FlagNotFound
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{missingFlagKey}}/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
 
 {
@@ -154,6 +197,7 @@ Content-Type: application/json
 
 ### Evaluate it → Reason Split
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{flagKey}}/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
 
 {
@@ -191,4 +235,12 @@ Authorization: Bearer {{token}}
 
 ### Confirm it is gone → 404
 GET {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}
+Authorization: Bearer {{token}}
+
+# =========================
+# Clean up the SDK Key
+# =========================
+
+### Revoke the key: from the next request on, evaluate answers it 401
+DELETE {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/keys/{{createKey.response.body.$.id}}
 Authorization: Bearer {{token}}

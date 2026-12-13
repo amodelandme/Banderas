@@ -1,9 +1,12 @@
 using Banderas.Api.Shared;
+using Banderas.Domain.ValueObjects;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Banderas.Api.Infrastructure.Auth;
@@ -66,6 +69,38 @@ public static class AuthSetup
         return services;
     }
 
+    /// <summary>
+    /// Applications' authentication (ADR-0007, #126): the SdkKey scheme and the <see cref="AuthPolicies.SdkKey"/>
+    /// policy the evaluate route names, which authenticates with that scheme alone and requires the key's
+    /// Environment to be the route's. Call after <see cref="AddJwtAuthentication"/>, which registers the
+    /// ProblemDetails 401 and 403 this scheme's failures share.
+    /// </summary>
+    public static IServiceCollection AddSdkKeyAuthentication(this IServiceCollection services)
+    {
+        services
+            .AddAuthentication()
+            .AddScheme<AuthenticationSchemeOptions, SdkKeyAuthenticationHandler>(
+                SdkKeyAuthentication.SchemeName,
+                configureOptions: null
+            );
+
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<SdkKeyUsageGate>();
+        services.AddSingleton<IAuthorizationHandler, SdkKeyScopeHandler>();
+        services.Configure<AuthorizationOptions>(authorization =>
+            authorization.AddPolicy(
+                AuthPolicies.SdkKey,
+                policy =>
+                    policy
+                        .AddAuthenticationSchemes(SdkKeyAuthentication.SchemeName)
+                        .RequireAuthenticatedUser()
+                        .AddRequirements(new SdkKeyScopeRequirement())
+            )
+        );
+
+        return services;
+    }
+
     private static void ConfigureJwtBearer(JwtBearerOptions jwt, JwtAuthenticationOptions settings)
     {
         if (!string.IsNullOrWhiteSpace(settings.Authority))
@@ -83,6 +118,23 @@ public static class AuthSetup
         jwt.MapInboundClaims = false;
         jwt.TokenValidationParameters.RoleClaimType = settings.RoleClaim;
         jwt.TokenValidationParameters.NameClaimType = CallerFactory.NameClaim;
+
+        // An SDK Key is never a JWT: skip it rather than fail validation (and log it) on every evaluate
+        // request, where UseAuthentication runs this default scheme before the route's SdkKey policy. A
+        // management route still answers it 401, as it does any request without a JWT.
+        jwt.Events ??= new JwtBearerEvents();
+        jwt.Events.OnMessageReceived = context =>
+        {
+            if (
+                SdkKeyAuthentication.BearerTokenOf(context.Request) is { } token
+                && SdkKeySecret.HasKnownPrefix(token)
+            )
+            {
+                context.NoResult();
+            }
+
+            return Task.CompletedTask;
+        };
     }
 
     private static void ConfigurePolicies(

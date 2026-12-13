@@ -11,8 +11,9 @@ namespace Banderas.Api.Infrastructure.Auth;
 /// <c>error="invalid_token"</c> when a token was sent. Covers every policy, the fallback policy included.
 /// </summary>
 /// <remarks>
-/// The <c>detail</c> is generic on purpose: why a token failed (expired, bad signature, wrong audience) is
-/// reported only in the header, as RFC 6750 says.
+/// The 401's <c>detail</c> is generic on purpose: why a token failed (expired, bad signature, wrong audience,
+/// revoked SDK Key) is reported only in the header, as RFC 6750 says. A 403 uses the failed requirement's
+/// <see cref="AuthorizationFailureReason"/> when it gives one, else a generic <c>detail</c>.
 /// </remarks>
 internal sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddlewareResultHandler
 {
@@ -42,7 +43,13 @@ internal sealed class ProblemAuthorizationResultHandler : IAuthorizationMiddlewa
         }
         else if (authorizeResult.Forbidden)
         {
-            await WriteProblemAsync(context, StatusCodes.Status403Forbidden, ForbiddenDetail);
+            // A requirement that says why (an SDK Key for another Environment) is more use to the caller.
+            string detail =
+                authorizeResult
+                    .AuthorizationFailure?.FailureReasons.Select(reason => reason.Message)
+                    .FirstOrDefault(message => !string.IsNullOrEmpty(message))
+                ?? ForbiddenDetail;
+            await WriteProblemAsync(context, StatusCodes.Status403Forbidden, detail);
         }
     }
 

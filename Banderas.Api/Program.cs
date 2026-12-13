@@ -4,6 +4,7 @@ using Banderas.Api.Features.Flags;
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Api.Features.Projects;
 using Banderas.Api.Features.RemoteEvaluation;
+using Banderas.Api.Features.SdkKeys;
 using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
 using Banderas.Api.Infrastructure.Http.OpenApi;
@@ -22,11 +23,13 @@ if (!string.IsNullOrWhiteSpace(keyVaultUri))
 
 builder.Services.AddHttp();
 builder.Services.AddJwtAuthentication(builder.Environment);
+builder.Services.AddSdkKeyAuthentication();
 builder.Services.AddApplicationInsightsTelemetry();
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddProjectsFeature();
 builder.Services.AddFlagsFeature();
 builder.Services.AddAuditFeature();
+builder.Services.AddSdkKeysFeature();
 builder.Services.AddRemoteEvaluationFeature(builder.Environment);
 builder.Services.AddHealthAnalysisFeature(builder.Configuration, builder.Environment);
 
@@ -52,6 +55,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+// Before authentication: it answers a browser's preflight itself, and a preflight carries no credential.
+app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

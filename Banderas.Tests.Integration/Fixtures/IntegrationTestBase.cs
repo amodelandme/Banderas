@@ -51,13 +51,45 @@ public abstract class IntegrationTestBase : IAsyncLifetime
             }
         );
 
+    /// <summary>
+    /// Creates an SDK Key as an Admin and returns its full text, the only time the API shows it. Each
+    /// Environment allows two active keys of a kind; every test starts with none.
+    /// </summary>
+    protected async Task<string> CreateSdkKeyAsync(
+        string environment,
+        string project = "default",
+        string kind = "Server"
+    )
+    {
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
+            $"/api/v1/projects/{project}/environments/{environment}/keys",
+            new { kind }
+        );
+        response.StatusCode.ShouldBe(
+            HttpStatusCode.Created,
+            await response.Content.ReadAsStringAsync()
+        );
+        using JsonDocument body = await ReadRawJsonAsync(response);
+        return body.RootElement.GetProperty("key").GetString()!;
+    }
+
+    /// <summary>
+    /// A client that sends a new SDK Key for <paramref name="environment"/>, as an application calls the
+    /// evaluate route. The caller disposes it.
+    /// </summary>
+    protected async Task<HttpClient> CreateSdkKeyClientAsync(
+        string environment,
+        string project = "default",
+        string kind = "Server"
+    ) => CreateAnonymousClient().WithToken(await CreateSdkKeyAsync(environment, project, kind));
+
     public async Task InitializeAsync()
     {
         using IServiceScope scope = _factory.Services.CreateScope();
         BanderasDbContext dbContext = scope.ServiceProvider.GetRequiredService<BanderasDbContext>();
         // TRUNCATE, because the audit log's append-only trigger refuses DELETE; row triggers don't fire on it.
         await dbContext.Database.ExecuteSqlRawAsync(
-            "TRUNCATE audit_entries; DELETE FROM environment_configs; DELETE FROM flag_definitions;"
+            "TRUNCATE audit_entries; DELETE FROM sdk_keys; DELETE FROM environment_configs; DELETE FROM flag_definitions;"
         );
 
         // Keep only the seeded default Project and its three Environments.

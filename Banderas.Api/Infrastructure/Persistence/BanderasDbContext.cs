@@ -18,6 +18,8 @@ public sealed class BanderasDbContext : DbContext
 
     public DbSet<AuditEntry> AuditEntries => Set<AuditEntry>();
 
+    public DbSet<SdkKey> SdkKeys => Set<SdkKey>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(BanderasDbContext).Assembly);

@@ -182,10 +182,26 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
 - Request DTOs reject unknown fields (`JsonUnmappedMemberHandling.Disallow`), so a `salt` or a
   `defaultValue` is a 400. Parser errors give a generic message under the field's path.
 - OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`. Transformers document
-  enums as strings, the `Rollout` schema as a `oneOf` on `type`, and the `Bearer` JWT scheme on
-  every operation that isn't anonymous, so Scalar can send a `dotnet user-jwts` token.
+  enums as strings, the `Rollout` schema as a `oneOf` on `type`, the `SdkKey` scheme on evaluate,
+  and the `Bearer` JWT scheme on every other operation that isn't anonymous, so Scalar can send either.
 - Authorization's 401 and 403 are ProblemDetails too (`ProblemAuthorizationResultHandler`), with
-  JwtBearer's `WWW-Authenticate` header kept and a `detail` that never says why a token failed.
+  the scheme's `WWW-Authenticate` header kept and a 401 `detail` that never says why a token failed.
+- **Two credentials, chosen by route (ADR-0007, #126).** Management routes name a role policy and
+  authenticate the JWT; evaluate names `AuthPolicies.SdkKey`, which authenticates with the `SdkKey`
+  scheme alone (`SdkKeyAuthenticationHandler`: lookup by SHA-256, no cache) and requires the key's
+  Project and Environment to be the route's (`SdkKeyScopeRequirement`, else 403). A JWT on evaluate
+  and an SDK Key on a management route are both 401.
+
+```text
+POST …/environments/staging/flags/x/evaluate   Authorization: Bearer bnd_cli_…
+  UseCors ─ preflight? answer 204 here (any origin)
+  UseAuthentication ─ JwtBearer skips bnd_ tokens (no log noise)
+  UseAuthorization ─ policy SdkKey
+      SdkKey scheme ── sdk_keys by hash ─▶ none/revoked: 401
+                   └─ lastUsedAt (≤ once a minute)
+      scope check ── key's project/env == route's? ─▶ no: 403
+  FlagEvaluationController ─▶ FlagEvaluationService ─▶ Evaluator
+```
 
 ### Validation and sanitization
 

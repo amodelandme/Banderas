@@ -19,6 +19,8 @@ public sealed class AuditEntryTests
             "flag.updated",
             "flag.archived",
             "flag.config.updated",
+            "sdk_key.created",
+            "sdk_key.revoked",
         ];
 
     [Fact]
@@ -33,6 +35,8 @@ public sealed class AuditEntryTests
                 "flag.created",
                 "flag.updated",
                 "project.created",
+                "sdk_key.created",
+                "sdk_key.revoked",
             ]);
     }
 
@@ -58,7 +62,7 @@ public sealed class AuditEntryTests
     [InlineData("flag.deleted")]
     [InlineData("Flag.Created")]
     [InlineData("flag.created ")]
-    [InlineData("sdk_key.created")] // arrives with SDK Keys (#126)
+    [InlineData("sdk_key.deleted")]
     public void AuditEntry_RejectsAnyOtherAction(string action)
     {
         Should.Throw<ArgumentException>(() =>

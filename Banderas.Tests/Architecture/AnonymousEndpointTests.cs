@@ -16,25 +16,16 @@ namespace Banderas.Tests.Architecture;
 /// </summary>
 public sealed class AnonymousEndpointTests : IDisposable
 {
-    private const string EvaluateRoute =
-        "api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate";
-
     /// <summary>
-    /// The endpoints anyone may call. The evaluate route leaves this list in #126 (Phase 3, 4/6), when the
-    /// SdkKey scheme replaces anonymous access. OpenAPI and Scalar are anonymous too, but mapped in
-    /// Development only, so not here.
+    /// The endpoints anyone may call: the health probes, and nothing else. The evaluate route needs an SDK Key
+    /// (#126). OpenAPI and Scalar are anonymous too, but mapped in Development only, so not here.
     /// </summary>
-    private static readonly string[] AllowedAnonymous =
-    [
-        "/health/live",
-        "/health/ready",
-        EvaluateRoute,
-    ];
+    private static readonly string[] AllowedAnonymous = ["/health/live", "/health/ready"];
 
     private readonly WebApplicationFactory<Program> _app = InMemoryApp.Create();
 
     [Fact]
-    public void Endpoints_OnlyTheHealthProbesAndEvaluateAreAnonymous()
+    public void Endpoints_OnlyTheHealthProbesAreAnonymous()
     {
         string[] anonymous =
         [
@@ -48,9 +39,10 @@ public sealed class AnonymousEndpointTests : IDisposable
     }
 
     [Fact]
-    public void Endpoints_EveryOtherEndpointNamesARolePolicy()
+    public void Endpoints_EveryOtherEndpointNamesAPolicy()
     {
-        // The fallback policy alone would accept any signed-in person, with or without a Banderas role.
+        // The fallback policy alone would accept any signed-in person, with or without a Banderas role. The
+        // evaluate route names AuthPolicies.SdkKey; every other, a role policy.
         string[] offenders =
         [
             .. Endpoints()

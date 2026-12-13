@@ -156,6 +156,38 @@ against its key pattern (400) before any service code runs.
 | `userId` | Log injection, oversized value, server and SDK hashing different bytes | Optional, max 256 chars. **Rejected (400) if `InputSanitizer.Clean(value) != value`**, never cleaned. Logged only as an 8-character SHA-256 fingerprint |
 | `roles` | Oversized array, injection via role strings | Optional, max 50 entries, each 1–100 chars, **rejected (400) if cleaning would change it** |
 | Unknown fields (e.g. `defaultValue`) | Mass assignment, silent typos | 400 |
+| `Authorization` | Anonymous use, a key for one Environment reading another, a person's JWT used as an app | **SdkKey scheme only (#126):** no key, an unknown or revoked key, or a JWT → 401; a key for another Project or Environment (or one that doesn't exist) → 403 |
+
+### `…/environments/{environment}/keys` — SDK Keys (#126, Admin)
+
+| Field | Risk | Mitigation |
+|---|---|---|
+| `kind` | Unknown kind, a number smuggled as an enum | `"Server"` or `"Client"`, any case; anything else 400 |
+| `label` | Injection, oversized text | Optional, cleaned by `InputSanitizer`, max 100 chars after cleaning; blank means none |
+| The key itself | Leak through logs, caches, the list or the audit log | Returned once, in the 201 (`Cache-Control: no-store`). Stored as SHA-256 only, with a 4-character hint. Never logged, listed or audited |
+
+### SDK Keys and secret scanning (#126)
+
+An SDK Key is `bnd_srv_` (Server Key) or `bnd_cli_` (Client Key) followed by 32 random bytes in base64url
+(43 characters, no padding). The prefix exists so a leaked key can be found. Add this pattern to the
+repository's secret scanning (GitHub custom pattern, gitleaks rule, or equivalent):
+
+```text
+bnd_(srv|cli)_[A-Za-z0-9_-]{43}
+```
+
+A Client Key is assumed public: it ships in browser code. Finding one is expected, but finding a **Server
+Key** is an incident: revoke it (`DELETE …/keys/{id}`) and deploy a new one. Rotation is create, deploy,
+revoke; each Environment holds two active keys of each kind for that reason.
+
+- **Hash, not slow hash.** SHA-256 is enough: a random 32-byte secret can't be guessed, unlike a password
+  (ADR-0007). Lookup is an equality match on a unique index; an attacker picks the key, not its hash, so
+  timing can't guide them byte by byte.
+- **No cache.** Every evaluate request looks the key up, so a revoked key fails on the next request.
+- **`lastUsedAt`** is written at most once a minute per key (an in-memory gate per instance plus a
+  conditional `UPDATE`), and a failed write never fails the request.
+- **CORS.** Evaluate allows any origin, `POST` with `Authorization` and `Content-Type`, no credentials
+  (cookies): the key, not the origin, is the access control. Management routes send no CORS headers.
 
 ### `POST /{project}/health-analysis`
 
@@ -246,6 +278,8 @@ fields, so a server-owned field such as a Flag's salt can't be sent.
 **Rationale:** Identity provider decision depends on deployment target (Phase 1.5).
 **Phase 3 plan:** JWT bearer auth on management endpoints; evaluation endpoint
 optionally anonymous depending on SDK requirements.
+**Resolved (#123, #126):** people send JWTs on management routes; the evaluate route takes an SDK Key for its
+Environment and is never anonymous. Only `/health/live` and `/health/ready` are.
 
 ---
 

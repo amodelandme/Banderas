@@ -84,11 +84,33 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
             )
         ).EnsureSuccessStatusCode();
 
-    private Task<HttpResponseMessage> EvaluateAsync(string body, string? route = null) =>
-        Client.PostAsync(
-            route ?? EvaluateRoute(),
+    /// <summary>One client per Project and Environment the test evaluates in, each with a Server Key for it.</summary>
+    private readonly Dictionary<string, HttpClient> _sdkClients = [];
+
+    private async Task<HttpResponseMessage> EvaluateAsync(string body, string? route = null)
+    {
+        route ??= EvaluateRoute();
+        HttpClient client = await SdkClientForAsync(route);
+        return await client.PostAsync(
+            route,
             new StringContent(body, Encoding.UTF8, "application/json")
         );
+    }
+
+    /// <summary>A client with an SDK Key for the route's Project and Environment, made on first use.</summary>
+    private async Task<HttpClient> SdkClientForAsync(string route)
+    {
+        // /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate
+        string[] segments = route.Split('/');
+        string scope = $"{segments[4]}/{segments[6]}";
+        if (!_sdkClients.TryGetValue(scope, out HttpClient? client))
+        {
+            client = await CreateSdkKeyClientAsync(segments[6], segments[4]);
+            _sdkClients[scope] = client;
+        }
+
+        return client;
+    }
 
     private async Task<JsonDocument> EvaluateOkAsync(string body, string? route = null)
     {
@@ -298,27 +320,6 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         await AssertFlagNotFoundAsync(response);
     }
 
-    [Theory]
-    [InlineData("no-such-project", "staging")]
-    [InlineData("default", "no-such-environment")]
-    public async Task Evaluate_UnknownProjectOrEnvironment_Gives404WithoutErrorCodeAsync(
-        string project,
-        string environment
-    )
-    {
-        await CreateFlagAsync();
-
-        HttpResponseMessage response = await EvaluateAsync(
-            """{"userId":"user-1"}""",
-            EvaluateRoute(environment, project: project)
-        );
-
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        await ReadProblemDetailsAsync(response, HttpStatusCode.NotFound);
-        using JsonDocument body = await ReadRawJsonAsync(response);
-        body.RootElement.TryGetProperty("errorCode", out _).ShouldBeFalse();
-    }
-
     // ---------------------------------------------------------------- 400
 
     [Theory]
@@ -382,19 +383,14 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         problem.Errors.ShouldContainKey("$.defaultValue");
     }
 
-    [Theory]
-    [InlineData("Bad_Project", "staging", FlagKey)]
-    [InlineData("default", "Bad_Env", FlagKey)]
-    [InlineData("default", "staging", "Bad:Key")]
-    public async Task Evaluate_MalformedRouteValue_Gives400Async(
-        string project,
-        string environment,
-        string key
-    )
+    [Fact]
+    public async Task Evaluate_MalformedFlagKey_Gives400Async()
     {
+        // A malformed Project or Environment key can't be the SDK Key's: that is a 403 before the action runs
+        // (SdkKeyAuthenticationEndpointTests), as is an unknown one.
         HttpResponseMessage response = await EvaluateAsync(
             """{"userId":"user-1"}""",
-            EvaluateRoute(environment, key, project)
+            EvaluateRoute(key: "Bad:Key")
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
@@ -505,7 +501,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         const string UserId = "alice@example.com";
         var logs = new RecordingLoggerProvider();
         var telemetry = new RecordingTelemetryService();
-        HttpClient client = ClientRecording(logs, telemetry);
+        HttpClient client = await ClientRecordingAsync(logs, telemetry);
         await CreateFlagAsync();
         await ConfigureAsync(
             """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
@@ -548,7 +544,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     public async Task Evaluate_ReasonError_LogsAWarningAsync()
     {
         var logs = new RecordingLoggerProvider();
-        HttpClient client = ClientRecording(logs, new RecordingTelemetryService());
+        HttpClient client = await ClientRecordingAsync(logs, new RecordingTelemetryService());
         await CreateFlagAsync();
         await OverwriteStagingRolloutAsync("""{"type":"gradual","variation":"on"}""");
 
@@ -565,7 +561,8 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         entry.ShouldContain("ErrorCode=ParseError", Case.Sensitive);
     }
 
-    private HttpClient ClientRecording(
+    /// <summary>A client with a staging SDK Key, on a host that records logs and telemetry.</summary>
+    private async Task<HttpClient> ClientRecordingAsync(
         RecordingLoggerProvider logs,
         RecordingTelemetryService telemetry
     ) =>
@@ -578,7 +575,8 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
                     services.AddSingleton<ILoggerProvider>(logs);
                 })
             )
-            .CreateClient();
+            .CreateClient()
+            .WithToken(await CreateSdkKeyAsync("staging"));
 
     // ---------------------------------------------------------------- Helpers
 

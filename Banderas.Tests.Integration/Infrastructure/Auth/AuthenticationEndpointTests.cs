@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Banderas.Tests.Helpers;
 using Banderas.Tests.Integration.Fixtures;
@@ -11,8 +10,8 @@ using Shouldly;
 namespace Banderas.Tests.Integration.Infrastructure.Auth;
 
 /// <summary>
-/// People's JWTs on the management routes, the anonymous health probes, and the evaluate route that stays
-/// anonymous until SDK Keys replace it (#122, ticket 1/6).
+/// People's JWTs on the management routes and the anonymous health probes (#122, ticket 1/6). The evaluate
+/// route's SDK Keys: <see cref="SdkKeyAuthenticationEndpointTests"/>.
 /// </summary>
 [Collection("Integration")]
 [Trait("Category", "Integration")]
@@ -160,21 +159,5 @@ public sealed class AuthenticationEndpointTests(BanderasApiFactory factory)
         live.StatusCode.ShouldBe(HttpStatusCode.OK);
         ready.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
         (await ready.Content.ReadAsStringAsync()).ShouldBe("Unhealthy");
-    }
-
-    [Fact]
-    public async Task EvaluateRoute_NoToken_StillEvaluatesUntilSdkKeysAsync()
-    {
-        // Anonymous on purpose until ticket 4/6 puts the SdkKey scheme on this route.
-        using HttpClient anonymous = CreateAnonymousClient();
-
-        HttpResponseMessage response = await anonymous.PostAsJsonAsync(
-            "/api/v1/projects/default/environments/development/flags/no-such-flag/evaluate",
-            new { userId = "user-1" }
-        );
-
-        // 404 FlagNotFound comes from the controller, so the request got past authorization.
-        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        AssertProblemContentType(response);
     }
 }

@@ -198,10 +198,12 @@ public sealed class FlagDefinitionUpdateEndpointTests : IntegrationTestBase
 
     private async Task<string[]> EvaluateAllAsync(IEnumerable<string> users)
     {
+        // A new key each call: the test evaluates before and after the rename, two keys in all.
+        using HttpClient client = await CreateSdkKeyClientAsync("production");
         List<string> served = [];
         foreach (string user in users)
         {
-            HttpResponseMessage response = await Client.PostAsJsonAsync(
+            HttpResponseMessage response = await client.PostAsJsonAsync(
                 $"/api/v1/projects/default/environments/production/flags/{FlagKey}/evaluate",
                 new { userId = user }
             );

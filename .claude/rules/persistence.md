@@ -5,7 +5,7 @@ paths:
 
 # Persistence rules (`Banderas.Api/Infrastructure/Persistence`)
 
-Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go through `ProjectRepository`, `FlagDefinitionRepository` and `AuditRepository`, concrete classes with no interfaces (ADR-0010).
+Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go through `ProjectRepository`, `FlagDefinitionRepository`, `AuditRepository` and `SdkKeyRepository`, concrete classes with no interfaces (ADR-0010).
 
 ## Queries
 
@@ -20,7 +20,7 @@ Only this folder uses `BanderasDbContext` (`ArchitectureTests`). Features go thr
 
 ## Mapping
 
-- Tables: `projects`, `environments`, `flag_definitions`, `environment_configs`. Unique indexes on Project key, (Project, Environment key), (Project, Flag Key) and (Flag, Environment).
+- Tables: `projects`, `environments`, `flag_definitions`, `environment_configs`, `audit_entries`, `sdk_keys` (the key's SHA-256 under the unique index `ux_sdk_keys_hash`, never the key; revoke sets `RevokedAt`, nothing is deleted). Unique indexes on Project key, (Project, Environment key), (Project, Flag Key) and (Flag, Environment).
 - Enums are stored as strings. `Tags` and `Variations` are `jsonb` via value converters (`TagListConverter`, `VariationListConverter`). A config's rollout is a `jsonb` column holding the engine's canonical JSON string.
 - `FlagDefinition.Configs` is read-only; EF fills its `_configs` field (`UsePropertyAccessMode(PropertyAccessMode.Field)`). Keep entity backing fields named and explicit: **don't replace one EF maps with the C# 14 `field` keyword.** EF can't find it, model building fails, and every integration test breaks while unit tests stay green.
 - `IsSeeded` is a shadow property on `FlagDefinition` (`FlagDefinitionConfiguration.IsSeededProperty`), configured here, not on the entity.

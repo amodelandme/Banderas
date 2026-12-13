@@ -21,6 +21,16 @@ internal sealed class AuditChanges
         return this;
     }
 
+    /// <summary>
+    /// Records a field of something that stops existing as what it was (a revoked SDK Key): always, with
+    /// <c>after: null</c>. The mirror of <see cref="Created"/>.
+    /// </summary>
+    public AuditChanges Removed(string field, object? before)
+    {
+        _fields[field] = Change(ToNode(before), null);
+        return this;
+    }
+
     /// <summary>Records a field only when <paramref name="before"/> and <paramref name="after"/> differ as JSON.</summary>
     public AuditChanges Changed(string field, object? before, object? after)
     {
