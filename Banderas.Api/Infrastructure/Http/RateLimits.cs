@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Banderas.Api.Infrastructure.Auth;
+using Banderas.Domain.Enums;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
@@ -39,6 +40,8 @@ public static class RateLimits
     internal const string TooManyRequestsDetail =
         "Too many requests. Retry after the number of seconds in the Retry-After header.";
 
+    private static readonly TimeSpan FallbackRetryAfter = TimeSpan.FromMinutes(1);
+
     /// <summary>The bucket a request draws from: its category and whose bucket in it.</summary>
     internal readonly record struct BucketKey(RateLimitCategory Category, string Caller);
 
@@ -69,14 +72,7 @@ public static class RateLimits
                     );
                     limiter.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                     limiter.OnRejected = (rejected, _) =>
-                        new ValueTask(
-                            WriteRejectionAsync(
-                                rejected.HttpContext,
-                                rejected.Lease,
-                                budgets.Value,
-                                jwt.Value
-                            )
-                        );
+                        new ValueTask(WriteRejectionAsync(rejected.HttpContext, rejected.Lease));
                 }
             );
 
@@ -96,14 +92,23 @@ public static class RateLimits
         );
         if (
             key?.FindFirst(SdkKeyAuthentication.KeyIdClaim)?.Value is { Length: > 0 } keyId
-            && key.FindFirst(SdkKeyAuthentication.KindClaim)?.Value is { } kind
+            && Enum.TryParse(
+                key.FindFirst(SdkKeyAuthentication.KindClaim)?.Value,
+                out SdkKeyKind kind
+            )
         )
         {
-            RateLimitCategory category =
-                kind == nameof(Domain.Enums.SdkKeyKind.Client)
-                    ? RateLimitCategory.ClientKey
-                    : RateLimitCategory.ServerKey;
-            return new BucketKey(category, keyId);
+            // A kind added later gets no bucket by accident: it falls through to the client IP until it has one.
+            RateLimitCategory? category = kind switch
+            {
+                SdkKeyKind.Server => RateLimitCategory.ServerKey,
+                SdkKeyKind.Client => RateLimitCategory.ClientKey,
+                _ => null,
+            };
+            if (category is { } keyCategory)
+            {
+                return new BucketKey(keyCategory, keyId);
+            }
         }
 
         if (
@@ -125,19 +130,14 @@ public static class RateLimits
     }
 
     /// <summary>
-    /// 429 ProblemDetails with <c>Retry-After</c> in whole seconds, rounded up. The token bucket says how long until
-    /// a token is back; if it doesn't, one replenishment period of the request's category.
+    /// 429 ProblemDetails with <c>Retry-After</c> in whole seconds, rounded up: how long until the token bucket has a
+    /// token again. A token bucket without a queue always says; the fallback only keeps the header present.
     /// </summary>
-    private static Task WriteRejectionAsync(
-        HttpContext context,
-        RateLimitLease lease,
-        RateLimitOptions budgets,
-        JwtAuthenticationOptions jwt
-    )
+    private static Task WriteRejectionAsync(HttpContext context, RateLimitLease lease)
     {
         TimeSpan retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan wait)
             ? wait
-            : budgets.For(BucketFor(context, jwt).Category).ReplenishmentPeriod;
+            : FallbackRetryAfter;
         int seconds = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds));
         context.Response.Headers.RetryAfter = seconds.ToString(CultureInfo.InvariantCulture);
 

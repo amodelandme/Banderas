@@ -89,10 +89,16 @@ public sealed class RateLimitTests(BanderasApiFactory factory) : IntegrationTest
         using WebApplicationFactory<Program> host = CreateLimitedHost();
         using HttpClient firstApp = CreateClient(host).WithToken(first);
         using HttpClient secondApp = CreateClient(host).WithToken(second);
+        // As a browser calls evaluate: a script may read only the response headers CORS exposes.
+        firstApp.DefaultRequestHeaders.Add("Origin", "https://app.example");
 
         await SpendBudgetAsync(() => EvaluateAsync(firstApp), HttpStatusCode.NotFound);
 
-        await AssertTooManyRequestsAsync(await EvaluateAsync(firstApp), StagingEvaluate);
+        HttpResponseMessage refused = await EvaluateAsync(firstApp);
+        await AssertTooManyRequestsAsync(refused, StagingEvaluate);
+        refused
+            .Headers.GetValues("Access-Control-Expose-Headers")
+            .ShouldContain(header => header.Contains("Retry-After"));
         (await EvaluateAsync(secondApp)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
@@ -121,17 +127,27 @@ public sealed class RateLimitTests(BanderasApiFactory factory) : IntegrationTest
                 .Select(i => CreateClient(host, forwardedFor: $"203.0.113.{i}", peer: "10.0.0.9")),
         ];
 
-        // Each claims a different client IP, but only a known proxy is believed: all share 10.0.0.9's bucket.
-        foreach (HttpClient client in clients[..Budget])
+        try
         {
-            (await client.GetAsync(ProjectsRoute)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            // Each claims a different client IP, but only a known proxy is believed: all share 10.0.0.9's bucket.
+            foreach (HttpClient client in clients[..Budget])
+            {
+                (await client.GetAsync(ProjectsRoute)).StatusCode.ShouldBe(
+                    HttpStatusCode.Unauthorized
+                );
+            }
+
+            await AssertTooManyRequestsAsync(
+                await clients[^1].GetAsync(ProjectsRoute),
+                ProjectsRoute
+            );
         }
-
-        await AssertTooManyRequestsAsync(await clients[^1].GetAsync(ProjectsRoute), ProjectsRoute);
-
-        foreach (HttpClient client in clients)
+        finally
         {
-            client.Dispose();
+            foreach (HttpClient client in clients)
+            {
+                client.Dispose();
+            }
         }
     }
 

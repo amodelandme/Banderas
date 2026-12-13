@@ -52,58 +52,27 @@ public sealed class TokenBucketBudget
 }
 
 /// <summary>
-/// The budgets of the rate-limit categories, from the <c>RateLimits</c> section. The defaults are the spec's
-/// starting budgets (#122), with tokens coming back a few at a time rather than all at once at the end of the
-/// window, so a caller who spent the budget waits seconds, not the rest of the minute.
+/// The budgets of the rate-limit categories, from the <c>RateLimits</c> section. <c>appsettings.json</c> holds the
+/// spec's starting budgets (#122) and is their one source: a category left unset fails startup
+/// (<see cref="RateLimitOptionsValidator"/>). There, each bucket holds the whole budget (the burst) and tokens come
+/// back a few at a time (the sustained rate), so a caller who spent it waits seconds, not the rest of the window. A
+/// caller starting with a full bucket can therefore send up to about twice the budget in the first window.
 /// </summary>
 public sealed class RateLimitOptions
 {
     public const string SectionName = "RateLimits";
 
-    /// <summary>120 a minute: 2 a second.</summary>
-    public TokenBucketBudget Management { get; set; } =
-        new()
-        {
-            TokenLimit = 120,
-            TokensPerPeriod = 2,
-            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
-        };
+    public TokenBucketBudget Management { get; set; } = new();
 
-    /// <summary>10 an hour: 1 every 6 minutes.</summary>
-    public TokenBucketBudget HealthAnalysis { get; set; } =
-        new()
-        {
-            TokenLimit = 10,
-            TokensPerPeriod = 1,
-            ReplenishmentPeriod = TimeSpan.FromMinutes(6),
-        };
+    /// <summary>Each run calls the AI, so its budget is small and separate from Management.</summary>
+    public TokenBucketBudget HealthAnalysis { get; set; } = new();
 
-    /// <summary>1,200 a minute: 20 a second.</summary>
-    public TokenBucketBudget ServerKey { get; set; } =
-        new()
-        {
-            TokenLimit = 1_200,
-            TokensPerPeriod = 20,
-            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
-        };
+    public TokenBucketBudget ServerKey { get; set; } = new();
 
-    /// <summary>6,000 a minute: 100 a second. A Client Key is shared by every browser of an app.</summary>
-    public TokenBucketBudget ClientKey { get; set; } =
-        new()
-        {
-            TokenLimit = 6_000,
-            TokensPerPeriod = 100,
-            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
-        };
+    /// <summary>Larger than a Server Key's: one Client Key is shared by every browser running an app.</summary>
+    public TokenBucketBudget ClientKey { get; set; } = new();
 
-    /// <summary>30 a minute: 1 every 2 seconds.</summary>
-    public TokenBucketBudget NoCredential { get; set; } =
-        new()
-        {
-            TokenLimit = 30,
-            TokensPerPeriod = 1,
-            ReplenishmentPeriod = TimeSpan.FromSeconds(2),
-        };
+    public TokenBucketBudget NoCredential { get; set; } = new();
 
     public TokenBucketBudget For(RateLimitCategory category) =>
         category switch
@@ -118,7 +87,7 @@ public sealed class RateLimitOptions
 }
 
 /// <summary>
-/// Fails startup on a budget the limiter can't use (a zero or negative value), instead of throwing on the first
+/// Fails startup on a budget the limiter can't use (unset, zero or negative), instead of throwing on the first
 /// request that reaches that category.
 /// </summary>
 internal sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOptions>
