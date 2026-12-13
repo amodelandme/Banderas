@@ -276,7 +276,7 @@ Every route is under `/api/v1/projects`, except `GET /api/v1/audit` and the heal
 | A person | `Authorization: Bearer <JWT>` | Every management route | Role: Viewer reads; Editor creates and edits Flags, changes non-production configs, runs Health Analysis; Admin does everything, including production configs, archiving, SDK Keys and the audit log |
 | An application | `Authorization: Bearer bnd_srv_…` or `bnd_cli_…` | Evaluate only | The key's Project and Environment must be the route's |
 
-`/health/live` and `/health/ready` are the only anonymous routes.
+`/health/live` and `/health/ready` are the only anonymous routes (plus OpenAPI and Scalar, which exist in Development only).
 
 ### Projects and Environments
 

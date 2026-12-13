@@ -26,7 +26,7 @@ Phase 3 delivered (details: `Docs/architecture.md`, "Security planes"; threat mo
 - **Rate limits:** a token-bucket Allowance per person, per key, or per client IP; 429 with
   `Retry-After`.
 - No endpoint is anonymous except `/health/live` and `/health/ready`, which are also never rate
-  limited. 401, 403 and 429 are ProblemDetails, declared on every operation in OpenAPI.
+  limited (OpenAPI and Scalar are mapped, anonymously, in Development only). 401, 403 and 429 are ProblemDetails, declared on every operation in OpenAPI.
 
 Phase 2 (spec #84, sub-issues #85–#96) delivered:
 

@@ -47,11 +47,11 @@ One request, end to end:
     ↓  HTTP  /api/v1/projects/...
 [ Infrastructure/Http — exception handlers, Forwarded Headers, CORS (evaluate), OpenAPI ]
     ↓
-[ Infrastructure/Auth — authenticate (JWT or SdkKey, by route) ─▶ 401 ]
+[ Infrastructure/Auth — authenticate (JWT or SdkKey, by route); refuses nothing yet ]
     ↓
 [ Rate limiter — one Allowance per person, key or client IP ─▶ 429 ]
     ↓
-[ Authorization — role policy or SDK Key scope ─▶ 403 ]
+[ Authorization — no valid credential ─▶ 401; role policy or SDK Key scope ─▶ 403 ]
     ↓
 [ Features/<X> — controller → validator → service ]          DTOs in, DTOs out
     ↓                         ↓                      ↓
@@ -251,7 +251,7 @@ UseExceptionHandler ─ UseForwardedHeaders ─ UseCors ─ UseAuthentication �
   `AtLeastViewer` on every management controller, `AtLeastEditor` or `Admin` on actions that need
   more. A fallback policy requires an authenticated user everywhere, so a route that forgets an
   attribute is closed, not open; only `/health/live` and `/health/ready` are `[AllowAnonymous]`
-  (`AnonymousEndpointTests`). Local development uses `dotnet user-jwts`; there is no header-based dev
+  (`AnonymousEndpointTests`), plus OpenAPI and Scalar, which are mapped in Development only. Local development uses `dotnet user-jwts`; there is no header-based dev
   auth.
 - **Data-dependent rules live in services** (ADR-0012). Mutating actions take a `Caller` (user ID,
   name, role) bound from the JWT. `FlagConfigService` refuses an Editor in an Environment marked as
@@ -482,7 +482,7 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 | Prompt injection | `IPromptSanitizer` + an inert-data system prompt + output validation |
 | Error leakage | ProblemDetails with no stack traces or .NET type names |
 | Personal data in logs | User ID logged only as a SHA-256 fingerprint |
-| Anonymous use | JWT on management routes, SDK Key on evaluate, fallback policy; only the health probes are anonymous |
+| Anonymous use | JWT on management routes, SDK Key on evaluate, fallback policy; only the health probes are anonymous (and OpenAPI/Scalar, in Development only) |
 | Privilege misuse | Role policies per action; the production rules in the services (ADR-0012) |
 | A key used outside its Environment | SDK Key scope check (403) |
 | Leaked SDK Key | `bnd_` prefix for secret scanning; hash-only storage; revoke takes effect on the next request |

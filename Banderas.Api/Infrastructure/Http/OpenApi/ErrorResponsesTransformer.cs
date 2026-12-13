@@ -42,7 +42,7 @@ internal sealed class ErrorResponsesTransformer : IOpenApiOperationTransformer
             return;
         }
 
-        IOpenApiSchema problem = await ProblemDetailsSchemaAsync(context, cancellationToken);
+        IOpenApiSchema problemSchema = await ProblemDetailsSchemaAsync(context, cancellationToken);
         operation.Responses ??= [];
 
         if (!anonymous)
@@ -50,7 +50,7 @@ internal sealed class ErrorResponsesTransformer : IOpenApiOperationTransformer
             operation.Responses.TryAdd(
                 "401",
                 Problem(
-                    problem,
+                    problemSchema,
                     sdkKey
                         ? "No SDK Key, or an unknown or revoked one. A person's JWT is not accepted here."
                         : "No valid JWT: missing, expired, or not from the configured identity provider."
@@ -63,7 +63,7 @@ internal sealed class ErrorResponsesTransformer : IOpenApiOperationTransformer
             operation.Responses.TryAdd(
                 "403",
                 Problem(
-                    problem,
+                    problemSchema,
                     sdkKey
                         ? "This SDK Key is for another Project or Environment."
                         : "Your role doesn't allow this action."
@@ -74,7 +74,7 @@ internal sealed class ErrorResponsesTransformer : IOpenApiOperationTransformer
         if (rateLimited)
         {
             OpenApiResponse tooMany = Problem(
-                problem,
+                problemSchema,
                 "Too many requests. Retry after the number of seconds in the Retry-After header."
             );
             tooMany.Headers = new Dictionary<string, IOpenApiHeader>

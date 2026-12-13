@@ -243,7 +243,8 @@ receive the caller).
   the other plane.
 - **Closed by default.** A fallback policy requires an authenticated user on every
   endpoint; only `/health/live` and `/health/ready` are anonymous, and an
-  architecture test (`AnonymousEndpointTests`) fails on any other.
+  architecture test (`AnonymousEndpointTests`) fails on any other. (OpenAPI and
+  Scalar are anonymous too, but mapped in Development only.)
 - **Roles** (`Viewer` < `Editor` < `Admin`) come from the identity provider and
   apply in every Project. Only an Admin changes a config in an Environment marked as
   production, or the value of a Variation a production config uses; the services

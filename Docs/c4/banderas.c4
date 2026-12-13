@@ -442,9 +442,9 @@ views {
     description 'POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate'
 
     sdkClient -> banderas.api.http '1. POST …/evaluate { userId, roles }, Authorization: Bearer bnd_…'
-    banderas.api.http -> banderas.api.auth '2. SdkKey scheme: no, unknown or revoked key → 401'
+    banderas.api.http -> banderas.api.auth '2. SdkKey scheme authenticates (refuses nothing yet)'
     banderas.api.auth -> banderas.api.persistence '3. sdk_keys by SHA-256 (no cache)'
-    banderas.api.http -> banderas.api.auth '4. Rate limit by key (429), then scope: key for another Project or Environment → 403'
+    banderas.api.http -> banderas.api.auth '4. Rate limit by key or IP (429); then authorize: no, unknown or revoked key → 401, key for another Project or Environment → 403'
     banderas.api.http -> banderas.api.remoteEvaluation '5. Route to the evaluate action'
     banderas.api.remoteEvaluation -> banderas.api.shared '6. Reject (400) values Clean() would change'
     banderas.api.remoteEvaluation -> banderas.api.persistence '7. Project + Environment (404), non-archived Flag with configs'
