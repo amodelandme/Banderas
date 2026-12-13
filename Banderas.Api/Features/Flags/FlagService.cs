@@ -167,8 +167,10 @@ public sealed class FlagService
                     ? flag.Variations
                     : [.. request.Variations.Select(v => v.ToDomain())];
 
-                // Before the definition changes, so a refused caller changes nothing. Before the
-                // Variation-in-use check too, as FlagConfigService checks the rule first (403 before 409).
+                // Before the definition changes, so a refused caller changes nothing. After the archived
+                // guard (an Archived Flag is 409 whatever the body) but before the Variation-in-use check,
+                // as FlagConfigService checks the production rule first (403 before that 409).
+                flag.EnsureNotArchived();
                 EnsureMayChangeVariations(flag, variations, environments, caller);
 
                 flag.UpdateDefinition(

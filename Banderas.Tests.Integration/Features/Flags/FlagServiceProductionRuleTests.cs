@@ -92,15 +92,23 @@ public sealed class FlagServiceProductionRuleTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task UpdateFlag_EditorRenamesResendsTheMenuAndAddsAVariation_ChangesItAsync()
+    public async Task UpdateFlag_EditorChangesMetadataResendsTheMenuAndAddsAVariation_ChangesItAsync()
     {
         await CreateFlagAsync();
 
-        await UpdateAsync(Editor, Limits, name: "Basket limit");
+        await UpdateAsync(
+            Editor,
+            Limits,
+            name: "Basket limit",
+            description: "Most items in a basket",
+            tags: ["checkout"]
+        );
         await UpdateAsync(Editor, [.. Limits, new("max", "Number", "1000")], name: "Basket limit");
 
         FlagDefinitionResponse flag = await GetFlagAsync();
         flag.Name.ShouldBe("Basket limit");
+        flag.Description.ShouldBe("Most items in a basket");
+        flag.Tags.ShouldBe(["checkout"]);
         flag.Variations.Select(v => v.Key).ShouldBe(["low", "high", "none", "max"]);
         (await ReadAuditActionsAsync()).ShouldBe(["flag.created", "flag.updated", "flag.updated"]);
     }
@@ -115,6 +123,21 @@ public sealed class FlagServiceProductionRuleTests : IntegrationTestBase
         await Should.ThrowAsync<ForbiddenException>(() =>
             UpdateAsync(Editor, [new("low", "Number", "11"), Limits[2]])
         );
+    }
+
+    [Fact]
+    public async Task UpdateFlag_EditorChangesAValueProductionServesOfAnArchivedFlag_ThrowsArchivedFirstAsync()
+    {
+        // An Archived Flag is 409 whatever the body (application.md), before the production rule.
+        await CreateFlagAsync();
+        (await Client.DeleteAsync(FlagRoute)).EnsureSuccessStatusCode();
+
+        FlagDomainException exception = await Should.ThrowAsync<FlagDomainException>(() =>
+            UpdateAsync(Editor, With("low", "11"))
+        );
+
+        exception.StatusCode.ShouldBe(409);
+        exception.Message.ShouldContain("archived", Case.Sensitive);
     }
 
     [Fact]
@@ -150,7 +173,9 @@ public sealed class FlagServiceProductionRuleTests : IntegrationTestBase
     private async Task UpdateAsync(
         Caller caller,
         IReadOnlyList<VariationRequest>? variations,
-        string name = "Limit"
+        string name = "Limit",
+        string? description = null,
+        IReadOnlyList<string>? tags = null
     )
     {
         using RepositoryScope scope = new(Factory.Services);
@@ -158,7 +183,7 @@ public sealed class FlagServiceProductionRuleTests : IntegrationTestBase
         await service.UpdateFlagAsync(
             Project,
             FlagKey,
-            new UpdateFlagDefinitionRequest(name, Variations: variations),
+            new UpdateFlagDefinitionRequest(name, description, tags, variations),
             caller
         );
     }
