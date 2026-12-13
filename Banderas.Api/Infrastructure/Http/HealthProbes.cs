@@ -4,7 +4,8 @@ namespace Banderas.Api.Infrastructure.Http;
 
 /// <summary>
 /// The two anonymous health probes. They answer with the status only (<c>Healthy</c> or <c>Unhealthy</c>,
-/// 200 or 503), never check names, timings or exception text, because anyone can call them.
+/// 200 or 503), never check names, timings or exception text, because anyone can call them. Never rate limited
+/// (#127): an orchestrator polling them must not be refused, or a limit would restart a healthy app.
 /// </summary>
 public static class HealthProbes
 {
@@ -20,13 +21,15 @@ public static class HealthProbes
     {
         endpoints
             .MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false })
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .DisableRateLimiting();
         endpoints
             .MapHealthChecks(
                 "/health/ready",
                 new HealthCheckOptions { Predicate = check => check.Tags.Contains(ReadyTag) }
             )
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .DisableRateLimiting();
 
         return endpoints;
     }

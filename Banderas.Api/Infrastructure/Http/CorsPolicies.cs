@@ -27,6 +27,9 @@ public static class CorsPolicies
                         .AllowAnyOrigin()
                         .WithMethods(HttpMethods.Post)
                         .WithHeaders(HeaderNames.Authorization, HeaderNames.ContentType)
+                        // A browser hides response headers outside the CORS safelist: without this, an app
+                        // refused with 429 couldn't read when to retry (#127).
+                        .WithExposedHeaders(HeaderNames.RetryAfter)
                         .SetPreflightMaxAge(PreflightMaxAge)
             )
         );

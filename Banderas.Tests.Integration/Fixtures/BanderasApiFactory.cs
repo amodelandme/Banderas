@@ -1,4 +1,5 @@
 using Banderas.Api.Features.HealthAnalysis;
+using Banderas.Api.Infrastructure.Http;
 using Banderas.Api.Infrastructure.Persistence;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Banderas.Tests.Helpers;
@@ -79,7 +80,9 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.ConfigureAppConfiguration(config =>
         {
             config.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["Azure:KeyVaultUri"] = "" }
+                new Dictionary<string, string?> { ["Azure:KeyVaultUri"] = "" }.Concat(
+                    UnreachableBudgets()
+                )
             );
         });
 
@@ -97,6 +100,17 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
             services.AddScoped<IAiFlagAnalyzer, StubAiFlagAnalyzer>();
         });
     }
+
+    /// <summary>
+    /// Every test shares this host, one test user and (with no remote address) one client IP: budgets no test run
+    /// reaches. <c>RateLimitTests</c> starts hosts with small ones.
+    /// </summary>
+    private static IEnumerable<KeyValuePair<string, string?>> UnreachableBudgets() =>
+        Enum.GetNames<RateLimitCategory>()
+            .Select(category => new KeyValuePair<string, string?>(
+                $"RateLimits:{category}:TokenLimit",
+                "1000000"
+            ));
 
     private sealed class StubAiFlagAnalyzer : IAiFlagAnalyzer
     {

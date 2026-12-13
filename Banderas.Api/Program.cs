@@ -38,6 +38,9 @@ WebApplication app = builder.Build();
 // Must be first: it wraps the entire pipeline.
 app.UseExceptionHandler(ExceptionHandling.CreateOptions());
 
+// Before anything reads the client IP or scheme: HTTPS redirection, and the rate limiter's no-credential allowance.
+app.UseForwardedHeaders();
+
 if (app.Environment.IsDevelopment())
 {
     // Development only, so anonymous: the fallback policy would otherwise require a token to read the docs.
@@ -59,6 +62,12 @@ app.UseHttpsRedirection();
 // Before authentication: it answers a browser's preflight itself, and a preflight carries no credential.
 app.UseCors();
 app.UseAuthentication();
+
+// The route's own scheme (evaluate's SDK Key), so the rate limiter knows who is calling.
+app.UseRouteAuthentication();
+
+// Before authorization: a request without a valid credential still spends its client IP's budget.
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapControllers();
 app.MapHealthProbes();

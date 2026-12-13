@@ -12,8 +12,9 @@
 **Phase 2 — Model Reset & Shared Evaluation Engine is complete.** Phases 0, 1, 1.5 and 2 are
 done; **Phase 3 — Two Security Planes** is in progress, specified in #122 (sub-issues #123–#128): #123
 (JWT login, `/health/live` and `/health/ready`), #124 (role policies per action and the production rule
-in `FlagConfigService`), #125 (audit log) and #126 (SDK Keys on the evaluate route, CORS) are done. No
-endpoint is anonymous except the two health probes. The roadmap was
+in `FlagConfigService`), #125 (audit log), #126 (SDK Keys on the evaluate route, CORS) and #127 (rate
+limits, Forwarded Headers) are done. No endpoint is anonymous except the two health probes, and every
+endpoint but those two is rate limited. The roadmap was
 re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
 
 Phase 2 (spec #84, sub-issues #85–#96) delivered:
@@ -52,7 +53,7 @@ Re-run after changing the engine or its tests, and update this table when the sc
 ## Next tasks
 
 1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   #127 → #128 in order (#123 to #126 are done). #117, #121 (the Archived-Flag rule in one place), #130 (one
+   #128, the docs sweep, is left (#123 to #127 are done). #117, #121 (the Archived-Flag rule in one place), #130 (one
    error-handling pipeline), #131 (OpenAPI snapshot test), #140 (auth's 401/403 as ProblemDetails)
    and #141 (the bearer scheme in OpenAPI, for Scalar) are done.
    Phase 3 changes the OpenAPI document: update the snapshot on purpose (`.claude/rules/testing.md`).
@@ -95,6 +96,20 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - **Fix:** first list which statuses the framework writes (`ApiBehaviorOptions.ClientErrorMapping`,
   routing's 405), then answer each with `ProblemResponses` and test it with
   `AssertProblemBodyAsync`. Worth doing before a generated client or SDK promises one error shape.
+
+### KI-012 — Trusted proxies are not configured yet
+
+- Banderas believes `X-Forwarded-For` only from loopback and the addresses in
+  `ForwardedHeaders:KnownProxies` / `KnownNetworks` (#127). Both lists ship empty, because nothing
+  runs behind a proxy yet.
+- **Impact:** none today. Once Banderas runs behind Azure ingress (Container Apps, App Service, Front
+  Door), every request without a valid credential seems to come from the proxy's IP, so all such
+  clients share one 30/minute Allowance: one noisy client gets the others a 429. Requests with a JWT
+  or SDK Key are not affected; their Allowance is per person or per key.
+- **Fix (configuration only, no code change):** when the first Azure deployment is set up, set
+  `ForwardedHeaders__KnownNetworks__0` to the ingress subnet in CIDR notation (Container Apps' ingress
+  addresses change, so trust its subnet rather than single addresses). Then check that a 429 from one
+  client IP leaves another alone.
 
 ---
 

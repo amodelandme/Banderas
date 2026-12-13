@@ -57,6 +57,7 @@ public static class ProblemResponses
             StatusCodes.Status403Forbidden => "Forbidden",
             StatusCodes.Status404NotFound => "Not Found",
             StatusCodes.Status409Conflict => "Conflict",
+            StatusCodes.Status429TooManyRequests => "Too Many Requests",
             _ => "An error occurred",
         };
 }
