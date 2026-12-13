@@ -19,6 +19,12 @@ this ADR analysed with `/api/v1/projects/...`, removed the strategy classes and
 endpoint analysis and mitigations describe the current API; "What Changed from
 v1.0" and "Why Two-Point Sanitization" are kept as the record of Phase 1.
 
+**Phase 3 amendment (#122, #123–#128):** the API is no longer anonymous. It has
+two security planes (ADR-0007): people send a JWT from an OIDC provider and act by
+role, applications send an SDK Key for one Environment. Management changes are
+audited and every caller is rate limited. See "Two Security Planes" below; the
+deferred decisions on authentication, rate limiting and audit logging are resolved.
+
 ---
 
 ## Table of Contents
@@ -28,6 +34,7 @@ v1.0" and "Why Two-Point Sanitization" are kept as the record of Phase 1.
 - [Assets We Are Protecting](#assets-we-are-protecting)
 - [Threat Actors](#threat-actors)
 - [Attack Surface — Endpoint Analysis](#attack-surface--endpoint-analysis)
+- [Two Security Planes (Phase 3)](#two-security-planes-phase-3)
 - [Mitigations In Place — Phase 1](#mitigations-in-place--phase-1)
 - [Consciously Deferred Decisions](#consciously-deferred-decisions)
 - [Known Issues](#known-issues)
@@ -83,6 +90,8 @@ cleaned evaluation inputs this way; Phase 2 rejects them instead, see Mitigation
 | **Rollout integrity** | Operator-written JSON parsed by the engine on every evaluation, on the server and later in the SDK — highest-risk input in the system |
 | **Application logs** | Contain flag names, user IDs, evaluation decisions — log injection corrupts audit trails |
 | **AI prompts (Phase 1.5)** | Flag data embedded into AI model prompts — stored malicious content could hijack model instructions |
+| **SDK Keys (Phase 3)** | A Server Key reads every Flag of its Environment; a leak lets anyone evaluate as that application |
+| **Audit log (Phase 3)** | The record of who changed what. Holds personal data: each actor's user ID and display name |
 
 ---
 
@@ -111,16 +120,21 @@ misconfigured permissions or information leakage in error responses.
 **Primary concern:** Verbose error messages leaking internal structure.
 
 ### 4. Insider Threats (Developers with API Access) — *Lower Likelihood, Higher Impact*
-No authentication and no audit logging means any developer with network access
-can mutate any flag with no record. Lowest probability, highest impact.
+Before Phase 3, any developer with network access could mutate any flag with no
+record. Lowest probability, highest impact.
 
 **Primary concern:** Unaudited flag mutations, no identity attached to changes.
+**Since Phase 3:** every change needs a JWT with a role allowed to make it, and
+leaves an append-only audit entry naming the person. What remains: an Admin can do
+everything an Admin may, and someone with direct database access is out of scope.
 
 ---
 
 ## Attack Surface — Endpoint Analysis
 
-Every route is under `/api/v1/projects`. Every request DTO rejects unknown fields
+Every route is under `/api/v1/projects`, except `GET /api/v1/audit`. Every
+management route needs a person's JWT with a Banderas role (401 without one, 403
+without the role the action needs); evaluate needs an SDK Key. Every request DTO rejects unknown fields
 (`JsonUnmappedMemberHandling.Disallow`, 400), and every `{project}`,
 `{environment}` and `{key}` route value is checked by `RouteParameterGuard`
 against its key pattern (400) before any service code runs.
@@ -195,6 +209,84 @@ revoke; each Environment holds two active keys of each kind for that reason.
 |---|---|---|
 | `stalenessThresholdDays` | Out-of-range value | 1–365 |
 | Stored Flag data sent to the model | Prompt injection | Every operator-written string through `IPromptSanitizer`, inert-data system prompt, output validation |
+| Repeated calls | Runaway Azure OpenAI cost | Editor or Admin only; its own rate-limit Allowance per person: a burst of 3, then one every 6 minutes |
+
+### `GET /api/v1/audit` (#125, Admin)
+
+| Field | Risk | Mitigation |
+|---|---|---|
+| `project`, `environment`, `target`, `actor` | Injection | Exact-match filters through parameterized queries |
+| `from`, `to`, `before`, `limit` | Unbounded reads | `limit` 1–200 (default 50), keyset paging by `before`; `from` ≤ `to` |
+| The response | Personal data | Admin only; entries hold user IDs and names, never secrets |
+
+---
+
+## Two Security Planes (Phase 3)
+
+Specified in #122; decisions in ADR-0007 (two planes), ADR-0008 (any OIDC
+provider), ADR-0011 (roles apply to the whole installation) and ADR-0012 (services
+receive the caller).
+
+```text
+            people (manage)                         applications (evaluate)
+  credential  JWT from the identity provider          SDK Key bnd_srv_… / bnd_cli_…
+  scheme      JwtBearer                               SdkKey (hash lookup, no cache)
+  routes      every management route                  evaluate only
+  401         no, expired or foreign token            no, unknown or revoked key, or a JWT
+  403         role not allowed; production rules      key for another Project or Environment
+  limited by  user ID                                 key ID
+  audited     every change                            never
+```
+
+- **The route picks the credential**, never the token. A JWT on evaluate and an SDK
+  Key on a management route are both 401, so one leaked credential can't be used on
+  the other plane.
+- **Closed by default.** A fallback policy requires an authenticated user on every
+  endpoint; only `/health/live` and `/health/ready` are anonymous, and an
+  architecture test (`AnonymousEndpointTests`) fails on any other.
+- **Roles** (`Viewer` < `Editor` < `Admin`) come from the identity provider and
+  apply in every Project. Only an Admin changes a config in an Environment marked as
+  production, or the value of a Variation a production config uses; the services
+  check both after loading the data (ADR-0012).
+- **No dev back door.** Local development uses `dotnet user-jwts` (Development
+  environment only). There is no header-based or fake auth.
+- **Error bodies don't explain token failures.** 401 and 403 are the house
+  ProblemDetails with a generic `detail`; the reason goes in `WWW-Authenticate`
+  (RFC 6750). 401, 403 and 429 are declared on every operation in the OpenAPI
+  document (#145).
+
+### Audit log: personal data and retention
+
+- Entries record the actor's user ID and display name **at the time**. Both are
+  personal data under GDPR-style rules: they identify a person.
+- **Retention:** kept until purged by hand in v1. There is no purge endpoint, and a
+  row trigger (`audit_entries_append_only`) refuses `UPDATE` and `DELETE`, so a
+  purge is a deliberate database operation (`TRUNCATE`, or dropping the trigger in a
+  migration), never an API call. Decide a retention period before the first
+  production deployment with real users.
+- **Erasure requests** conflict with append-only. Today the answer is a manual,
+  recorded database change; pseudonymizing actors is the candidate fix if that
+  becomes frequent.
+- **Never secrets:** `sdk_key.*` entries hold kind, hint and label, not the key or
+  its hash. Evaluations and Health Analysis are not audited, so end users' IDs never
+  reach the audit log.
+- Reading the log is Admin only.
+
+### Rate limits
+
+- One token-bucket Allowance per person (Management, or Health Analysis), per SDK
+  Key (Server or Client) or, with no valid credential, per client IP. Budgets are in
+  configuration (`RateLimits:*`); over budget is a 429 with `Retry-After`.
+- **Per instance** (no Redis before v1.0): with N instances, a caller gets up to N
+  times the budget.
+- The limiter runs **after authentication and before authorization**: it knows who
+  is calling, and requests authorization would refuse still spend budget, so a flood
+  of bad tokens spends its IP's Allowance. Each SDK Key is still looked up before the
+  limiter decides, so a flood of unknown keys costs one indexed lookup each until
+  that Allowance runs out.
+- **Client IP spoofing.** `X-Forwarded-For` is believed only from loopback and the
+  configured known proxies or networks (both empty today: KI-012). A client that
+  sends its own `X-Forwarded-For` can't pick another IP's Allowance.
 
 ---
 
@@ -262,7 +354,9 @@ so a server-owned field such as the salt can't be set.
 - ASP.NET Core default body limit (28.6MB) as backstop
 
 ### 6. Structured Error Responses
-`ValidationProblemDetails` (RFC 9110 compliant) for all `400` responses. No
+`ValidationProblemDetails` (RFC 9110 compliant) for all `400` responses; every
+other error, 401, 403 and 429 included, is a ProblemDetails of one shape
+(`type`, `title`, `status`, `detail`, `instance`), declared in OpenAPI. No
 stack traces, connection strings, or entity names in HTTP responses.
 A request body the JSON parser rejects gets a generic message under the field's
 path (`AllowInputFormatterExceptionMessages = false`), because the parser's own
@@ -288,6 +382,9 @@ Environment and is never anonymous. Only `/health/live` and `/health/ready` are.
 **Rationale:** Meaningful rate limits require caller identity. IP-based limiting is
 easily bypassed and creates operational pain for NAT'd clients.
 **Phase 3 plan:** `AddRateLimiter` on the evaluate endpoint keyed on SDK Key or authenticated identity.
+**Resolved (#127):** every endpoint but the health probes is limited, not only
+evaluate: per person, per SDK Key, or per client IP when there is no valid
+credential (behind trusted proxies only). See "Rate limits" above.
 
 ---
 
@@ -296,6 +393,10 @@ easily bypassed and creates operational pain for NAT'd clients.
 **Rationale:** Requires identity from Phase 3.
 **Phase 4 plan:** Structured audit events on all flag mutations. Azure Application
 Insights custom events as the initial sink.
+**Resolved earlier, differently (#125, Phase 3):** the audit log is a Postgres table
+written in the same transaction as each management change, not telemetry, so an
+entry can't be lost or sampled away. Append-only, read by Admins at
+`GET /api/v1/audit`. See "Audit log: personal data and retention" above.
 
 ---
 
@@ -344,7 +445,8 @@ Identical private static methods in both `CreateFlagRequestValidator` and
 - Interview-ready answers grounded in specific, real decisions
 
 **What this does not create:**
-- Authentication or authorization of any kind
+- Per-Project roles, SDK Key expiry or distributed rate limits (after v1.0)
+- A retention policy for the audit log (kept until purged by hand)
 - Protection against a malicious actor with direct database access
 - False confidence — deferred items represent real, open risk
 

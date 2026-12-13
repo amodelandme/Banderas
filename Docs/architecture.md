@@ -5,8 +5,8 @@
 > `Docs/Security/adr-input-security-model-v1.1.md`. Product vision: `Docs/roadmap.md`.
 > Numbered decisions: `Docs/Decisions/adr/`. Domain terms: `GLOSSARY.md`.
 >
-> This file describes the system as built at the end of Phase 2. What comes next is under
-> "Planned evolution".
+> This file describes the system as built at the end of Phase 3 (Two Security Planes). What comes
+> next is under "Planned evolution".
 
 ---
 
@@ -18,11 +18,12 @@ slices (ADR-0010): two small projects that protect a real boundary, and one API 
 organised by feature.
 
 ```text
-                    ┌───────────────────────── Banderas.Api ─────────────────────────┐
-                    │ Features/Projects   Features/Flags   Features/RemoteEvaluation │
-                    │ Features/HealthAnalysis                Shared/                 │
-                    │ Infrastructure/Http      Infrastructure/Persistence ──▶ Postgres│
-                    └───────────────┬───────────────────────────────┬────────────────┘
+                    ┌───────────────────────── Banderas.Api ──────────────────────────┐
+                    │ Features/Projects   Features/Flags   Features/RemoteEvaluation  │
+                    │ Features/HealthAnalysis   Features/SdkKeys   Features/Audit     │
+                    │ Shared/   Infrastructure/Http   Infrastructure/Auth             │
+                    │ Infrastructure/Persistence ──▶ Postgres                         │
+                    └───────────────┬────────────────────────────────┬────────────────┘
                                     ▼                               ▼
                          Banderas.Domain                  Banderas.Evaluation
                   entities, value objects,          engine: Ruleset → Evaluation Detail
@@ -42,9 +43,15 @@ organised by feature.
 One request, end to end:
 
 ```text
-[ Client ]
+[ Client ]  person: JWT        application: SDK Key (evaluate only)
     ↓  HTTP  /api/v1/projects/...
-[ Infrastructure/Http — exception handlers, RouteParameterGuard, OpenAPI ]
+[ Infrastructure/Http — exception handlers, Forwarded Headers, CORS (evaluate), OpenAPI ]
+    ↓
+[ Infrastructure/Auth — authenticate (JWT or SdkKey, by route) ─▶ 401 ]
+    ↓
+[ Rate limiter — one Allowance per person, key or client IP ─▶ 429 ]
+    ↓
+[ Authorization — role policy or SDK Key scope ─▶ 403 ]
     ↓
 [ Features/<X> — controller → validator → service ]          DTOs in, DTOs out
     ↓                         ↓                      ↓
@@ -144,10 +151,13 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
 | `Projects` | `POST /`, `GET /`, `GET /{project}`, `POST`/`GET /{project}/environments` | `ProjectService` | Environment create adds a config for every non-archived Flag |
 | `Flags` | `POST`/`GET /{project}/flags`, `GET`/`PUT`/`DELETE /{project}/flags/{key}`, `GET`/`PUT /{project}/flags/{key}/environments/{environment}` | `FlagService`, `FlagConfigService` | `DELETE` archives |
 | `RemoteEvaluation` | `POST /{project}/environments/{environment}/flags/{key}/evaluate` | `FlagEvaluationService` | Telemetry (`ITelemetryService`) lives here |
-| `HealthAnalysis` | `POST /{project}/health-analysis` | `FlagHealthService` | Azure OpenAI analyzer lives here |
+| `HealthAnalysis` | `POST /{project}/health-analysis` | `FlagHealthService` | Azure OpenAI analyzer lives here; its own rate-limit category |
+| `SdkKeys` | `POST`/`GET /{project}/environments/{environment}/keys`, `DELETE …/keys/{id}` | `SdkKeyService` | Admin; the full key is in the create response only |
+| `Audit` | `GET /api/v1/audit` (not under `/projects`: it spans them) | `AuditService` | Admin; read only. Entries are written by the other features |
 
 - A class one feature uses lives in its folder; a class two features use lives in `Shared/`
-  (today `InputSanitizer` and `VariationResponse`). Each feature registers itself with one
+  (today `InputSanitizer`, `VariationResponse`, `EnvironmentConfigRules`, `Caller` and the audit
+  helpers `AuditTrail` and `AuditChanges`). Each feature registers itself with one
   `Add…Feature()` method.
 - **Interfaces earn their place** (ADR-0010). Services and repositories are concrete classes.
   `IAiFlagAnalyzer` and `ITelemetryService` have two implementations each; `IPromptSanitizer`
@@ -181,9 +191,14 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   instead of a 500, and rethrows when the response has already started.
 - Request DTOs reject unknown fields (`JsonUnmappedMemberHandling.Disallow`), so a `salt` or a
   `defaultValue` is a 400. Parser errors give a generic message under the field's path.
-- OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1`. Transformers document
-  enums as strings, the `Rollout` schema as a `oneOf` on `type`, the `SdkKey` scheme on evaluate,
-  and the `Bearer` JWT scheme on every other operation that isn't anonymous, so Scalar can send either.
+- OpenAPI at `/openapi/v1.json`, with the Scalar UI at `/scalar/v1` (Development only). Transformers
+  document enums as strings, the `Rollout` schema as a `oneOf` on `type`, the `SdkKey` scheme on
+  evaluate, and the `Bearer` JWT scheme on every other operation that isn't anonymous, so Scalar can
+  send either. `ErrorResponsesTransformer` adds the responses the pipeline writes before a controller
+  runs, from each endpoint's metadata (#145): 401 where a credential is required, 403 where a named
+  policy applies, 429 with `Retry-After` where the rate limiter applies, all ProblemDetails. A new
+  endpoint gets them without anyone remembering, and `ErrorResponsesOpenApiTests` checks every
+  operation.
 - Authorization's 401 and 403 are ProblemDetails too (`ProblemAuthorizationResultHandler`), with
   the scheme's `WWW-Authenticate` header kept and a 401 `detail` that never says why a token failed.
 - **Two credentials, chosen by route (ADR-0007, #126).** Management routes name a role policy and
@@ -202,6 +217,96 @@ POST …/environments/staging/flags/x/evaluate   Authorization: Bearer bnd_cli_�
                   └─ yes: lastUsedAt (≤ once a minute per key)
   FlagEvaluationController ─▶ FlagEvaluationService ─▶ Evaluator
 ```
+
+### Security planes (Phase 3: `Infrastructure/Auth`, rate limits, audit)
+
+Two kinds of caller, two credentials, never mixed (ADR-0007): **people** manage Flags with a JWT, and
+**applications** evaluate them with an **SDK Key**. The route chooses the scheme; the token is never
+inspected to guess.
+
+```text
+                         ┌─ person ──────────────────────┐  ┌─ application ─────────────────┐
+credential               │ JWT from any OIDC provider    │  │ SDK Key bnd_srv_… / bnd_cli_… │
+                         │ (ADR-0008; Entra by default)  │  │ for one Environment           │
+routes                   │ every management route        │  │ evaluate only                 │
+who may                  │ role: Viewer < Editor < Admin │  │ key's Project+Env == route's  │
+                         │ (whole installation, ADR-0011)│  │                               │
+rate-limit Allowance     │ per user ID: Management or    │  │ per key: ServerKey or         │
+                         │ HealthAnalysis                │  │ ClientKey                     │
+audited                  │ every change, same transaction│  │ never (evaluations)           │
+                         └───────────────────────────────┘  └───────────────────────────────┘
+no valid credential ─▶ 401, rate limited per client IP (NoCredential)
+```
+
+**Pipeline order** (`Program.cs`), and the status each step can answer with:
+
+```text
+UseExceptionHandler ─ UseForwardedHeaders ─ UseCors ─ UseAuthentication ─ UseRouteAuthentication
+                                                          (JWT)            (route's own scheme: SdkKey)
+   ─ UseRateLimiter ─▶ 429 ─ UseAuthorization ─▶ 401 / 403 ─ controller ─ service ─▶ 403 (data rules)
+```
+
+- **People** (#123, #124). `JwtBearer`, configured by `Authentication:Authority` and `Audience`;
+  `RoleClaim` and `UserIdClaim` name the claims. Controllers name role policies (`AuthPolicies`):
+  `AtLeastViewer` on every management controller, `AtLeastEditor` or `Admin` on actions that need
+  more. A fallback policy requires an authenticated user everywhere, so a route that forgets an
+  attribute is closed, not open; only `/health/live` and `/health/ready` are `[AllowAnonymous]`
+  (`AnonymousEndpointTests`). Local development uses `dotnet user-jwts`; there is no header-based dev
+  auth.
+- **Data-dependent rules live in services** (ADR-0012). Mutating actions take a `Caller` (user ID,
+  name, role) bound from the JWT. `FlagConfigService` refuses an Editor in an Environment marked as
+  production, and `FlagService` refuses an Editor who changes the value of a Variation production
+  uses (#148), both with `ForbiddenException` → 403, the same ProblemDetails shape authorization's
+  own 403 has.
+
+  | Action | Viewer | Editor | Admin |
+  |---|---|---|---|
+  | Read Projects, Environments, Flags, configs | ✅ | ✅ | ✅ |
+  | Create a Flag; change its Name, description, tags, Variations | | ✅ | ✅ |
+  | Change a Variation value a production config uses | | | ✅ |
+  | Change a config in an Environment not marked as production | | ✅ | ✅ |
+  | Change a config in an Environment marked as production | | | ✅ |
+  | Archive a Flag; create a Project or Environment | | | ✅ |
+  | Create, list or revoke SDK Keys; read the audit log | | | ✅ |
+  | Run Health Analysis | | ✅ | ✅ |
+
+- **Applications** (#126). An SDK Key belongs to one Environment of one Project. Only its SHA-256
+  hash and a 4-character hint are stored; the full key appears once, in the create response. Each
+  Environment holds at most two active keys of each kind, so rotation is create, deploy, revoke.
+  Every request looks the key up (no cache), so a revoke is effective on the next request.
+  `lastUsedAt` is written at most once a minute per key. Evaluate is the only route with CORS: any
+  origin, no credentials.
+- **Audit log** (#125). Each management change adds one entry through `Shared/AuditTrail`, saved in
+  the same `SaveChangesAsync` as the change, so there is never a change without its entry or an entry
+  without its change. An entry holds the time, the actor (ID and name at the time), a fixed `noun.verb`
+  action, the Project, Environment and target, and the changed fields before and after; never a
+  secret (`sdk_key.*` entries hold kind, hint and label). A database trigger
+  (`audit_entries_append_only`) refuses updates and deletes. Seeding writes entries as
+  `Caller.System`. Health Analysis and evaluations are not audited.
+- **Rate limits** (#127). One global, partitioned token-bucket limiter, per instance: every request
+  draws from exactly one **Allowance**, chosen by who is calling. Budgets are configuration
+  (`RateLimits:*`):
+
+  | Category | Keyed by | Burst (`TokenLimit`) | Refill |
+  |---|---|---|---|
+  | Management | user ID | 120 | 2 / s |
+  | HealthAnalysis | user ID | 3 | 1 / 6 min |
+  | ServerKey | key ID | 1,200 | 20 / s |
+  | ClientKey | key ID | 6,000 | 100 / s |
+  | NoCredential | client IP | 30 | 1 / 2 s |
+
+  Over budget: 429 ProblemDetails with `Retry-After` in seconds. The limiter runs before
+  authorization, so refused requests spend budget too: a stream of bad tokens spends its IP's
+  Allowance. The client IP comes from Forwarded Headers, believed only from loopback and the
+  configured `ForwardedHeaders:KnownProxies` / `KnownNetworks` (both empty until the first Azure
+  deployment; KI-012). The health probes are never limited.
+- **Health probes.** `/health/live` (no database call) and `/health/ready` (checks Postgres):
+  anonymous, unlimited, status only.
+
+*Trade-offs.* Per-instance limits multiply with the instance count (no Redis before v1.0). Roles span
+the whole installation: simple, but anyone who is an Editor anywhere is an Editor everywhere until
+per-Project roles (after v1.0). Authorization lives in two places, policies and services, so a new
+data-dependent rule must go in the service.
 
 ### Validation and sanitization
 
@@ -242,8 +347,8 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 
 ### Persistence (`Infrastructure/Persistence`)
 
-- **Repositories without interfaces:** `ProjectRepository` and `FlagDefinitionRepository` over
-  EF Core + Npgsql. Only parameterized queries are allowed. They hold the rules every caller
+- **Repositories without interfaces:** `ProjectRepository`, `FlagDefinitionRepository`,
+  `AuditRepository` and `SdkKeyRepository` over EF Core + Npgsql. Only parameterized queries are allowed. They hold the rules every caller
   needs:
   - reads skip Archived Flags, so a single archived Flag is a 404; `KeyExistsAsync` doesn't,
     so archived Keys stay taken. The `…ForUpdate` loads of one Flag don't either: the Flag's
@@ -259,7 +364,8 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
   an Environment created at the same moment could each miss the other's row and leave a pair
   with no config, or a config update could start using a Variation a concurrent definition
   update removes.
-- **Schema:** `projects`, `environments`, `flag_definitions`, `environment_configs`. Unique
+- **Schema:** `projects`, `environments`, `flag_definitions`, `environment_configs`, plus
+  `audit_entries` (append-only, by trigger) and `sdk_keys` (unique index on the key hash). Unique
   indexes on the Project key, (Project, Environment key), (Project, Flag Key) and
   (Flag, Environment). The Flag Key index is plain, not partial, so it includes archived rows.
   Enums are strings; tags, Variations and the rollout are `jsonb`.
@@ -376,13 +482,21 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 | Prompt injection | `IPromptSanitizer` + an inert-data system prompt + output validation |
 | Error leakage | ProblemDetails with no stack traces or .NET type names |
 | Personal data in logs | User ID logged only as a SHA-256 fingerprint |
+| Anonymous use | JWT on management routes, SDK Key on evaluate, fallback policy; only the health probes are anonymous |
+| Privilege misuse | Role policies per action; the production rules in the services (ADR-0012) |
+| A key used outside its Environment | SDK Key scope check (403) |
+| Leaked SDK Key | `bnd_` prefix for secret scanning; hash-only storage; revoke takes effect on the next request |
+| Unrecorded changes (insiders) | Append-only audit log in the same transaction as each change |
+| Floods, brute force, runaway AI cost | Token-bucket rate limits per person, key or IP; Health Analysis burst of 3 |
 
-| Deferred | Phase | Why |
+| Deferred | When | Why |
 |---|---|---|
-| Authentication / authorization | 3 | Needs a deployment identity model |
-| Rate limiting | 3 | Meaningful limits need caller identity |
-| Audit logging | 3–4 | Needs identity |
-| Network hardening (Key Vault, App Insights) | 8 | Production deployment work |
+| Per-Project roles | After v1.0 | Roles span the installation today (ADR-0011) |
+| SDK Key expiry, key-age warnings | After v1.0 / Phase 8 | Rotation is manual (create, deploy, revoke) |
+| Distributed rate limits | After v1.0 | Per instance until Redis is justified |
+| Audit retention and purge | When a retention policy is set | Kept until purged by hand; names and IDs are personal data |
+| Trusted proxies | First Azure deployment | KI-012 |
+| Network hardening (Key Vault, App Insights) | Phase 8 | Production deployment work |
 
 ---
 
@@ -455,10 +569,6 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 These aren't built yet. Phases are tracked in `Docs/roadmap.md`, and the reasons are in the
 ADRs.
 
-- **Security planes (Phase 3).** JWTs from any OIDC provider for people (Entra ID by
-  default); per-Environment Server Keys and Client Keys for applications; `IsProduction`
-  drives permissions; rate limits partitioned by identity or key; an audit log written in the
-  same transaction (ADR-0007, ADR-0008).
 - **Targeting (Phase 4).** Attribute rules (`in`, `notIn`, `startsWith`, `endsWith`,
   `contains`, `greaterThan`, `lessThan`; clauses ANDed, rules ORed), user ID lists and
   weighted splits, all as Ruleset data evaluated by the shared engine.

@@ -9,13 +9,24 @@
 
 ## Status
 
-**Phase 2 — Model Reset & Shared Evaluation Engine is complete.** Phases 0, 1, 1.5 and 2 are
-done; **Phase 3 — Two Security Planes** is in progress, specified in #122 (sub-issues #123–#128): #123
-(JWT login, `/health/live` and `/health/ready`), #124 (role policies per action and the production rule
-in `FlagConfigService`), #125 (audit log), #126 (SDK Keys on the evaluate route, CORS) and #127 (rate
-limits, Forwarded Headers) are done. No endpoint is anonymous except the two health probes, and every
-endpoint but those two is rate limited. The roadmap was
+**Phase 3 — Two Security Planes is complete** (spec #122, sub-issues #123–#128, plus #140, #141,
+#145 and #148). Phases 0, 1, 1.5, 2 and 3 are done; **Phase 4 — Targeting** is next. The roadmap was
 re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
+
+Phase 3 delivered (details: `Docs/architecture.md`, "Security planes"; threat model:
+`Docs/Security/adr-input-security-model-v1.1.md`):
+
+- **People** log in with a JWT from any OIDC provider (ADR-0008) and act by role, Viewer, Editor or
+  Admin, in every Project (ADR-0011). Only an Admin changes a config in an Environment marked as
+  production, or a Variation value such a config uses; the services check both (ADR-0012).
+- **Applications** evaluate with an SDK Key (Server or Client) for one Environment: hashed, two active
+  per kind for rotation, revocable, `lastUsedAt`. Evaluate is the only route with CORS.
+- **Audit log:** one append-only entry per management change, in the same transaction; Admins read it
+  at `GET /api/v1/audit`.
+- **Rate limits:** a token-bucket Allowance per person, per key, or per client IP; 429 with
+  `Retry-After`.
+- No endpoint is anonymous except `/health/live` and `/health/ready`, which are also never rate
+  limited. 401, 403 and 429 are ProblemDetails, declared on every operation in OpenAPI.
 
 Phase 2 (spec #84, sub-issues #85–#96) delivered:
 
@@ -52,11 +63,9 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Next tasks
 
-1. **Build Phase 3 — Two Security Planes** (spec #122, ADR-0007, ADR-0008, ADR-0011, ADR-0012):
-   #128, the docs sweep, is left (#123 to #127 are done). #117, #121 (the Archived-Flag rule in one place), #130 (one
-   error-handling pipeline), #131 (OpenAPI snapshot test), #140 (auth's 401/403 as ProblemDetails)
-   and #141 (the bearer scheme in OpenAPI, for Scalar) are done.
-   Phase 3 changes the OpenAPI document: update the snapshot on purpose (`.claude/rules/testing.md`).
+1. **Spec Phase 4 — Targeting** (`Docs/roadmap.md`): attribute rules, user ID lists and weighted
+   splits as Ruleset data. #118, its prerequisite, is done. The targeting guardrail below holds until
+   the spec is approved.
 2. Small follow-ups left by Phase 2 (each worth a ticket):
    - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
      `/domain-modeling`;
@@ -115,8 +124,12 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Guardrails — not now
 
-- No per-Project roles, SDK Key expiry or distributed rate limits (after v1.0; #122 "Out of scope")
+- No per-Project roles, per-Environment allowed origins, SDK Key expiry or distributed rate limits
+  (after v1.0; #122 "Out of scope")
 - No header-based or otherwise fake dev auth: Development uses `dotnet user-jwts` (#122)
+- No anonymous endpoint besides the two health probes (`AnonymousEndpointTests`), and no JWT on the
+  evaluate route: the two security planes never share a route (ADR-0007)
+- No auditing of evaluations or Health Analysis; no audit purge endpoint (retention: threat model)
 - No targeting rules (Phase 4) until a targeting spec is approved
 - No SDK, Ruleset or OFREP endpoints (Phase 5)
 - No caching beyond the in-memory Ruleset planned for Phase 5; no Redis before v1.0

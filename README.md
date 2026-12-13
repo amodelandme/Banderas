@@ -183,7 +183,18 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 | **AI response contract validation** | `AiFlagAnalyzer` validates model output before returning — full flag coverage, allowed status values, non-empty summary |
 | **Archived state terminal enforcement** | Every definition and config change to an archived Flag is rejected with 409 |
 
-### ✅ Recently Completed (Phase 2)
+### ✅ Recently Completed (Phase 3 — Two Security Planes)
+
+| Feature | Details |
+|---------|---------|
+| **People sign in** | JWTs from any OIDC provider (Entra ID by default); roles Viewer, Editor, Admin apply in every Project |
+| **Production is Admin-only** | Only an Admin changes a config in an Environment marked as production, or a Variation value it uses |
+| **SDK Keys for apps** | Server and Client Keys per Environment: shown once, stored hashed, two active per kind for rotation, revocable |
+| **Audit log** | One append-only entry per management change, in the same transaction; Admins read `GET /api/v1/audit` |
+| **Rate limits** | A token-bucket Allowance per person, per key or per client IP; `429` with `Retry-After` |
+| **Closed by default** | No anonymous endpoint except `/health/live` and `/health/ready`; `401`/`403`/`429` documented in OpenAPI |
+
+### ✅ Phase 2
 
 | Feature | Details |
 |---------|---------|
@@ -197,10 +208,10 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 
 | Phase | Feature |
 |-------|---------|
-| **3** | OIDC/Entra ID auth for people, per-environment SDK keys for apps, audit log |
 | **4** | Targeting rules, user targeting, weighted splits |
 | **5** | OpenFeature .NET provider with local evaluation; OFREP endpoints for browser and mobile |
 | **6** | Flag-debt AI and a Roslyn cleanup CLI |
+| **7** | v1.0 on Azure: `azd` + Bicep, CD, load test, public image |
 
 ---
 
@@ -229,6 +240,15 @@ listens on 5227, which [`Requests/smoke-test.http`](Requests/smoke-test.http) ta
 > `Azure__KeyVaultUri=""` override disables the development Key Vault setting for
 > local runs that are not authenticated to Azure.
 
+Management routes need a person's JWT. In Development, make one locally (the signing key stays in
+your user secrets) and send it as `Authorization: Bearer <token>`:
+
+```bash
+dotnet user-jwts create --project Banderas.Api --role Admin --claim name="Your Name"
+```
+
+The evaluate route takes an SDK Key instead: create one with `POST …/environments/{environment}/keys`.
+
 ### Dev Container (Recommended)
 
 The repo ships with a fully configured devcontainer including .NET 10, Claude Code, GitHub CLI, and Docker-outside-of-Docker:
@@ -247,7 +267,16 @@ The repo ships with a fully configured devcontainer including .NET 10, Claude Co
 
 All responses use `application/json`. All errors use `application/problem+json` (RFC 9457).
 
-Every route is under `/api/v1/projects/{project}`. Keys in routes are lowercase; an unknown Project, Environment or Flag gives `404`. A fresh install has a `default` Project with `development`, `staging` and `production` Environments.
+Every route is under `/api/v1/projects`, except `GET /api/v1/audit` and the health probes. Keys in routes are lowercase; an unknown Project, Environment or Flag gives `404`. A fresh install has a `default` Project with `development`, `staging` and `production` Environments.
+
+**Two credentials, chosen by route** (ADR-0007):
+
+| Caller | Sends | Routes | Allowed by |
+|--------|-------|--------|------------|
+| A person | `Authorization: Bearer <JWT>` | Every management route | Role: Viewer reads; Editor creates and edits Flags, changes non-production configs, runs Health Analysis; Admin does everything, including production configs, archiving, SDK Keys and the audit log |
+| An application | `Authorization: Bearer bnd_srv_…` or `bnd_cli_…` | Evaluate only | The key's Project and Environment must be the route's |
+
+`/health/live` and `/health/ready` are the only anonymous routes.
 
 ### Projects and Environments
 
@@ -270,6 +299,15 @@ Every route is under `/api/v1/projects/{project}`. Keys in routes are lowercase;
 | `DELETE` | `/api/v1/projects/{project}/flags/{key}` | Archive a Flag (terminal; the Key stays taken) |
 | `GET` | `/api/v1/projects/{project}/flags/{key}/environments/{environment}` | Get one Environment's config |
 | `PUT` | `/api/v1/projects/{project}/flags/{key}/environments/{environment}` | Replace one Environment's config |
+
+### SDK Keys and the audit log (Admin)
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| `POST` | `/api/v1/projects/{project}/environments/{environment}/keys` | Create a Server or Client Key (`{ "kind": "Server", "label": "…" }`); the key is in this response only |
+| `GET` | `/api/v1/projects/{project}/environments/{environment}/keys` | List keys: hint, kind, label, created, last used, revoked |
+| `DELETE` | `/api/v1/projects/{project}/environments/{environment}/keys/{id}` | Revoke a key (effective on the next request) |
+| `GET` | `/api/v1/audit` | Audit entries, newest first; filters `project`, `environment`, `target`, `actor`, `from`, `to`; paging `limit`, `before` |
 
 **Create a Flag** (the first Variation is the safe default)
 ```json
@@ -304,6 +342,7 @@ Other rollouts: `{ "type": "everyone", "variation": "on" }` and `{ "type": "role
 
 ```json
 POST /api/v1/projects/default/environments/production/flags/checkout.new-header/evaluate
+Authorization: Bearer bnd_srv_…
 {
   "userId": "user-123",
   "roles": ["beta-tester"]
@@ -351,6 +390,9 @@ All errors return RFC 9457 `ProblemDetails` with `Content-Type: application/prob
 | Change to an archived Flag, Variation still in use, or concurrent edit | `409` | `FlagDomainException`, `VariationInUseException`, `FlagConcurrencyException` |
 | Validation failure | `400` | `BanderasValidationException` |
 | Invalid route parameter | `400` | `RouteParameterGuard` rejection |
+| Missing or invalid credential (JWT, or SDK Key on evaluate) | `401` | Authorization, with `WWW-Authenticate` |
+| Role doesn't allow the action, production rule, or SDK Key for another Environment | `403` | Authorization, `ForbiddenException` |
+| Over a rate limit | `429` | Rate limiter, with `Retry-After` |
 | AI analysis unavailable | `503` | `AiAnalysisUnavailableException` |
 | Unexpected server error | `500` | Generic ProblemDetails |
 
@@ -490,7 +532,7 @@ Phase 0  ✅  Foundation — domain, strategies, persistence, API
 Phase 1  ✅  MVP Completion — validation, CI, error handling, tests, telemetry
 Phase 1.5 ✅  Azure Foundation + AI — Key Vault, App Insights, AI analysis endpoint
 Phase 2  ✅  Model Reset & Shared Engine — projects, flag Key, aggregate split, Banderas.Evaluation
-Phase 3      Two Security Planes — OIDC/Entra for people, SDK keys for apps, rate limits, audit
+Phase 3  ✅  Two Security Planes — OIDC/Entra for people, SDK keys for apps, rate limits, audit
 Phase 4      Targeting — attribute rules, user targeting, weighted splits
 Phase 5  ⭐  Delivery to Apps — OpenFeature provider, Ruleset sync, OFREP, NuGet
 Phase 6      Insight & AI — evaluation debugging, flag-debt AI, Roslyn cleanup CLI
@@ -534,6 +576,16 @@ Phase 8      Admin UI
 - [x] Contract tests for API responses — JSON wire shape pinned for all 4 success types and all error shapes
 - [x] Model reset and shared evaluation engine — Projects, Environments, immutable Flag Key, `Banderas.Evaluation`, `/api/v1` (#84)
 - [x] Restructure to hybrid vertical slices with architecture tests (ADR-0010)
+
+### Phase 3 Definition of Done
+
+- [x] JWT login for people through any OIDC provider; roles Viewer, Editor, Admin (#123)
+- [x] Role policies per action; production configs and the Variation values they use are Admin-only (#124, #148)
+- [x] Audit log of management actions, in the same transaction (#125)
+- [x] SDK Keys per Environment on the evaluate route; CORS on evaluate only (#126)
+- [x] Rate limits per person, key and client IP (#127)
+- [x] `401`, `403` and `429` as ProblemDetails, declared in OpenAPI (#140, #145)
+- [x] No endpoint anonymous except `/health/live` and `/health/ready`
 
 ---
 

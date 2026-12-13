@@ -36,11 +36,17 @@ specification {
 model {
   // Actors
   sdkClient = person 'Application' {
-    description 'Backend, browser or mobile app that evaluates Flags over HTTP. Serves its own Default Value on Reason Error. From Phase 5 it evaluates locally with the same engine.'
+    description 'Backend, browser or mobile app that evaluates Flags over HTTP with an SDK Key for one Environment (Server Key or Client Key). Serves its own Default Value on Reason Error. From Phase 5 it evaluates locally with the same engine.'
   }
 
   operator = person 'Platform Operator' {
-    description 'Engineer who manages Projects, Environments and Flags, configures rollouts per Environment, and runs AI Health Analysis via the REST API'
+    description 'Person who manages Projects, Environments, Flags and SDK Keys, configures rollouts per Environment, runs AI Health Analysis and reads the audit log via the REST API. Signs in with a JWT; may do what their role (Viewer, Editor, Admin) allows, in every Project.'
+  }
+
+  // Identity
+  identityProvider = externalSystem 'Identity provider (OIDC)' {
+    description 'Any OIDC provider (ADR-0008); Microsoft Entra ID by default. Issues people JWTs carrying a role claim (Admin, Editor, Viewer) and a user ID. Roles are managed here, not in Banderas.'
+    technology 'OpenID Connect — Entra ID by default'
   }
 
   // External Azure services
@@ -74,41 +80,56 @@ model {
 
     // ── Banderas.Api: feature folders + plumbing (ADR-0010) ──────────────────
     api = container 'Banderas.Api' {
-      description 'ASP.NET Core 10 Web API, organised by feature folder (hybrid vertical slices, ADR-0010). Every route under /api/v1/projects. Architecture tests keep features independent and BanderasDbContext inside Infrastructure/Persistence.'
+      description 'ASP.NET Core 10 Web API, organised by feature folder (hybrid vertical slices, ADR-0010). Every route under /api/v1/projects, except GET /api/v1/audit and the anonymous health probes. Two security planes (ADR-0007): people with JWTs, applications with SDK Keys. Architecture tests keep features independent and BanderasDbContext inside Infrastructure/Persistence.'
       technology 'ASP.NET Core 10 — Controllers'
 
       http = component 'Infrastructure/Http' {
-        description 'Exception handling: UseExceptionHandler with IExceptionHandlers (RFC 9457 ProblemDetails via ProblemResponses: BanderasException → its status code, AiAnalysisUnavailable → 503 from Health Analysis, anything else → 500 fallback), RouteParameterGuard (project, environment and Flag key patterns), OpenAPI transformers (enums as strings, Rollout oneOf schema).'
+        description 'Exception handling: UseExceptionHandler with IExceptionHandlers (RFC 9457 ProblemDetails via ProblemResponses: BanderasException → its status code, ForbiddenException → 403, AiAnalysisUnavailable → 503 from Health Analysis, anything else → 500 fallback), Forwarded Headers from known proxies only, CORS (any origin, evaluate only), RateLimits (one partitioned token-bucket limiter: an Allowance per person, SDK Key or client IP; 429 with Retry-After), health probes /health/live and /health/ready, RouteParameterGuard, OpenAPI transformers (enums as strings, bearer schemes, 401/403/429 on every operation).'
         technology 'ASP.NET Core middleware'
       }
 
+      auth = component 'Infrastructure/Auth' {
+        description 'JwtBearer for people (Authentication:Authority, Audience, RoleClaim, UserIdClaim); the SdkKey scheme for applications (lookup by SHA-256, no cache; lastUsedAt at most once a minute); named policies AtLeastViewer, AtLeastEditor, Admin and SdkKey (with the key scope check, 403); a fallback policy that requires authentication everywhere; ProblemAuthorizationResultHandler (401/403 as ProblemDetails); RouteAuthenticationMiddleware (runs the route scheme before the rate limiter); the Caller model binder (ADR-0012).'
+        technology 'ASP.NET Core authentication + authorization'
+      }
+
       projects = component 'Features/Projects' {
-        description 'ProjectsController + ProjectService. Create, list and get Projects; create and list Environments. Creating an Environment adds an off config for every non-archived Flag, under the Project lock.'
+        description 'ProjectsController + ProjectService. Create (Admin), list and get Projects; create (Admin) and list Environments. Creating an Environment adds an off config for every non-archived Flag, under the Project lock. Each change writes an audit entry.'
         technology 'Controller + concrete service'
       }
 
       flags = component 'Features/Flags' {
-        description 'FlagsController + FlagService (create, list, get, update, archive flag definitions) + FlagConfigService (get and set one Environment config). Validators with FlagMetadataRules, VariationMenuRules and RolloutRules; rollouts validated with the engine, never sanitized.'
+        description 'FlagsController + FlagService (create, list, get, update, archive flag definitions) + FlagConfigService (get and set one Environment config). Editors create and edit; Admins archive. Production rules in the services (ADR-0012): only an Admin changes a config in a production Environment, or a Variation value such a config uses (ForbiddenException → 403). Rollouts validated with the engine, never sanitized. Each change writes an audit entry.'
         technology 'Controller + concrete services'
       }
 
       remoteEvaluation = component 'Features/RemoteEvaluation' {
-        description 'FlagEvaluationController + FlagEvaluationService. Rejects (400) a user ID or role that cleaning would change, builds a Ruleset for one Flag in one Environment, calls the engine, logs a hashed user ID and tracks flag.evaluated.v1 through ITelemetryService. FlagNotFound → 404 with errorCode.'
+        description 'FlagEvaluationController + FlagEvaluationService. SDK Key only (policy SdkKey), the only route with CORS. Rejects (400) a user ID or role that cleaning would change, builds a Ruleset for one Flag in one Environment, calls the engine, logs a hashed user ID and tracks flag.evaluated.v1 through ITelemetryService. FlagNotFound → 404 with errorCode.'
         technology 'Controller + concrete service'
       }
 
       healthAnalysis = component 'Features/HealthAnalysis' {
-        description 'FlagHealthController + FlagHealthService + FlagHealthInputBuilder. Sends each Flag definition with its config in every Environment, every operator-written field through IPromptSanitizer, to IAiFlagAnalyzer. AiFlagAnalyzer (Semantic Kernel) validates the output; UnavailableAiFlagAnalyzer gives 503 when no endpoint is configured.'
+        description 'FlagHealthController + FlagHealthService + FlagHealthInputBuilder. Editor or Admin; its own rate-limit category (burst of 3, then one per 6 minutes per person). Sends each Flag definition with its config in every Environment, every operator-written field through IPromptSanitizer, to IAiFlagAnalyzer. AiFlagAnalyzer (Semantic Kernel) validates the output; UnavailableAiFlagAnalyzer gives 503 when no endpoint is configured.'
         technology 'Controller + service + Semantic Kernel'
       }
 
+      sdkKeys = component 'Features/SdkKeys' {
+        description 'SdkKeysController + SdkKeyService (Admin). Create (the full key in the 201 only, Cache-Control: no-store), list (hint, kind, label, times) and revoke SDK Keys of one Environment; at most two active keys of each kind (409), under the Project lock. Audited without the key.'
+        technology 'Controller + concrete service'
+      }
+
+      audit = component 'Features/Audit' {
+        description 'AuditController + AuditService (Admin). GET /api/v1/audit: newest first, keyset paging, filters by Project, Environment, target, actor and time. Read only: entries are written by the features that make the changes.'
+        technology 'Controller + concrete service'
+      }
+
       shared = component 'Shared' {
-        description 'Code two or more features use: InputSanitizer (trims, strips control characters) and VariationResponse.'
+        description 'Code two or more features use: InputSanitizer (trims, strips control characters), VariationResponse, EnvironmentConfigRules (the one configure operation), EngineVariationReader, Caller (who is acting; Caller.System for seeding) and AuditTrail + AuditChanges (one audit entry per change, saved with it).'
         technology 'C#'
       }
 
       persistence = component 'Infrastructure/Persistence' {
-        description 'BanderasDbContext, ProjectRepository and FlagDefinitionRepository (concrete; reads skip Archived Flags; GetRequired… find-or-throw; InProjectLockAsync = FOR NO KEY UPDATE on the Project row), migrations, DefaultProjectSeeding (UseSeeding) and DatabaseSeeder (Development demo Flags).'
+        description 'BanderasDbContext, ProjectRepository, FlagDefinitionRepository, AuditRepository and SdkKeyRepository (concrete; reads skip Archived Flags; GetRequired… find-or-throw; InProjectLockAsync = FOR NO KEY UPDATE on the Project row), migrations, DefaultProjectSeeding (UseSeeding) and DatabaseSeeder (Development demo Flags).'
         technology 'EF Core 10 + Npgsql'
       }
     }
@@ -124,12 +145,22 @@ model {
       }
 
       environment = component 'Environment' {
-        description 'Belongs to a Project. Immutable key unique in the Project, display name, IsProduction marker (stored only until Phase 3). Seeded: development, staging, production.'
+        description 'Belongs to a Project. Immutable key unique in the Project, display name, IsProduction marker (only an Admin changes its configs, ADR-0012). Seeded: development, staging, production.'
         technology 'C# entity'
       }
 
       flagDefinition = component 'FlagDefinition' {
         description 'Aggregate root (ADR-0001). Immutable Flag Key, renameable Flag Name, description, tags, ordered Variation menu (the first is the Off Variation of every new config), server-generated salt, terminal archive. Mutations: UpdateDefinition, Configure, AddDefaultConfig, Archive. Rejects removing a Variation a config uses and a kind change while on.'
+        technology 'C# entity'
+      }
+
+      sdkKey = component 'SdkKey' {
+        description 'An application credential for one Environment (ADR-0007): kind (Server or Client), optional label, SHA-256 hash and 4-character hint (never the key), createdAt, lastUsedAt, revokedAt. Two active per kind.'
+        technology 'C# entity'
+      }
+
+      auditEntry = component 'AuditEntry' {
+        description 'One management change: occurredAt, actor ID and name at the time, a noun.verb action, Project, Environment, target and changed fields before and after. Append-only; never a secret.'
         technology 'C# entity'
       }
 
@@ -161,7 +192,7 @@ model {
     }
 
     db = database 'PostgreSQL' {
-      description 'Tables projects, environments, flag_definitions, environment_configs. Plain unique index on (Project, Flag Key), so archived Keys stay taken. Tags, Variations and rollouts as jsonb.'
+      description 'Tables projects, environments, flag_definitions, environment_configs, sdk_keys (unique index on the key hash) and audit_entries (a trigger refuses UPDATE and DELETE). Plain unique index on (Project, Flag Key), so archived Keys stay taken. Tags, Variations and rollouts as jsonb.'
       technology 'PostgreSQL 16'
     }
 
@@ -174,7 +205,7 @@ model {
       technology 'In-process method call'
     }
 
-    api -> db 'Reads and writes Projects, Environments, Flags and configs' {
+    api -> db 'Reads and writes Projects, Environments, Flags, configs, SDK Keys and audit entries' {
       technology 'EF Core + Npgsql'
     }
 
@@ -190,6 +221,40 @@ model {
     }
     api.http -> api.healthAnalysis 'Routes …/health-analysis requests' {
       technology 'ASP.NET Core routing'
+    }
+    api.http -> api.sdkKeys 'Routes …/keys requests' {
+      technology 'ASP.NET Core routing'
+    }
+    api.http -> api.audit 'Routes /api/v1/audit requests' {
+      technology 'ASP.NET Core routing'
+    }
+    api.http -> api.auth 'Authenticates (JWT or SdkKey, by route) before the rate limiter; authorizes after' {
+      technology 'ASP.NET Core middleware'
+    }
+    api.auth -> api.persistence 'FindActiveByHashAsync; TryRecordUseAsync (lastUsedAt)' {
+      technology 'SdkKeyRepository'
+    }
+
+    api.projects -> api.shared 'Adds an audit entry per change' {
+      technology 'AuditTrail'
+    }
+    api.flags -> api.shared 'Configures through one operation; adds an audit entry per change' {
+      technology 'EnvironmentConfigRules, AuditTrail'
+    }
+    api.sdkKeys -> api.shared 'Cleans the label; adds an audit entry per change' {
+      technology 'InputSanitizer, AuditTrail'
+    }
+    api.sdkKeys -> api.persistence 'InProjectLockAsync, CountActiveAsync, AddAsync, GetForEnvironmentAsync, GetRequiredForUpdateAsync' {
+      technology 'SdkKeyRepository, ProjectRepository'
+    }
+    api.audit -> api.persistence 'FindAsync: one page of entries' {
+      technology 'AuditRepository'
+    }
+    api.sdkKeys -> domain.sdkKey 'SdkKey.Issue, Revoke' {
+      technology 'In-process method call'
+    }
+    api.shared -> domain.auditEntry 'new AuditEntry(caller, action, …)' {
+      technology 'In-process method call'
     }
 
     api.projects -> api.shared 'Cleans keys and names' {
@@ -234,6 +299,9 @@ model {
     domain.project -> domain.flagDefinition 'Has' {
       technology '1:n'
     }
+    domain.sdkKey -> domain.environment 'Grants evaluation in' {
+      technology 'n:1'
+    }
     domain.flagDefinition -> domain.environmentConfig 'Owns one per Environment' {
       technology '1:n'
     }
@@ -270,6 +338,22 @@ model {
     technology 'HTTPS — REST JSON'
   }
 
+  operator -> banderas.api.sdkKeys 'Creates, lists and revokes SDK Keys (Admin)' {
+    technology 'HTTPS — REST JSON'
+  }
+
+  operator -> banderas.api.audit 'Reads the audit log (Admin)' {
+    technology 'HTTPS — REST JSON'
+  }
+
+  operator -> identityProvider 'Signs in; receives a JWT with a role' {
+    technology 'OpenID Connect'
+  }
+
+  banderas.api.auth -> identityProvider 'Fetches signing keys (OIDC discovery) to validate JWTs' {
+    technology 'HTTPS — JWKS'
+  }
+
   banderas.api -> azureKeyVault 'Reads secrets at startup via DefaultAzureCredential' {
     technology 'Azure SDK'
   }
@@ -300,12 +384,13 @@ views {
     include azureKeyVault
     include azureAppInsights
     include azureOpenAI
+    include identityProvider
 
     style sdkClient, operator {
       color amber
     }
 
-    style azureKeyVault, azureAppInsights, azureOpenAI {
+    style azureKeyVault, azureAppInsights, azureOpenAI, identityProvider {
       color muted
     }
   }
@@ -320,19 +405,20 @@ views {
     include banderas.db
     include azureOpenAI
     include azureAppInsights
+    include identityProvider
 
     style banderas.domain, banderas.engine {
       color secondary
     }
 
-    style azureOpenAI, azureAppInsights {
+    style azureOpenAI, azureAppInsights, identityProvider {
       color muted
     }
   }
 
   view model of banderas.domain {
     title 'Banderas.Domain — Entities'
-    description 'Project, Environment, FlagDefinition and its per-Environment EnvironmentConfig (ADR-0001, ADR-0002)'
+    description 'Project, Environment, FlagDefinition and its per-Environment EnvironmentConfig (ADR-0001, ADR-0002), SdkKey and AuditEntry'
 
     include *
   }
@@ -355,13 +441,17 @@ views {
     title 'Banderas — Evaluation Request Flow'
     description 'POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate'
 
-    sdkClient -> banderas.api.remoteEvaluation '1. POST …/evaluate { userId, roles }'
-    banderas.api.remoteEvaluation -> banderas.api.shared '2. Reject (400) values Clean() would change'
-    banderas.api.remoteEvaluation -> banderas.api.persistence '3. Project + Environment (404), non-archived Flag with configs'
-    banderas.api.persistence -> banderas.db '4. SELECT flag_definitions + environment_configs'
-    banderas.api.remoteEvaluation -> banderas.engine.evaluator '5. Evaluate(Ruleset{this Flag, this Environment}, key, context)'
-    banderas.engine.evaluator -> banderas.engine.rollout '6. Parse the rollout against the menu'
-    banderas.engine.evaluator -> banderas.engine.bucketing '7. Percentage: GetBucket(key, salt, userId)'
-    banderas.api.remoteEvaluation -> azureAppInsights '8. flag.evaluated.v1 (Reason, Variation, error code)'
+    sdkClient -> banderas.api.http '1. POST …/evaluate { userId, roles }, Authorization: Bearer bnd_…'
+    banderas.api.http -> banderas.api.auth '2. SdkKey scheme: no, unknown or revoked key → 401'
+    banderas.api.auth -> banderas.api.persistence '3. sdk_keys by SHA-256 (no cache)'
+    banderas.api.http -> banderas.api.auth '4. Rate limit by key (429), then scope: key for another Project or Environment → 403'
+    banderas.api.http -> banderas.api.remoteEvaluation '5. Route to the evaluate action'
+    banderas.api.remoteEvaluation -> banderas.api.shared '6. Reject (400) values Clean() would change'
+    banderas.api.remoteEvaluation -> banderas.api.persistence '7. Project + Environment (404), non-archived Flag with configs'
+    banderas.api.persistence -> banderas.db '8. SELECT flag_definitions + environment_configs'
+    banderas.api.remoteEvaluation -> banderas.engine.evaluator '9. Evaluate(Ruleset{this Flag, this Environment}, key, context)'
+    banderas.engine.evaluator -> banderas.engine.rollout '10. Parse the rollout against the menu'
+    banderas.engine.evaluator -> banderas.engine.bucketing '11. Percentage: GetBucket(key, salt, userId)'
+    banderas.api.remoteEvaluation -> azureAppInsights '12. flag.evaluated.v1 (Reason, Variation, error code)'
   }
 }
