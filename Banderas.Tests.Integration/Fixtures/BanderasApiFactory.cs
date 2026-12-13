@@ -79,7 +79,17 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
         builder.ConfigureAppConfiguration(config =>
         {
             config.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["Azure:KeyVaultUri"] = "" }
+                new Dictionary<string, string?>
+                {
+                    ["Azure:KeyVaultUri"] = "",
+                    // Every test shares this host, one test user and (with no remote address) one client IP:
+                    // budgets no test run reaches. RateLimitTests starts hosts with small ones.
+                    ["RateLimits:Management:TokenLimit"] = "1000000",
+                    ["RateLimits:HealthAnalysis:TokenLimit"] = "1000000",
+                    ["RateLimits:ServerKey:TokenLimit"] = "1000000",
+                    ["RateLimits:ClientKey:TokenLimit"] = "1000000",
+                    ["RateLimits:NoCredential:TokenLimit"] = "1000000",
+                }
             );
         });
 
