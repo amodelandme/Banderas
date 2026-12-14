@@ -44,6 +44,10 @@ public sealed class KeyPatternAnchorTests
         FlagSalt.IsValid(FlagSalt.Generate()).ShouldBeTrue();
     }
 
+    [Fact]
+    public void FlagSaltPattern_MatchesItsLength() =>
+        FlagSalt.Pattern.ShouldContain($"{{{FlagSalt.Length}}}", Case.Sensitive);
+
     [Theory]
     [InlineData(Variation.KeyPattern)]
     [InlineData(FlagKey.Pattern)]

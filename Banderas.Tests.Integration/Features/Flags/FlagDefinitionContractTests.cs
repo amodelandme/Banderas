@@ -249,7 +249,7 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         flag.GetProperty("name").GetString().ShouldBe("Contract Flag");
         flag.GetProperty("description").GetString().ShouldBe("Pins the shape.");
         flag.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ShouldBe(["contract"]);
-        flag.GetProperty("salt").GetString()!.ShouldMatch("^[0-9a-f]{32}$");
+        flag.GetProperty("salt").GetString()!.ShouldMatch(@"^[0-9a-f]{32}\z");
         flag.GetProperty("createdAt").TryGetDateTime(out _).ShouldBeTrue();
         flag.GetProperty("updatedAt").TryGetDateTime(out _).ShouldBeTrue();
 
