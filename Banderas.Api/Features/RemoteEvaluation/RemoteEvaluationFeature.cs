@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.AspNetCore.OpenApi;
 
 namespace Banderas.Api.Features.RemoteEvaluation;
 
@@ -6,7 +7,8 @@ public static class RemoteEvaluationFeature
 {
     /// <summary>
     /// Registers the Remote Evaluation feature: its validator, <see cref="FlagEvaluationService"/> and
-    /// telemetry. The <c>Testing</c> environment gets <see cref="NullTelemetryService"/>.
+    /// telemetry, and the <see cref="AttributesSchemaTransformer"/> of every OpenAPI document. The
+    /// <c>Testing</c> environment gets <see cref="NullTelemetryService"/>.
     /// </summary>
     public static IServiceCollection AddRemoteEvaluationFeature(
         this IServiceCollection services,
@@ -26,6 +28,10 @@ public static class RemoteEvaluationFeature
         {
             services.AddSingleton<ITelemetryService, ApplicationInsightsTelemetryService>();
         }
+
+        services.ConfigureAll<OpenApiOptions>(options =>
+            options.AddSchemaTransformer<AttributesSchemaTransformer>()
+        );
 
         return services;
     }

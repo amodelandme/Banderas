@@ -86,8 +86,13 @@ public sealed record EnvironmentConfigResponse(
 /// <item>
 /// <c>{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-42"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}</c>:
 /// the first Rule whose Conditions all hold serves its Variation; otherwise the Fallthrough's. Attributes
-/// <c>userId</c> (exact) and <c>roles</c> (ASCII case-insensitive); operators <c>in</c> and <c>notIn</c>. At
-/// most 50 Rules, 10 Conditions per Rule, 500 values per Condition, each value 1–256 characters.
+/// <c>userId</c> (exact), <c>roles</c> (ASCII case-insensitive, <c>in</c> and <c>notIn</c> only) or any name
+/// the evaluate request's <c>attributes</c> send (1–100 characters: a letter or <c>_</c>, then letters,
+/// digits, <c>_</c>, <c>.</c> or <c>-</c>). Operators <c>in</c> and <c>notIn</c> (strings, numbers or
+/// booleans, one type per list), <c>startsWith</c>, <c>endsWith</c> and <c>contains</c> (strings), and
+/// <c>greaterThan</c>, <c>greaterThanOrEqual</c>, <c>lessThan</c> and <c>lessThanOrEqual</c> (exactly one
+/// number). At most 50 Rules, 10 Conditions per Rule, 500 values per Condition, each string value 1–256
+/// characters.
 /// </item>
 /// <item><c>{"type":"everyone","variation":"on"}</c>: serves one Variation to everyone.</item>
 /// <item>

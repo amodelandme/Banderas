@@ -325,7 +325,7 @@ public sealed class RolloutParseTests
 
     [Theory]
     [InlineData(
-        """{"attribute":"userId","operator":"in","values":[5]}""",
+        """{"attribute":"userId","operator":"in","values":[[5]]}""",
         "rules[0].conditions[0].values[0]"
     )]
     [InlineData("""{"attribute":"userId","values":["a"]}""", "rules[0].conditions[0]")]
@@ -373,14 +373,14 @@ public sealed class RolloutParseTests
         "'rules[0].conditions[0]' must be a Condition, not null."
     )]
     [InlineData(
-        """{"conditions":[{"attribute":"country","operator":"in","values":["NL"]}],"serve":{"variation":"on"}}""",
+        """{"conditions":[{"attribute":"","operator":"in","values":["NL"]}],"serve":{"variation":"on"}}""",
         "rules[0].conditions[0].attribute",
-        "'rules[0].conditions[0].attribute' is 'country': it must be 'userId' or 'roles'."
+        "'rules[0].conditions[0].attribute' must name an Attribute."
     )]
     [InlineData(
-        """{"conditions":[{"attribute":"userId","operator":"startsWith","values":["u-"]}],"serve":{"variation":"on"}}""",
+        """{"conditions":[{"attribute":"userId","operator":"matches","values":["u-"]}],"serve":{"variation":"on"}}""",
         "rules[0].conditions[0].operator",
-        "'rules[0].conditions[0].operator' is 'startsWith': it must be 'in' or 'notIn'."
+        "'rules[0].conditions[0].operator' is 'matches': it must be one of 'in', 'notIn', 'startsWith', 'endsWith', 'contains', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual'."
     )]
     [InlineData(
         """{"conditions":[{"attribute":"userId","operator":"in","values":[]}],"serve":{"variation":"on"}}""",
@@ -395,7 +395,7 @@ public sealed class RolloutParseTests
     [InlineData(
         """{"conditions":[{"attribute":"roles","operator":"in","values":[null]}],"serve":{"variation":"on"}}""",
         "rules[0].conditions[0].values[0]",
-        "'rules[0].conditions[0].values[0]' must be a non-empty string."
+        "'rules[0].conditions[0].values[0]' must be a string, a number or a boolean, not null."
     )]
     [InlineData(
         """{"conditions":[{"attribute":"userId","operator":"in","values":["a"]}],"serve":{"variation":" "}}""",
@@ -438,7 +438,7 @@ public sealed class RolloutParseTests
     public void Parse_WhenSeveralRuleFieldsAreInvalid_ReportsEveryOne()
     {
         RolloutParseResult result = Rollout.Parse(
-            """{"type":"rules","rules":[{"conditions":[{"attribute":"x","operator":"y","values":[]}],"serve":{"variation":""}}],"fallthrough":{"variation":""}}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"","operator":"y","values":[]}],"serve":{"variation":""}}],"fallthrough":{"variation":""}}"""
         );
 
         result
@@ -736,6 +736,132 @@ public sealed class RolloutParseTests
 
         json.ShouldBe(
             """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["a"]}],"serve":{"split":[{"variation":"b","weight":50.5},{"variation":"a","weight":49.5}]}}],"fallthrough":{"variation":"off"}}"""
+        );
+    }
+
+    // ---------------------------------------------------------------- rules: Attributes and operators (#159)
+
+    [Theory]
+    [InlineData(
+        """{"attribute":"country","operator":"in","values":["NL",5]}""",
+        "rules[0].conditions[0].values",
+        "'rules[0].conditions[0].values' must all be of one type: strings, numbers or booleans."
+    )]
+    [InlineData(
+        """{"attribute":"email","operator":"endsWith","values":["@a.com",true]}""",
+        "rules[0].conditions[0].values[1]",
+        "'rules[0].conditions[0].values[1]' must be a string: 'endsWith' compares strings."
+    )]
+    [InlineData(
+        """{"attribute":"email","operator":"contains","values":[""]}""",
+        "rules[0].conditions[0].values[0]",
+        "'rules[0].conditions[0].values[0]' must be a non-empty string."
+    )]
+    [InlineData(
+        """{"attribute":"seats","operator":"greaterThan","values":[1,2]}""",
+        "rules[0].conditions[0].values",
+        "'rules[0].conditions[0].values' must hold exactly one number: 'greaterThan' compares with one value."
+    )]
+    [InlineData(
+        """{"attribute":"seats","operator":"lessThanOrEqual","values":["5"]}""",
+        "rules[0].conditions[0].values[0]",
+        "'rules[0].conditions[0].values[0]' must be a number: 'lessThanOrEqual' compares numbers."
+    )]
+    [InlineData(
+        """{"attribute":"roles","operator":"startsWith","values":["sta"]}""",
+        "rules[0].conditions[0].operator",
+        "'rules[0].conditions[0].operator' is 'startsWith': 'roles' allows only 'in' and 'notIn'."
+    )]
+    [InlineData(
+        """{"attribute":"roles","operator":"notIn","values":[1]}""",
+        "rules[0].conditions[0].values[0]",
+        "'rules[0].conditions[0].values[0]' must be a string: 'roles' are strings."
+    )]
+    public void Parse_WhenAConditionsValuesDontSuitItsOperator_ReportsItAtItsPath(
+        string condition,
+        string path,
+        string message
+    )
+    {
+        Rollout
+            .Parse(Rules(RuleWith(condition)))
+            .FieldErrors.ShouldBe([new RolloutError(path, message)]);
+    }
+
+    [Theory]
+    [InlineData(
+        """{"attribute":"seats","operator":"greaterThan","values":[]}""",
+        "rules[0].conditions[0].values",
+        "'rules[0].conditions[0].values' must hold at least one value."
+    )]
+    [InlineData(
+        """{"attribute":"seats","operator":"between","values":["a",1]}""",
+        "rules[0].conditions[0].operator",
+        "'rules[0].conditions[0].operator' is 'between': it must be one of 'in', 'notIn', 'startsWith', 'endsWith', 'contains', 'greaterThan', 'greaterThanOrEqual', 'lessThan', 'lessThanOrEqual'."
+    )]
+    public void Parse_WhenAConditionHasOneProblem_ReportsOnlyThat(
+        string condition,
+        string path,
+        string message
+    )
+    {
+        // An empty list isn't also "not exactly one number"; values of an unknown operator aren't type-checked.
+        Rollout
+            .Parse(Rules(RuleWith(condition)))
+            .FieldErrors.ShouldBe([new RolloutError(path, message)]);
+    }
+
+    [Theory]
+    [InlineData("""["a"]""")]
+    [InlineData("""{"a":1}""")]
+    [InlineData("1e30")]
+    public void Parse_WhenAValueIsntAStringNumberOrBoolean_ReportsItAtItsPath(string value)
+    {
+        RolloutError error = Rollout
+            .Parse(
+                Rules(RuleWith($$"""{"attribute":"seats","operator":"in","values":[{{value}}]}"""))
+            )
+            .FieldErrors.ShouldHaveSingleItem();
+
+        error.Path.ShouldBe("rules[0].conditions[0].values[0]");
+    }
+
+    [Fact]
+    public void Parse_WhenAConditionUsesEveryOperatorOnAnAttribute_ReturnsTheTypedValues()
+    {
+        Condition condition = Rollout
+            .Parse(
+                Rules(
+                    RuleWith("""{"attribute":"plan.tier","operator":"in","values":[true,false]}""")
+                )
+            )
+            .Rollout.ShouldBeOfType<RulesRollout>()
+            .Rules[0]
+            .Conditions[0];
+
+        condition.Attribute.ShouldBe("plan.tier");
+        condition.Values.ShouldBe([
+            AttributeValue.FromBoolean(true),
+            AttributeValue.FromBoolean(false),
+        ]);
+    }
+
+    [Fact]
+    public void ToJson_OfTypedValues_KeepsEachTypeAndTheNumbersAsWritten()
+    {
+        string json = Rollout
+            .Parse(
+                Rules(
+                    RuleWith("""{"attribute":"seats","operator":"in","values":[0.30,50,-1.5]}""")
+                        + ","
+                        + RuleWith("""{"attribute":"isBeta","operator":"notIn","values":[false]}""")
+                )
+            )
+            .Rollout.ShouldNotBeNull()
+            .ToJson();
+
+        json.ShouldBe(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"seats","operator":"in","values":[0.30,50,-1.5]}],"serve":{"variation":"on"}},{"conditions":[{"attribute":"isBeta","operator":"notIn","values":[false]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
     }
 

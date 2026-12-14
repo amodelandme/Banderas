@@ -109,18 +109,30 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
         ).ShouldBe((0m, 100m, 0.01m));
 
         JsonElement condition = schemas.GetProperty("RolloutCondition").GetProperty("properties");
-        condition
-            .GetProperty("attribute")
-            .GetProperty("enum")
-            .EnumerateArray()
-            .Select(e => e.GetString())
-            .ShouldBe(["userId", "roles"]);
+        condition.GetProperty("attribute").TryGetProperty("enum", out _).ShouldBeFalse();
         condition
             .GetProperty("operator")
             .GetProperty("enum")
             .EnumerateArray()
             .Select(e => e.GetString())
-            .ShouldBe(["in", "notIn"]);
+            .ShouldBe([
+                "in",
+                "notIn",
+                "startsWith",
+                "endsWith",
+                "contains",
+                "greaterThan",
+                "greaterThanOrEqual",
+                "lessThan",
+                "lessThanOrEqual",
+            ]);
+        condition
+            .GetProperty("values")
+            .GetProperty("items")
+            .GetProperty("type")
+            .EnumerateArray()
+            .Select(e => e.GetString())
+            .ShouldBe(["boolean", "number", "string"], ignoreOrder: true);
     }
 
     private async Task<JsonDocument> OpenApiDocumentAsync() =>

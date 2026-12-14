@@ -19,10 +19,18 @@ namespace Banderas.Api.Features.RemoteEvaluation;
 /// them ASCII case-insensitively: <c>Admin</c> matches <c>admin</c>, but <c>É</c> doesn't match <c>é</c>.
 /// </param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record EvaluateFlagRequest(
-    string? UserId = null,
-    IReadOnlyList<string>? Roles = null
-);
+public sealed record EvaluateFlagRequest(string? UserId = null, IReadOnlyList<string>? Roles = null)
+{
+    /// <summary>
+    /// Optional. The user's other Attributes, which Rules test by name: at most 50, each a string (at most 256
+    /// characters), a number or a boolean. Names are case-sensitive, 1–100 characters: a letter or <c>_</c>,
+    /// then letters, digits, <c>_</c>, <c>.</c> or <c>-</c>. <c>userId</c> and <c>roles</c> aren't allowed
+    /// here: send them as the top-level fields. Numbers compare as exact decimals, so they must fit one. A
+    /// <c>null</c>, array or object value is a 400, as is a string with leading or trailing whitespace or
+    /// control characters (rejected, never cleaned).
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonElement>? Attributes { get; init; }
+}
 
 /// <summary>The Evaluation Detail: what was served and why.</summary>
 /// <param name="FlagKey">The Flag Key that was evaluated.</param>

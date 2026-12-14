@@ -2,7 +2,7 @@
 
 This is the `rules` **Rollout**: how a **Flag** that is on picks a **Variation** for one user. The server's engine (`Banderas.Evaluation`) and every SDK must give the same result for the same Flag, Rollout and context. [`rules-golden-vectors.json`](rules-golden-vectors.json) in this folder checks that.
 
-The format is being built in steps (spec #154). This page describes what exists today: **Rules on `userId` and `roles` with `in` / `notIn`, each serving one Variation or a weighted Split**. Other Attributes and the other operators come in later tickets; until then they are unknown to the format and give `ParseError`.
+The format is being built in steps (spec #154). This page describes what exists today: **Rules on the built-in `userId` and `roles` and on any Attribute the application sends, with the full operator set, each serving one Variation or a weighted Split**.
 
 ## Document
 
@@ -12,8 +12,8 @@ The format is being built in steps (spec #154). This page describes what exists 
   "rules": [
     { "conditions": [ { "attribute": "userId", "operator": "in", "values": ["qa-1", "qa-2"] } ],
       "serve": { "variation": "vip" } },
-    { "conditions": [ { "attribute": "roles", "operator": "in", "values": ["staff"] },
-                      { "attribute": "userId", "operator": "notIn", "values": ["u-13"] } ],
+    { "conditions": [ { "attribute": "country", "operator": "in", "values": ["NL", "BE"] },
+                      { "attribute": "seats", "operator": "greaterThanOrEqual", "values": [50] } ],
       "serve": { "split": [ { "variation": "treatment", "weight": 50 },
                             { "variation": "control", "weight": 50 } ] } }
   ],
@@ -31,9 +31,9 @@ The format is being built in steps (spec #154). This page describes what exists 
 | serve | Exactly one of `{ "variation": key }` (one Variation) or `{ "split": [ … ] }` (a weighted Split). Both, or neither, is invalid. These two fields are the only optional fields in the format: a `null` `variation` or `split` counts as absent, so `{ "variation": "on", "split": null }` serves `on`. |
 | `split` | At least 2 entries `{ "variation": key, "weight": number }`, in order. No Variation twice. |
 | `split[k].weight` | A JSON number from 0 to 100 whose value has at most two decimal places (`12.5`, `0.01`, `50.00`; trailing zeros don't count, so `50.000` is 50 and valid, while `50.005` is not). The weights add up to exactly 100. 0 is allowed. |
-| `conditions[j].attribute` | `userId` or `roles`. |
-| `conditions[j].operator` | `in` or `notIn`. |
-| `conditions[j].values` | At least one string, none empty. |
+| `conditions[j].attribute` | A non-empty Attribute name: `userId`, `roles` or any other name (below). |
+| `conditions[j].operator` | One of the operators below. |
+| `conditions[j].values` | At least one value: JSON strings (none empty), numbers or booleans, as the operator requires. Never `null`, an array or an object. |
 
 Field names are case-sensitive, and so are Attribute names, operator names and Variation keys. Every Variation key a serve names must be in the Flag's menu.
 
@@ -44,7 +44,9 @@ There is no OR and no NOT: "A or B" is two Rules that serve the same Variation, 
 A reader that meets something it doesn't understand must not guess. Each of these makes the whole Flag evaluate to Reason `Error` with error code `ParseError`, so the application serves its own Default Value:
 
 - a field the format doesn't define, **anywhere** in the document (at the root, in a Rule, in a Condition, in a serve, in the Fallthrough);
-- an unknown `type`, Attribute or operator, or a serve with both or neither of `variation` and `split`;
+- an unknown `type` or operator (operators are case-sensitive: `In` is unknown), an empty Attribute name, or a serve with both or neither of `variation` and `split`;
+- values that don't suit the operator: mixed types in `in` / `notIn`; anything but strings for `startsWith`, `endsWith` or `contains`; other than exactly one number for a comparison; anything but `in` / `notIn` with strings on `roles`;
+- a value that is `null`, an array or an object, or a number that doesn't fit the decimal range below;
 - a Split with fewer than 2 entries, a Variation twice, a weight below 0, above 100 or with more than two decimal places, or weights that don't add up to exactly 100;
 - a missing, `null` or wrongly typed required field (every field but a serve's `variation` and `split`); an empty `conditions` or `values` list; an empty string value; a `null` Rule or Condition;
 - a serve naming a Variation that isn't in the menu.
@@ -53,12 +55,25 @@ An invalid Rule fails the whole Flag, even when an earlier Rule would have decid
 
 ## Attributes
 
-| Attribute | Resolves to | Missing when | Comparison |
-|---|---|---|---|
-| `userId` | the context's user ID (the OpenFeature targeting key) | it is absent or the empty string | ordinal, case-sensitive, exactly as given: no trimming, no Unicode normalization |
-| `roles` | the context's roles | the list is absent or empty | ASCII case-insensitive (below) |
+The context carries a user ID, a list of roles, and a map of other **Attributes**, each a string, a number or a boolean.
 
-**A Condition on a missing Attribute is false, `notIn` included.** A user with no roles never meets `roles notIn ["staff"]`. A missing Attribute is never an error.
+| Attribute | Resolves to | Type | Missing when |
+|---|---|---|---|
+| `userId` | the context's user ID (the OpenFeature targeting key) | string | it is absent or the empty string |
+| `roles` | the context's roles | list of strings | the list is absent or empty |
+| any other name | the context's Attribute of that name, matched exactly and case-sensitively (`Country` isn't `country`) | string, number or boolean | the map doesn't hold the name, or holds `null` for it |
+
+An Attribute named `userId` or `roles` in the map is ignored: those names always mean the built-ins. A string Attribute that is the empty string is present (unlike the user ID), so it meets `country notIn ["NL"]`.
+
+**A Condition on a missing Attribute is false, `notIn` included.** A user with no roles never meets `roles notIn ["staff"]`, and a user without `country` never meets `country notIn ["NL"]`. A missing Attribute is never an error.
+
+**A Condition on an Attribute of another type than its values is false, `notIn` included.** There is no coercion: the string `"40"` never equals the number `40`, the string `"true"` never equals `true`, and `1` never equals `true`. A wrong type is never an error.
+
+### Comparing values
+
+- **Strings** compare ordinally and case-sensitively, exactly as given: no trimming, no Unicode normalization, code unit by code unit. `"NL"` isn't `"nl"`.
+- **Numbers** compare as exact decimals, never as binary floating point: `0.3` equals `0.30`, `10` equals `10.0`, and `0.1 + 0.2` problems can't occur. A value must fit a 128-bit decimal (.NET `decimal`: up to 28–29 significant digits, magnitude below 7.9 × 10²⁸). A document with a number outside that range fails strict reading; the server rejects such an Attribute in an evaluate request.
+- **Booleans** equal only booleans.
 
 ### Role folding
 
@@ -66,12 +81,24 @@ Roles compare ordinally, except that each ASCII letter `A`–`Z` equals its lowe
 
 ## Operators
 
-| Operator | `userId` | `roles` |
+| Operator | Values | Matches when the Attribute… |
 |---|---|---|
-| `in` | the user ID equals any value | any of the user's roles equals any value |
-| `notIn` | the user ID equals none of the values | none of the user's roles equals any value |
+| `in` | strings, numbers or booleans, all of one type | has the values' type and equals any of them |
+| `notIn` | strings, numbers or booleans, all of one type | has the values' type and equals none of them |
+| `startsWith` | strings | is a string that starts with any value |
+| `endsWith` | strings | is a string that ends with any value |
+| `contains` | strings | is a string that contains any value |
+| `greaterThan` | exactly one number | is a number `>` the value |
+| `greaterThanOrEqual` | exactly one number | is a number `>=` the value |
+| `lessThan` | exactly one number | is a number `<` the value |
+| `lessThanOrEqual` | exactly one number | is a number `<=` the value |
 
-Both are false when the Attribute is missing.
+Every operator is false when the Attribute is missing or of another type than the values.
+
+- `userId` takes every operator. It is a string, so a number or boolean in `in` / `notIn`, or a comparison, never matches it.
+- `roles` takes only `in` (any of the user's roles equals any value) and `notIn` (none does), with strings, compared with role folding.
+
+Examples: `country in ["NL","BE"]`, `isBeta in [true]`, `email endsWith ["@a.com","@b.com"]`, `seats greaterThanOrEqual [50]` (50 and 50.00 match, 49.99 doesn't).
 
 ## Splits
 
@@ -110,7 +137,7 @@ On every error there is no Variation, no value and no `ruleIndex`.
 
 ## Limits
 
-The engine enforces **no size or count limits**: a reader must accept any document that is well-formed. The server enforces limits when a config is written (32 KB of JSON, 50 Rules, 10 Conditions per Rule, 500 values per Condition, 256 characters per value) and may raise them later without breaking installed SDKs.
+The engine enforces **no size or count limits**: a reader must accept any document that is well-formed. The server enforces limits when a config is written (32 KB of JSON, 50 Rules, 10 Conditions per Rule, 500 values per Condition, 256 characters per string value, Attribute names of 1–100 characters matching `^[A-Za-z_][A-Za-z0-9_.-]*\z`) and may raise them later without breaking installed SDKs. A reader accepts any non-empty Attribute name.
 
 ## Golden vectors
 
@@ -122,11 +149,11 @@ The engine enforces **no size or count limits**: a reader must accept any docume
   "flag": { "key": "…", "salt": "…", "isOn": true, "offVariation": "…",
             "variations": [ { "key": "…", "kind": "boolean", "value": true } ] },
   "rollout": { "type": "rules", … },
-  "context": { "userId": "…", "roles": ["…"] },
+  "context": { "userId": "…", "roles": ["…"], "attributes": { "country": "NL", "seats": 50, "isBeta": true } },
   "expected": { "variationKey": "…", "reason": "TargetingMatch", "ruleIndex": 0, "errorCode": null }
 }
 ```
 
-`context.userId` and `context.roles` may be absent. `expected.variationKey`, `ruleIndex` and `errorCode` may be `null`. Evaluate `rollout` (as JSON text) for `context` and compare all four expected fields. Error messages are never part of a vector: their wording is the implementation's own.
+`context.userId`, `context.roles` and `context.attributes` may be absent; an Attribute's value may be `null` (missing). Read numbers in `rollout` and `attributes` as decimals: some vectors depend on `0.30` equalling `0.3`. `expected.variationKey`, `ruleIndex` and `errorCode` may be `null`. Evaluate `rollout` (as JSON text) for `context` and compare all four expected fields. Error messages are never part of a vector: their wording is the implementation's own.
 
 The file is UTF-8 and stores non-ASCII characters literally. Add rows freely; never change an existing row's expectation without a spec change.

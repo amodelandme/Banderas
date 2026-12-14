@@ -1,0 +1,167 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Banderas.Evaluation;
+
+/// <summary>The type of an <see cref="AttributeValue"/>. There is no coercion between them.</summary>
+/// <remarks>CA1720 is suppressed, as for <see cref="VariationKind"/>: the names are the JSON types they stand for.</remarks>
+[SuppressMessage(
+    "Naming",
+    "CA1720:Identifier contains type name",
+    Justification = "The names are the JSON value types of the rules format."
+)]
+public enum AttributeValueKind
+{
+    /// <summary>A string, compared ordinally and case-sensitively.</summary>
+    String,
+
+    /// <summary>A number, compared as an exact <see cref="decimal"/>: <c>0.3</c> equals <c>0.30</c>.</summary>
+    Number,
+
+    /// <summary><see langword="true"/> or <see langword="false"/>.</summary>
+    Boolean,
+}
+
+/// <summary>
+/// One value of an Attribute, in a user's context or in a Condition: a string, a number or a boolean
+/// (<c>rules-format.md</c>). Two values are equal only when they have the same <see cref="Kind"/> and the same
+/// value: the string <c>"40"</c> never equals the number <c>40</c>, and numbers compare as decimals, so
+/// <c>0.3</c> equals <c>0.30</c>.
+/// </summary>
+/// <remarks>
+/// In JSON it is a plain string, number or boolean. Reading <c>null</c> gives a <see langword="null"/>
+/// reference; reading an array, an object or a number that doesn't fit <see cref="decimal"/> is a
+/// <see cref="JsonException"/>.
+/// </remarks>
+[JsonConverter(typeof(AttributeValueJsonConverter))]
+public sealed class AttributeValue : IEquatable<AttributeValue>
+{
+    private readonly string? _string;
+    private readonly decimal _number;
+    private readonly bool _boolean;
+
+    private AttributeValue(
+        AttributeValueKind kind,
+        string? text = null,
+        decimal number = 0m,
+        bool boolean = false
+    )
+    {
+        Kind = kind;
+        _string = text;
+        _number = number;
+        _boolean = boolean;
+    }
+
+    /// <summary>Whether this is a string, a number or a boolean.</summary>
+    public AttributeValueKind Kind { get; }
+
+    /// <summary>The string, or <see langword="null"/> when <see cref="Kind"/> isn't <see cref="AttributeValueKind.String"/>.</summary>
+    public string? StringValue => _string;
+
+    /// <summary>The number, or <see langword="null"/> when <see cref="Kind"/> isn't <see cref="AttributeValueKind.Number"/>.</summary>
+    public decimal? NumberValue => Kind == AttributeValueKind.Number ? _number : null;
+
+    /// <summary>The boolean, or <see langword="null"/> when <see cref="Kind"/> isn't <see cref="AttributeValueKind.Boolean"/>.</summary>
+    public bool? BooleanValue => Kind == AttributeValueKind.Boolean ? _boolean : null;
+
+    /// <summary>A string value, used exactly as given.</summary>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    public static AttributeValue FromString(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return new(AttributeValueKind.String, text: value);
+    }
+
+    /// <summary>A number value.</summary>
+    public static AttributeValue FromDecimal(decimal value) =>
+        new(AttributeValueKind.Number, number: value);
+
+    /// <summary>A boolean value.</summary>
+    public static AttributeValue FromBoolean(bool value) =>
+        new(AttributeValueKind.Boolean, boolean: value);
+
+    /// <summary>A string value (see <see cref="FromString"/>).</summary>
+    public static implicit operator AttributeValue(string value) => FromString(value);
+
+    /// <summary>A number value (see <see cref="FromDecimal"/>).</summary>
+    public static implicit operator AttributeValue(decimal value) => FromDecimal(value);
+
+    /// <summary>A boolean value (see <see cref="FromBoolean"/>).</summary>
+    public static implicit operator AttributeValue(bool value) => FromBoolean(value);
+
+    /// <inheritdoc/>
+    public bool Equals(AttributeValue? other) =>
+        other is not null
+        && Kind == other.Kind
+        && Kind switch
+        {
+            AttributeValueKind.String => string.Equals(
+                _string,
+                other._string,
+                StringComparison.Ordinal
+            ),
+            AttributeValueKind.Number => _number == other._number,
+            _ => _boolean == other._boolean,
+        };
+
+    /// <inheritdoc/>
+    public override bool Equals(object? obj) => Equals(obj as AttributeValue);
+
+    /// <inheritdoc/>
+    public override int GetHashCode() =>
+        Kind switch
+        {
+            AttributeValueKind.String => HashCode.Combine(
+                Kind,
+                StringComparer.Ordinal.GetHashCode(_string!)
+            ),
+            // decimal's hash is the same for 0.3 and 0.30, as its equality is.
+            AttributeValueKind.Number => HashCode.Combine(Kind, _number),
+            _ => HashCode.Combine(Kind, _boolean),
+        };
+
+    /// <summary>The value as JSON: <c>"NL"</c>, <c>0.30</c> or <c>true</c>.</summary>
+    public override string ToString() => JsonSerializer.Serialize(this);
+}
+
+/// <summary>Reads and writes an <see cref="AttributeValue"/> as a plain JSON string, number or boolean.</summary>
+internal sealed class AttributeValueJsonConverter : JsonConverter<AttributeValue>
+{
+    public override AttributeValue Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    ) =>
+        reader.TokenType switch
+        {
+            JsonTokenType.String => AttributeValue.FromString(reader.GetString()!),
+            JsonTokenType.Number when reader.TryGetDecimal(out decimal number) =>
+                AttributeValue.FromDecimal(number),
+            JsonTokenType.True => AttributeValue.FromBoolean(true),
+            JsonTokenType.False => AttributeValue.FromBoolean(false),
+            // An array, an object, or a number too large for decimal. The serializer adds the path.
+            _ => throw new JsonException(),
+        };
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        AttributeValue value,
+        JsonSerializerOptions options
+    )
+    {
+        switch (value.Kind)
+        {
+            case AttributeValueKind.String:
+                writer.WriteStringValue(value.StringValue);
+                break;
+            case AttributeValueKind.Number:
+                writer.WriteNumberValue(value.NumberValue!.Value);
+                break;
+            default:
+                writer.WriteBooleanValue(value.BooleanValue!.Value);
+                break;
+        }
+    }
+}

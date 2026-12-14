@@ -46,7 +46,7 @@ internal static class EnvironmentConfigRules
     /// <summary>The most values in one Condition.</summary>
     public const int MaxValuesPerCondition = 500;
 
-    /// <summary>The longest string value in a Condition, in characters.</summary>
+    /// <summary>The longest string value in a Condition, in characters. Numbers and booleans have no limit.</summary>
     public const int MaxConditionValueLength = 256;
 
     private static readonly IReadOnlyDictionary<string, string[]> NoErrors =
@@ -59,7 +59,7 @@ internal static class EnvironmentConfigRules
     /// <remarks>
     /// In order: the Flag isn't archived (it takes no change, valid or not); the rollout is a JSON object of at
     /// most <see cref="MaxRolloutBytes"/> bytes that the engine accepts (no unknown field included); then, all
-    /// reported together, the count and length limits, the Off Variation and every Variation the rollout serves
+    /// reported together, the count and length limits and Attribute names, the Off Variation and every Variation the rollout serves
     /// being in the menu. A rollout that fails the first checks can't be measured or compared with the menu, so
     /// its errors come alone. The rollout is stored in the engine's canonical form: the same document, without
     /// formatting.
@@ -147,7 +147,7 @@ internal static class EnvironmentConfigRules
         };
 
     /// <summary>
-    /// The write-side limits of a <c>rules</c> rollout, each at the path of the field that breaks it. The
+    /// The write-side limits and Attribute-name rule of a <c>rules</c> rollout, each at the path of the field that breaks it. The
     /// engine has already checked the structure, so every list and value here is present.
     /// </summary>
     private static IEnumerable<RolloutError> CheckLimits(Rollout rollout)
@@ -175,8 +175,18 @@ internal static class EnvironmentConfigRules
 
             for (int c = 0; c < rule.Conditions.Count; c++)
             {
-                string path = $"rules[{r}].conditions[{c}].values";
-                IReadOnlyList<string> values = rule.Conditions[c].Values;
+                Condition condition = rule.Conditions[c];
+                string conditionPath = $"rules[{r}].conditions[{c}]";
+                if (!AttributeNameRules.IsValid(condition.Attribute))
+                {
+                    yield return At(
+                        $"{conditionPath}.attribute",
+                        $"'{conditionPath}.attribute' must be {AttributeNameRules.Description}."
+                    );
+                }
+
+                string path = $"{conditionPath}.values";
+                IReadOnlyList<AttributeValue> values = condition.Values;
                 if (values.Count > MaxValuesPerCondition)
                 {
                     yield return At(
@@ -187,7 +197,7 @@ internal static class EnvironmentConfigRules
 
                 for (int v = 0; v < values.Count; v++)
                 {
-                    if (values[v].Length > MaxConditionValueLength)
+                    if (values[v].StringValue is { Length: > MaxConditionValueLength })
                     {
                         yield return At(
                             $"{path}[{v}]",
