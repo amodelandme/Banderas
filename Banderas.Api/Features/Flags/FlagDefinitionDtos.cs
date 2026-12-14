@@ -10,7 +10,7 @@ namespace Banderas.Api.Features.Flags;
 /// </summary>
 /// <param name="Key">
 /// Permanent Flag Key, unique in the Project and never reused, even after archiving:
-/// <c>^[a-z0-9][a-z0-9._-]{0,99}$</c>. Dots allow namespacing, as in <c>checkout.new-header</c>.
+/// <c>^[a-z0-9][a-z0-9._-]{0,99}\z</c>. Dots allow namespacing, as in <c>checkout.new-header</c>.
 /// </param>
 /// <param name="Name">Display Name, 1–200 characters. Doesn't have to be unique.</param>
 /// <param name="Description">Optional, at most 500 characters.</param>

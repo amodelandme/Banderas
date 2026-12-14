@@ -307,6 +307,32 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task CreateFlag_VariationKeyWithTrailingNewline_Returns400Async()
+    {
+        // KI-010: a key pattern ending in `$` matched just before a final "\n".
+        HttpResponseMessage response = await CreateFlagAsync(
+            new
+            {
+                key = "trailing-newline",
+                name = "Trailing newline",
+                variations = new[]
+                {
+                    new
+                    {
+                        key = "on\n",
+                        kind = "Boolean",
+                        value = "true",
+                    },
+                },
+            }
+        );
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        problem.Errors.ShouldContainKey("Variations");
+    }
+
+    [Fact]
     public async Task CreateFlag_WithASalt_Returns400Async()
     {
         HttpResponseMessage response = await CreateFlagAsync(

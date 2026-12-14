@@ -139,12 +139,25 @@ public sealed class VariationRequestValidatorTests
 
     // -------- Invariant 6: key char class --------
 
+    [Fact]
+    [Trait("Category", "Unit")]
+    public async Task Update_WithTrailingNewlineKey_FailsValidationAsync()
+    {
+        ValidationResult result = await _updateValidator.ValidateAsync(
+            UpdateWith([new("off", "Boolean", "false"), new("on\n", "Boolean", "true")])
+        );
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Variations");
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("ON")]
     [InlineData("with space")]
     [InlineData("comma,here")]
+    [InlineData("on\n")] // KI-010: `$` would match before the final newline
     [Trait("Category", "Unit")]
     public async Task Create_WithInvalidKey_FailsValidationAsync(string badKey)
     {

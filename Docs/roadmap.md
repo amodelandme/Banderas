@@ -161,7 +161,7 @@ every endpoint, and `AnonymousEndpointTests` fails on any anonymous one but the 
 ## 🎯 Phase 4 — Targeting
 
 **Before the targeting spec:** #118 (done). **Before the engine work:** KI-010, with every
-key pattern anchored by `\z`.
+key pattern anchored by `\z` (#155).
 
 Design session: 14 December 2026. Decisions: ADR-0013; the spec issue records the rest.
 
@@ -267,7 +267,7 @@ does one candidate from the Phase 4 design (14 December 2026):
 
 | Candidate | Do it when |
 |---|---|
-| **Variation menu rules in one place.** `Features/Flags/VariationMenuRules` and `Domain/ValueObjects/Variation` + `VariationMenu` hold the same rules. They match today; drift would turn a 400 into a 409. Fix: the domain returns field errors, the validator translates them, as with `FlagName` | Any change to a Variation rule, or alongside #118 if its design pass picks the same "domain returns errors" pattern |
+| **Variation menu rules in one place.** `Features/Flags/VariationMenuRules` and `Domain/ValueObjects/Variation` + `VariationMenu` hold the same rules. They match today; drift would turn a 400 into a 409. The key rule is shared since #155 (`Variation.IsValidKey`); the value-for-Kind check and the menu invariants (count, one Kind, unique keys and values) are still written twice. Fix: the domain returns field errors, the validator translates them, as with `FlagName` | Any change to the value or menu rules, or when Rules (#157) need the menu's checks outside the Flag validators |
 | **Bucket by an Attribute other than the user ID** (Phase 4 design). A Split would hash, say, `companyId`, so a whole company gets one Variation. The formula doesn't change, but the SDK spec must say how a number becomes the hashed string, and what a missing Attribute gives | The first request for company-level (B2B) consistency. Until then, an app can send the company ID as the user ID for that Flag |
 | **Health Analysis Key remap inside the input builder.** `FlagHealthService` maps sanitized Keys back to stored Keys with `ToDictionary`. It's safe today, because `[REDACTED]` holds characters a Key can't, so no two Keys sanitize alike | Any change to `PromptSanitizer`'s replacement text or to the Flag Key pattern, or Phase 6's Health Analysis work |
 

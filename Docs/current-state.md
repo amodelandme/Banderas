@@ -85,17 +85,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
   correct for the devcontainer. Don't change it.
 - **Long-term fix:** a full docker-compose devcontainer (Phase 7).
 
-### KI-010 — Variation keys accept a trailing newline
-
-- `Variation.KeyPattern` (`^[a-z0-9\-_]+$`) ends in `$`, which in .NET also matches before a final
-  `\n`. `Variation` and `VariationMenuRules` both use it, so a key like `"on\n"` is accepted.
-  `FlagTags.Pattern` already uses `\z`. Found in the #138 review.
-- **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. The Phase 4 design widens it
-  to `FlagKey`, `ScopeKey` and `FlagSalt`, which also end in `$`, and makes it the first Phase 4
-  ticket. First check stored Variations
-  for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
-  read, so such a row would throw once the rule is tightened.
-
 ### KI-011 — Framework-written client errors skip the house ProblemDetails shape
 
 - Some errors are answered by ASP.NET before an action runs, so they never reach `ProblemResponses`
