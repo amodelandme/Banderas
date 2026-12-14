@@ -55,12 +55,14 @@ Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
 | `ae52c45` (#95's new engine tests) | 98.44% | 126 | 1 | 1 |
 | #118 (`Rollout.VariationReferences`, `CheckMenu`), 2026-12-12 | 98.51% | 132 | 1 | 1 |
 | #156 (strict reading, ASCII role folding), 2026-12-14 | 98.16% | 160 | 2 | 1 |
-| #157 (`rules` rollouts, path-carrying errors), 2026-12-14 | **98.59%** | 279 | 2 | 2 |
+| #157 (`rules` rollouts, path-carrying errors), 2026-12-14 | 98.59% | 279 | 2 | 2 |
+| #158 (weighted Splits), 2026-12-14 | **98.37%** | 362 | 2 | 4 |
 
-The four mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
-(a null menu has already failed the Off Variation check), the `UnreachableException` message, and both
+The six mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
+(a null menu has already failed the Off Variation check), the `UnreachableException` message, both
 mutants of `path is null` in `Rollout.Relative` (the only parse failure without a path, a missing
-`type`, returns before `Relative` is called).
+`type`, returns before `Relative` is called), and both mutants of the `UnreachableException` after the
+loop in `Serve.Choose` (validated weights add up to 100, so every Bucket finds an entry first).
 Write `Validate` loops without `is not { } x` + `continue`: Stryker's mutants of that pattern don't
 compile, and its Safe Mode then drops every mutant in the method (the first #157 run scored 75%).
 Re-run after changing the engine or its tests, and update this table when the score moves.

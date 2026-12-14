@@ -626,6 +626,26 @@ public sealed class RolloutParseTests
             .ShouldBe(new RolloutError(path, message));
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"variation":null,"split":null}""")]
+    public void Parse_WhenAServeHasNeitherShape_ReportsOnlyThat(string fallthrough)
+    {
+        Rollout
+            .Parse($$"""{"type":"rules","rules":[],"fallthrough":{{fallthrough}}}""")
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["fallthrough"]);
+    }
+
+    [Fact]
+    public void Parse_WhenASplitWeightHasThreeDecimalPlaces_DoesNotAlsoReportTheSum()
+    {
+        Rollout
+            .Parse(Rules(RuleWith(UserIn, SplitOf(("on", "50.005"), ("off", "50")))))
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["rules[0].serve.split[0].weight"]);
+    }
+
     [Fact]
     public void Parse_WhenSplitWeightsAreInvalid_DoesNotAlsoReportTheirSum()
     {

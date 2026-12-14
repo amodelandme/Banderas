@@ -50,7 +50,9 @@ public sealed record RulesRollout(
         for (int index = 0; index < Rules.Count; index++)
         {
             string path = $"rules[{index}]";
-            if (Rules[index] is not { } rule)
+            // Not "is not { } rule" + continue: Stryker's mutants of that pattern don't compile (current-state.md).
+            Rule? rule = Rules[index];
+            if (rule is null)
             {
                 yield return new(path, $"'{path}' must be a Rule, not null.");
                 continue;
