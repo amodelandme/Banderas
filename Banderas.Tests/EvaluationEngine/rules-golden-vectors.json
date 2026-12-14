@@ -7549,6 +7549,215 @@
         "ruleIndex": null,
         "errorCode": "ParseError"
       }
+    },
+    {
+      "description": "serve: an explicit null 'split' beside a 'variation' counts as absent",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "blue",
+          "split": null
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "serve: an explicit null 'variation' beside a 'split' counts as absent",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": null,
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 0
+            },
+            {
+              "variation": "green",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "serve: 'variation' and 'split' both null is neither, so ParseError",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": null,
+          "split": null
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "Split weights: trailing zeros don't count as decimal places (Bucket 9028 < 90.290 × 100)",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.290
+            },
+            {
+              "variation": "green",
+              "weight": 9.710
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
     }
   ]
 }

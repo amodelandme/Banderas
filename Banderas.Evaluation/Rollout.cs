@@ -143,7 +143,7 @@ public abstract record Rollout
     private static readonly Dictionary<string, string> FieldsByType = new(StringComparer.Ordinal)
     {
         [RulesType] =
-            "'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation')",
+            "'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation' or a 'split')",
         ["everyone"] = "'variation' (a string)",
         ["percentage"] =
             "'percentage' (a number from 0 to 100), 'variation' and 'otherwise' (strings)",

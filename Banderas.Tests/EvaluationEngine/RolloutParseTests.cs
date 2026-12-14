@@ -357,7 +357,7 @@ public sealed class RolloutParseTests
 
         error.Path.ShouldBeEmpty();
         error.Message.ShouldBe(
-            "A 'rules' rollout needs 'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation'), none of them null."
+            "A 'rules' rollout needs 'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation' or a 'split'), none of them null."
         );
     }
 

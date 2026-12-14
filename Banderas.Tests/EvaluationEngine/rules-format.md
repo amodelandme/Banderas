@@ -28,9 +28,9 @@ The format is being built in steps (spec #154). This page describes what exists 
 | `rules[i].conditions` | At least one Condition. All must hold (AND). |
 | `rules[i].serve` | What the Rule serves when it applies: a serve (below). |
 | `fallthrough` | What is served when no Rule applies: a serve (below). |
-| serve | Exactly one of `{ "variation": key }` (one Variation) or `{ "split": [ … ] }` (a weighted Split). Both, or neither, is invalid. |
+| serve | Exactly one of `{ "variation": key }` (one Variation) or `{ "split": [ … ] }` (a weighted Split). Both, or neither, is invalid. These two fields are the only optional fields in the format: a `null` `variation` or `split` counts as absent, so `{ "variation": "on", "split": null }` serves `on`. |
 | `split` | At least 2 entries `{ "variation": key, "weight": number }`, in order. No Variation twice. |
-| `split[k].weight` | A JSON number from 0 to 100 with at most two decimal places (`12.5`, `0.01`, `50.00`). The weights add up to exactly 100. 0 is allowed. |
+| `split[k].weight` | A JSON number from 0 to 100 whose value has at most two decimal places (`12.5`, `0.01`, `50.00`; trailing zeros don't count, so `50.000` is 50 and valid, while `50.005` is not). The weights add up to exactly 100. 0 is allowed. |
 | `conditions[j].attribute` | `userId` or `roles`. |
 | `conditions[j].operator` | `in` or `notIn`. |
 | `conditions[j].values` | At least one string, none empty. |
@@ -46,7 +46,7 @@ A reader that meets something it doesn't understand must not guess. Each of thes
 - a field the format doesn't define, **anywhere** in the document (at the root, in a Rule, in a Condition, in a serve, in the Fallthrough);
 - an unknown `type`, Attribute or operator, or a serve with both or neither of `variation` and `split`;
 - a Split with fewer than 2 entries, a Variation twice, a weight below 0, above 100 or with more than two decimal places, or weights that don't add up to exactly 100;
-- a missing, `null` or wrongly typed field; an empty `conditions` or `values` list; an empty string value; a `null` Rule or Condition;
+- a missing, `null` or wrongly typed required field (every field but a serve's `variation` and `split`); an empty `conditions` or `values` list; an empty string value; a `null` Rule or Condition;
 - a serve naming a Variation that isn't in the menu.
 
 An invalid Rule fails the whole Flag, even when an earlier Rule would have decided. Read and validate the whole document before evaluating any of it.
