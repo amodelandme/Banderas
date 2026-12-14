@@ -1,10 +1,8 @@
-using System.Reflection;
 using Banderas.Api.Infrastructure.Persistence.DataMigrations;
 using Banderas.Api.Infrastructure.Persistence.Migrations;
 using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Environment = Banderas.Domain.Entities.Environment;
 
 namespace Banderas.Api.Infrastructure.Persistence.Seeding;
@@ -28,18 +26,23 @@ public static class DefaultProjectSeeding
     ];
 
     /// <summary>The migration that creates the tables this seeding writes to.</summary>
-    private static readonly string RequiredMigrationId = MigrationId<AddProjectsAndEnvironments>();
+    private static readonly string RequiredMigrationId =
+        MigrationDataSteps.MigrationId<AddProjectsAndEnvironments>();
 
     /// <summary>The migration that creates the audit log, which this seeding also writes to once applied.</summary>
-    private static readonly string AuditMigrationId = MigrationId<AddAuditEntries>();
+    private static readonly string AuditMigrationId =
+        MigrationDataSteps.MigrationId<AddAuditEntries>();
 
     /// <summary>
     /// Adds the default Project and Environments that are missing. One of <see cref="MigrationDataSteps"/>.
     /// </summary>
-    internal static async Task SeedAsync(BanderasDbContext db, CancellationToken ct)
+    internal static async Task SeedAsync(
+        BanderasDbContext db,
+        IReadOnlyCollection<string> applied,
+        CancellationToken ct
+    )
     {
         // Seeding also runs after a downgrade, possibly to before the tables existed.
-        List<string> applied = [.. await db.Database.GetAppliedMigrationsAsync(ct)];
         if (!applied.Contains(RequiredMigrationId))
         {
             return;
@@ -88,10 +91,6 @@ public static class DefaultProjectSeeding
 
         await db.SaveChangesAsync(ct);
     }
-
-    private static string MigrationId<TMigration>()
-        where TMigration : Migration =>
-        typeof(TMigration).GetCustomAttribute<MigrationAttribute>()!.Id;
 
     private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 }

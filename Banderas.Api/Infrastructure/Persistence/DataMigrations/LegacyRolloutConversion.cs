@@ -1,10 +1,11 @@
-using System.Reflection;
 using System.Text.Json;
 using Banderas.Api.Infrastructure.Persistence.Migrations;
 using Banderas.Api.Shared;
+using Banderas.Domain.Entities;
+using Banderas.Domain.ValueObjects;
 using Banderas.Evaluation;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Banderas.Api.Infrastructure.Persistence.DataMigrations;
 
@@ -35,7 +36,10 @@ namespace Banderas.Api.Infrastructure.Persistence.DataMigrations;
 /// </remarks>
 internal static class LegacyRolloutConversion
 {
-    /// <summary>Each old rollout format's <c>type</c> and its fields, every one required, as the old engine read them.</summary>
+    /// <summary>
+    /// Each old rollout format's <c>type</c> and its fields, every one required, as the old engine read them.
+    /// Keep in step with the three filters below.
+    /// </summary>
     private static readonly Dictionary<string, string[]> LegacyFields = new(StringComparer.Ordinal)
     {
         ["everyone"] = ["type", "variation"],
@@ -44,43 +48,69 @@ internal static class LegacyRolloutConversion
     };
 
     /// <summary>The migration that creates the audit log, the last table this step writes to.</summary>
-    private static readonly string RequiredMigrationId = typeof(AddAuditEntries)
-        .GetCustomAttribute<MigrationAttribute>()!
-        .Id;
+    internal static readonly string RequiredMigrationId =
+        MigrationDataSteps.MigrationId<AddAuditEntries>();
 
-    /// <summary>Converts and audits every stored rollout of an old type, all in one save.</summary>
+    // One jsonb @> filter per old type, so the query finds them by the GIN-friendly containment operator.
+    private const string EveryoneFilter = """{"type":"everyone"}""";
+    private const string PercentageFilter = """{"type":"percentage"}""";
+    private const string RolesFilter = """{"type":"roles"}""";
+
+    /// <summary>A stored config of an old type, with what its conversion and Audit Entry need.</summary>
+    private sealed record LegacyConfig(
+        EnvironmentConfig Config,
+        Guid ProjectId,
+        string ProjectKey,
+        string FlagKey,
+        string EnvironmentKey,
+        IReadOnlyList<Variation> Variations
+    );
+
+    /// <summary>
+    /// Converts and audits every stored rollout of an old type, in one transaction (EF Core's, during a migration)
+    /// that holds the Project lock
+    /// (<c>FOR NO KEY UPDATE</c>, as <see cref="ProjectRepository.InProjectLockAsync{T}"/> takes it) on every
+    /// Project that has one, so an instance still serving requests can't change a menu or config in between.
+    /// </summary>
+    /// <param name="db">The context the migration ran on.</param>
+    /// <param name="applied">The IDs of the applied migrations.</param>
+    /// <param name="ct">Cancels the step.</param>
     /// <exception cref="InvalidOperationException">An old rollout doesn't convert to a valid <c>rules</c> rollout.</exception>
-    public static async Task ConvertAsync(BanderasDbContext db, CancellationToken ct)
+    public static async Task ConvertAsync(
+        BanderasDbContext db,
+        IReadOnlyCollection<string> applied,
+        CancellationToken ct
+    )
     {
         // Also runs after a downgrade, possibly to before the tables existed.
-        IEnumerable<string> applied = await db.Database.GetAppliedMigrationsAsync(ct);
         if (!applied.Contains(RequiredMigrationId))
         {
             return;
         }
 
-        string[] filters = [.. LegacyFields.Keys.Select(type => $$"""{"type":"{{type}}"}""")];
-        var legacy = await (
-            from config in db.EnvironmentConfigs
-            where
-                EF.Functions.JsonContains(config.Rollout, filters[0])
-                || EF.Functions.JsonContains(config.Rollout, filters[1])
-                || EF.Functions.JsonContains(config.Rollout, filters[2])
-            join flag in db.FlagDefinitions on config.FlagDefinitionId equals flag.Id
-            join environment in db.Environments on config.EnvironmentId equals environment.Id
-            join project in db.Projects on flag.ProjectId equals project.Id
-            orderby project.Key, flag.Key, environment.Key
-            select new
-            {
-                Config = config,
-                ProjectKey = project.Key,
-                FlagKey = flag.Key,
-                EnvironmentKey = environment.Key,
-                flag.Variations,
-            }
-        ).ToListAsync(ct);
+        // EF Core runs the seeding delegates in its own transaction, which the lock below then holds until EF
+        // commits. A caller without one gets a transaction of this step's own, rolled back on dispose unless
+        // committed.
+        await using IDbContextTransaction? own = db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(ct)
+            : null;
 
-        foreach (var row in legacy)
+        Guid[] projectIds =
+        [
+            .. (await FindAsync(db, tracked: false, ct)).Select(row => row.ProjectId).Distinct(),
+        ];
+        if (projectIds.Length == 0)
+        {
+            return;
+        }
+
+        // In Id order, so two writers locking several Projects can't deadlock. Then read again under the lock.
+        await db.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM projects WHERE "Id" = ANY({projectIds}) ORDER BY "Id" FOR NO KEY UPDATE""",
+            ct
+        );
+
+        foreach (LegacyConfig row in await FindAsync(db, tracked: true, ct))
         {
             string before = row.Config.Rollout;
             string? after = ToRules(before);
@@ -99,7 +129,10 @@ internal static class LegacyRolloutConversion
                 );
             }
 
-            // Stored as the configure operation stores a rollout: the engine's canonical form.
+            // Stored as the configure operation stores a rollout: the engine's canonical form. Not through
+            // FlagDefinition.Configure / EnvironmentConfigRules.TryConfigure on purpose: Archived Flags' configs
+            // convert too, the config's other fields don't change, and a writer's limit (which an old document
+            // may exceed) must never stop a migration. The engine's parse above is the check that matters.
             string converted = parsed.Rollout.ToJson();
             db.Entry(row.Config).Property(c => c.Rollout).CurrentValue = converted;
             await db.AuditEntries.AddAsync(
@@ -116,6 +149,41 @@ internal static class LegacyRolloutConversion
         }
 
         await db.SaveChangesAsync(ct);
+        if (own is not null)
+        {
+            await own.CommitAsync(ct);
+        }
+    }
+
+    /// <summary>Every stored config whose rollout is of an old type, Archived Flags' included, in key order.</summary>
+    private static Task<List<LegacyConfig>> FindAsync(
+        BanderasDbContext db,
+        bool tracked,
+        CancellationToken ct
+    )
+    {
+        IQueryable<EnvironmentConfig> configs = tracked
+            ? db.EnvironmentConfigs
+            : db.EnvironmentConfigs.AsNoTracking();
+        return (
+            from config in configs
+            where
+                EF.Functions.JsonContains(config.Rollout, EveryoneFilter)
+                || EF.Functions.JsonContains(config.Rollout, PercentageFilter)
+                || EF.Functions.JsonContains(config.Rollout, RolesFilter)
+            join flag in db.FlagDefinitions on config.FlagDefinitionId equals flag.Id
+            join environment in db.Environments on config.EnvironmentId equals environment.Id
+            join project in db.Projects on flag.ProjectId equals project.Id
+            orderby project.Key, flag.Key, environment.Key
+            select new LegacyConfig(
+                config,
+                project.Id,
+                project.Key,
+                flag.Key,
+                environment.Key,
+                flag.Variations
+            )
+        ).ToListAsync(ct);
     }
 
     /// <summary>
@@ -131,7 +199,7 @@ internal static class LegacyRolloutConversion
         JsonElement root = document.RootElement;
         if (
             root.ValueKind != JsonValueKind.Object
-            || !LegacyFields.TryGetValue(Text(root, "type"), out string[]? fields)
+            || !LegacyFields.TryGetValue(StringOrEmpty(root, "type"), out string[]? fields)
             || !root.EnumerateObject()
                 .Select(field => field.Name)
                 .Order(StringComparer.Ordinal)
@@ -142,9 +210,9 @@ internal static class LegacyRolloutConversion
             return null;
         }
 
-        string variation = Text(root, "variation");
-        string otherwise = Text(root, "otherwise");
-        RulesRollout rules = Text(root, "type") switch
+        string variation = StringOrEmpty(root, "variation");
+        string otherwise = StringOrEmpty(root, "otherwise");
+        RulesRollout rules = StringOrEmpty(root, "type") switch
         {
             "everyone" => new([], new Serve(Variation: variation)),
             "percentage" when variation == otherwise => new([], new Serve(Variation: variation)),
@@ -180,7 +248,7 @@ internal static class LegacyRolloutConversion
         return rules.ToJson();
     }
 
-    private static string Text(JsonElement root, string field) =>
+    private static string StringOrEmpty(JsonElement root, string field) =>
         root.TryGetProperty(field, out JsonElement value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()!
             : string.Empty;

@@ -111,7 +111,7 @@ public sealed class DatabaseSeeder(
                 Split:
                 [
                     new SplitEntry(variation, percentage),
-                    new SplitEntry(otherwise, 100m - percentage),
+                    new SplitEntry(otherwise, Serve.TotalWeight - percentage),
                 ]
             )
         );

@@ -7,6 +7,7 @@ using Banderas.Api.Infrastructure.Persistence;
 using Banderas.Evaluation;
 using Banderas.Tests.Integration.Fixtures;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Shouldly;
 
 namespace Banderas.Tests.Integration.Infrastructure.Persistence;
@@ -30,26 +31,26 @@ public sealed class RolloutConversionTests : IntegrationTestBase
 
     private const string Roles = """["Admin","beta","Émile"]""";
 
+    private const string EveryoneOn = """{"type":"everyone","variation":"on"}""";
+    private const string PercentageZero =
+        """{"type":"percentage","percentage":0,"variation":"on","otherwise":"off"}""";
+
+    // Keys in another order than written, as Postgres jsonb may hold them.
+    private const string PercentageHundred =
+        """{"otherwise":"off","variation":"on","percentage":100,"type":"percentage"}""";
+    private const string Percentage2704 =
+        """{"type":"percentage","percentage":27.04,"variation":"on","otherwise":"off"}""";
+    private const string RolesOn =
+        $$"""{"type":"roles","roles":{{Roles}},"variation":"on","otherwise":"off"}""";
+
     /// <summary>The old rollouts, each on its own Flag (menu <c>off</c>/<c>on</c>) in staging.</summary>
     private static readonly (string Flag, string Rollout)[] OldRollouts =
     [
-        ("conv-everyone", """{"type":"everyone","variation":"on"}"""),
-        (
-            "conv-pct-0",
-            """{"type":"percentage","percentage":0,"variation":"on","otherwise":"off"}"""
-        ),
-        (
-            "conv-pct-100",
-            """{"otherwise":"off","variation":"on","percentage":100,"type":"percentage"}"""
-        ),
-        (
-            "conv-pct-27",
-            """{"type":"percentage","percentage":27.04,"variation":"on","otherwise":"off"}"""
-        ),
-        (
-            "conv-roles",
-            $$"""{"type":"roles","roles":{{Roles}},"variation":"on","otherwise":"off"}"""
-        ),
+        ("conv-everyone", EveryoneOn),
+        ("conv-pct-0", PercentageZero),
+        ("conv-pct-100", PercentageHundred),
+        ("conv-pct-27", Percentage2704),
+        ("conv-roles", RolesOn),
     ];
 
     /// <summary>
@@ -124,7 +125,7 @@ public sealed class RolloutConversionTests : IntegrationTestBase
     public async Task Migrate_ConvertedRolesMatch_GainRuleIndexZeroAsync()
     {
         await CreateFlagAsync("conv-roles");
-        await StoreOldRolloutAsync("conv-roles", "staging", OldRollouts[^1].Rollout);
+        await StoreOldRolloutAsync("conv-roles", "staging", RolesOn);
 
         await MigrateAsync();
 
@@ -141,22 +142,22 @@ public sealed class RolloutConversionTests : IntegrationTestBase
     public async Task Migrate_StoresRulesAndAuditsEachConvertedConfigOnceAsSystemAsync()
     {
         await CreateFlagAsync("conv-everyone");
-        await StoreOldRolloutAsync("conv-everyone", "staging", OldRollouts[0].Rollout);
+        await StoreOldRolloutAsync("conv-everyone", "staging", EveryoneOn);
         await CreateFlagAsync("conv-pct-27");
-        await StoreOldRolloutAsync("conv-pct-27", "staging", OldRollouts[3].Rollout);
+        await StoreOldRolloutAsync("conv-pct-27", "staging", Percentage2704);
         await StoreOldRolloutAsync(
             "conv-pct-27",
             "development",
             """{"type":"everyone","variation":"off"}"""
         );
         await CreateFlagAsync("conv-roles");
-        await StoreOldRolloutAsync("conv-roles", "production", OldRollouts[^1].Rollout);
+        await StoreOldRolloutAsync("conv-roles", "production", RolesOn);
         // An Archived Flag's config is converted too: every stored rollout is rules afterwards.
         await CreateFlagAsync("conv-archived");
         (
             await Client.DeleteAsync("/api/v1/projects/default/flags/conv-archived")
         ).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        await StoreOldRolloutAsync("conv-archived", "staging", OldRollouts[1].Rollout);
+        await StoreOldRolloutAsync("conv-archived", "staging", PercentageZero);
         int auditedBefore = (await ReadAuditAsync()).Count;
 
         await MigrateAsync();
@@ -183,13 +184,13 @@ public sealed class RolloutConversionTests : IntegrationTestBase
         AssertRolloutChange(
             migrated,
             "conv-everyone@staging",
-            OldRollouts[0].Rollout,
+            EveryoneOn,
             """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
         );
         AssertRolloutChange(
             migrated,
             "conv-pct-27@staging",
-            OldRollouts[3].Rollout,
+            Percentage2704,
             """
             {"type":"rules","rules":[],"fallthrough":{"split":[
               {"variation":"on","weight":27.04},{"variation":"off","weight":72.96}]}}
@@ -198,7 +199,7 @@ public sealed class RolloutConversionTests : IntegrationTestBase
         AssertRolloutChange(
             migrated,
             "conv-archived@staging",
-            OldRollouts[1].Rollout,
+            PercentageZero,
             """
             {"type":"rules","rules":[],"fallthrough":{"split":[
               {"variation":"on","weight":0},{"variation":"off","weight":100}]}}
@@ -207,7 +208,7 @@ public sealed class RolloutConversionTests : IntegrationTestBase
         AssertRolloutChange(
             migrated,
             "conv-roles@production",
-            OldRollouts[^1].Rollout,
+            RolesOn,
             $$$"""
             {"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":{{{Roles}}}}],
               "serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}
@@ -272,7 +273,7 @@ public sealed class RolloutConversionTests : IntegrationTestBase
     )
     {
         await CreateFlagAsync("conv-everyone");
-        await StoreOldRolloutAsync("conv-everyone", "staging", OldRollouts[0].Rollout);
+        await StoreOldRolloutAsync("conv-everyone", "staging", EveryoneOn);
         await CreateFlagAsync("conv-broken");
         await StoreOldRolloutAsync("conv-broken", "staging", rollout);
         int audited = (await ReadAuditAsync()).Count;
@@ -285,6 +286,30 @@ public sealed class RolloutConversionTests : IntegrationTestBase
         thrown.Message.ShouldContain("staging", Case.Sensitive);
         (await CountStoredRolloutsNotOfTypeRulesAsync()).ShouldBe(2);
         (await ReadAuditAsync()).Count.ShouldBe(audited);
+    }
+
+    [Fact]
+    public async Task Migrate_WaitsForTheProjectLockOfAProjectItConvertsAsync()
+    {
+        // An instance still serving requests holds the lock while it checks a config against the menu.
+        await CreateFlagAsync("conv-everyone");
+        await StoreOldRolloutAsync("conv-everyone", "staging", EveryoneOn);
+        using RepositoryScope scope = new(Factory.Services);
+        await using IDbContextTransaction other =
+            await scope.DbContext.Database.BeginTransactionAsync();
+        await scope.DbContext.Database.ExecuteSqlAsync(
+            $"""SELECT 1 FROM projects WHERE "Key" = 'default' FOR NO KEY UPDATE"""
+        );
+
+        Task migrate = MigrateAsync();
+        await Should.ThrowAsync<TimeoutException>(
+            () => migrate.WaitAsync(TimeSpan.FromMilliseconds(500)),
+            "The conversion should wait for the Project lock."
+        );
+        await other.CommitAsync();
+
+        await migrate;
+        (await CountStoredRolloutsNotOfTypeRulesAsync()).ShouldBe(0);
     }
 
     // ---------------------------------------------------------------- helpers

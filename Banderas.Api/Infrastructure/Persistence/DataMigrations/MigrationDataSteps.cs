@@ -1,5 +1,7 @@
+using System.Reflection;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Banderas.Api.Infrastructure.Persistence.DataMigrations;
 
@@ -38,7 +40,15 @@ public static class MigrationDataSteps
 
     private static async Task RunAsync(BanderasDbContext db, CancellationToken ct)
     {
-        await DefaultProjectSeeding.SeedAsync(db, ct);
-        await LegacyRolloutConversion.ConvertAsync(db, ct);
+        // Read once: each step checks the migration that creates its tables is applied, as seeding also runs
+        // after a downgrade.
+        string[] applied = [.. await db.Database.GetAppliedMigrationsAsync(ct)];
+        await DefaultProjectSeeding.SeedAsync(db, applied, ct);
+        await LegacyRolloutConversion.ConvertAsync(db, applied, ct);
     }
+
+    /// <summary>The ID <c>__EFMigrationsHistory</c> records for <typeparamref name="TMigration"/>.</summary>
+    internal static string MigrationId<TMigration>()
+        where TMigration : Migration =>
+        typeof(TMigration).GetCustomAttribute<MigrationAttribute>()!.Id;
 }

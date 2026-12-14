@@ -394,8 +394,11 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
   Each is idempotent. In order: `DefaultProjectSeeding` creates the `default` Project and its
   Environments; `LegacyRolloutConversion` (#160) rewrites every stored `everyone`, `percentage` or
   `roles` rollout as the equivalent `rules` document, with one `flag.config.migrated` Audit Entry
-  by the system Actor per config, all in one save, and throws (converting nothing) if one doesn't
-  convert to a valid `rules` rollout. A C# step rather than SQL in a migration, because it reuses
+  by the system Actor per config, all in one save under the Project lock of each Project it
+  touches, and throws (converting nothing) if one doesn't convert to a valid `rules` rollout.
+  Deploy order: migrate with no instance of the previous version still writing configs. One
+  that kept accepting old types after the conversion would leave rows the new engine fails
+  closed on (`ParseError`) until the next migrate converts them. A C# step rather than SQL in a migration, because it reuses
   the engine's types and validation and `AuditTrail`'s entry format instead of copying them.
 - **Seeding.** `DatabaseSeeder` adds four demo Flags in Development: a Fallthrough Variation, a
   Fallthrough Split, a `roles in` Rule, and a three-Variation Number Flag. Provenance is an
