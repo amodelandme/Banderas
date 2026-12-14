@@ -95,6 +95,7 @@ public sealed class AttributeValueTests
     [InlineData("-0.0350", "-0.0350")]
     [InlineData("0e5", "0")]
     [InlineData("-0", "0")]
+    [InlineData("0e-99999999999999999999", "0")]
     [InlineData("79228162514264337593543950335", "79228162514264337593543950335")]
     [InlineData("0.0000000000000000000000000001", "0.0000000000000000000000000001")]
     public void TryFromJson_ReadsANumberADecimalHoldsExactly(string json, string expected)
@@ -115,6 +116,8 @@ public sealed class AttributeValueTests
     [InlineData("1e30")]
     [InlineData("79228162514264337593543950336")]
     [InlineData("1e99999999999999999999")]
+    [InlineData("1e-99999999999999999999")]
+    [InlineData("-50.00000000000000000000000000001")]
     [InlineData("null")]
     [InlineData("[]")]
     [InlineData("{}")]

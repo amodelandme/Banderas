@@ -115,26 +115,24 @@ public sealed class AttributeValue : IEquatable<AttributeValue>
     /// </summary>
     internal static bool TryParseExact(string json, out decimal value) =>
         decimal.TryParse(json, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-        && Canonical(json) is { } exact
-        && exact == Canonical(value.ToString(CultureInfo.InvariantCulture));
+        && Canonical(json) == Canonical(value.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>
-    /// A number's value as text that doesn't depend on how it was written: sign, significant digits and power
-    /// of ten (<c>-0.0350</c> and <c>-35e-3</c> both give <c>-35E-3</c>; every zero gives <c>0</c>).
-    /// <see langword="null"/> when the exponent doesn't fit a <see cref="long"/>.
+    /// A number's magnitude as text that doesn't depend on how it was written: significant digits and power
+    /// of ten (<c>0.0350</c> and <c>35e-3</c> both give <c>35E-3</c>; every zero gives <c>0</c>). The sign is
+    /// left out: <see cref="decimal.TryParse(string, NumberStyles, IFormatProvider, out decimal)"/> never
+    /// rounds it.
     /// </summary>
-    private static string? Canonical(string number)
+    private static string Canonical(string number)
     {
-        string sign = number.StartsWith('-') ? "-" : string.Empty;
         string rest = number.TrimStart('-');
         long exponent = 0;
         int e = rest.IndexOfAny(['e', 'E']);
         if (e >= 0)
         {
-            if (!long.TryParse(rest.AsSpan(e + 1), CultureInfo.InvariantCulture, out exponent))
-            {
-                return null;
-            }
+            // An exponent too large for a long only parses as a decimal when it is negative, so the decimal is
+            // 0: the digits then differ (5e-99…9 isn't 0), unless they are all zeros (0e-99…9 is 0).
+            _ = long.TryParse(rest.AsSpan(e + 1), CultureInfo.InvariantCulture, out exponent);
 
             rest = rest[..e];
         }
@@ -150,7 +148,7 @@ public sealed class AttributeValue : IEquatable<AttributeValue>
         string significant = digits.TrimEnd('0');
         return significant.Length == 0
             ? "0"
-            : $"{sign}{significant}E{exponent + digits.Length - significant.Length}";
+            : $"{significant}E{exponent + digits.Length - significant.Length}";
     }
 
     /// <summary>A string value (see <see cref="FromString"/>).</summary>
