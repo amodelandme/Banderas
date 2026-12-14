@@ -27,6 +27,11 @@
       Include="EvaluationEngine\bucketing-golden-vectors.json"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <!-- Golden test vectors for rules rollouts (spec #154), read by RulesGoldenVectorTests. -->
+    <None
+      Include="EvaluationEngine\rules-golden-vectors.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Banderas.Api.Shared;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Integration.Fixtures;
 using Shouldly;
@@ -84,6 +85,100 @@ public sealed class FlagOpenApiLimitsTests : IntegrationTestBase
 
         key.ShouldContain($"`{Variation.KeyPattern}`", Case.Sensitive);
         key.ShouldContain($"at most {Variation.MaxKeyLength} characters", Case.Sensitive);
+    }
+
+    // ---------------------------------------------------------------- Rollout (#157): the writer's limits
+
+    [Fact]
+    public async Task RulesRollout_PublishesTheRuleCountAndDocumentSizeAsync()
+    {
+        JsonElement rules = await PropertyAsync("RulesRollout", "rules");
+
+        rules.GetProperty("maxItems").GetInt32().ShouldBe(EnvironmentConfigRules.MaxRules);
+        (await SchemaDescriptionAsync("RulesRollout")).ShouldContain(
+            $"At most {EnvironmentConfigRules.MaxRolloutBytes} bytes of JSON",
+            Case.Sensitive
+        );
+    }
+
+    [Fact]
+    public async Task RolloutRule_PublishesTheConditionCountAsync()
+    {
+        JsonElement conditions = await PropertyAsync("RolloutRule", "conditions");
+
+        conditions.GetProperty("minItems").GetInt32().ShouldBe(1);
+        conditions
+            .GetProperty("maxItems")
+            .GetInt32()
+            .ShouldBe(EnvironmentConfigRules.MaxConditionsPerRule);
+    }
+
+    [Fact]
+    public async Task RolloutCondition_PublishesTheValueCountAndLengthAsync()
+    {
+        JsonElement values = await PropertyAsync("RolloutCondition", "values");
+
+        values.GetProperty("minItems").GetInt32().ShouldBe(1);
+        values
+            .GetProperty("maxItems")
+            .GetInt32()
+            .ShouldBe(EnvironmentConfigRules.MaxValuesPerCondition);
+        values.GetProperty("items").GetProperty("minLength").GetInt32().ShouldBe(1);
+        values
+            .GetProperty("items")
+            .GetProperty("maxLength")
+            .GetInt32()
+            .ShouldBe(EnvironmentConfigRules.MaxConditionValueLength);
+    }
+
+    [Fact]
+    public async Task ConfigRequestRollout_SpellsOutTheWritersLimitsAsync()
+    {
+        // The XML doc writes the numbers as text, so a constant changed without the doc fails here.
+        string rollout = await PropertyDescriptionAsync(
+            "UpdateEnvironmentConfigRequest",
+            "rollout"
+        );
+
+        rollout.ShouldContain(
+            $"At most {EnvironmentConfigRules.MaxRolloutBytes} bytes of JSON",
+            Case.Sensitive
+        );
+        rollout.ShouldContain(
+            $"At most {EnvironmentConfigRules.MaxRules} Rules, "
+                + $"{EnvironmentConfigRules.MaxConditionsPerRule} Conditions per Rule, "
+                + $"{EnvironmentConfigRules.MaxValuesPerCondition} values per Condition, "
+                + $"each value 1–{EnvironmentConfigRules.MaxConditionValueLength} characters",
+            Case.Sensitive
+        );
+    }
+
+    private async Task<JsonElement> PropertyAsync(string schema, string property)
+    {
+        using JsonDocument document = JsonDocument.Parse(
+            await OpenApiDocuments.V1JsonAsync(Factory.Services)
+        );
+        return document
+            .RootElement.GetProperty("components")
+            .GetProperty("schemas")
+            .GetProperty(schema)
+            .GetProperty("properties")
+            .GetProperty(property)
+            .Clone();
+    }
+
+    private async Task<string> SchemaDescriptionAsync(string schema)
+    {
+        using JsonDocument document = JsonDocument.Parse(
+            await OpenApiDocuments.V1JsonAsync(Factory.Services)
+        );
+        return document
+                .RootElement.GetProperty("components")
+                .GetProperty("schemas")
+                .GetProperty(schema)
+                .GetProperty("description")
+                .GetString()
+            ?? "";
     }
 
     /// <summary>A property's description, with the XML doc's line wraps read as spaces.</summary>

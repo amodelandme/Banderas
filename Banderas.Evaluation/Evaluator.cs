@@ -12,7 +12,8 @@ public static class Evaluator
     /// <remarks>
     /// Order of checks: Key not in the Ruleset (FlagNotFound); Off Variation not in the menu, whether the
     /// Flag is on or off (ParseError); Flag off (Disabled); rollout missing, invalid or serving a Variation not in the menu,
-    /// or a percentage rollout on a Flag without a salt (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides.
+    /// or a percentage rollout on a Flag without a salt (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides: a <c>rules</c> rollout
+    /// tests its Rules top to bottom, then serves its Fallthrough.
     /// On every Error there is no Variation and no value: the caller applies its Default Value.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -83,25 +84,31 @@ public static class Evaluator
             );
         }
 
-        (string variationKey, EvaluationReason reason) = parsed.Rollout switch
+        (string variationKey, EvaluationReason reason, int? ruleIndex) = parsed.Rollout switch
         {
-            EveryoneRollout everyone => (everyone.Variation, EvaluationReason.Default),
+            RulesRollout rules => rules.Decide(context),
+            EveryoneRollout everyone => (everyone.Variation, EvaluationReason.Default, null),
             PercentageRollout percentage => Bucketing.IsIncluded(
                 Bucketing.GetBucket(flag.Key, flag.Salt, context.UserId!),
                 percentage.Percentage
             )
-                ? (percentage.Variation, EvaluationReason.Split)
-                : (percentage.Otherwise, EvaluationReason.Split),
+                ? (percentage.Variation, EvaluationReason.Split, null)
+                : (percentage.Otherwise, EvaluationReason.Split, null),
             RolesRollout roles => roles.Matches(context.Roles)
-                ? (roles.Variation, EvaluationReason.TargetingMatch)
-                : (roles.Otherwise, EvaluationReason.Default),
+                ? (roles.Variation, EvaluationReason.TargetingMatch, null)
+                : (roles.Otherwise, EvaluationReason.Default, null),
             _ => throw new UnreachableException(
                 $"Unknown rollout type {parsed.Rollout.GetType().Name}."
             ),
         };
 
         // Rollout.Parse checked that every Variation the rollout serves is in the menu.
-        return EvaluationDetail.Served(flagKey, FindVariation(flag, variationKey)!, reason);
+        return EvaluationDetail.Served(
+            flagKey,
+            FindVariation(flag, variationKey)!,
+            reason,
+            ruleIndex
+        );
     }
 
     private static RulesetVariation? FindVariation(RulesetFlag flag, string? key) =>

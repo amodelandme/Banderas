@@ -9,10 +9,13 @@ public enum EvaluationReason
     /// <summary>A percentage rollout decided, whether or not the user was included.</summary>
     Split,
 
-    /// <summary>A roles rollout matched one of the user's roles.</summary>
+    /// <summary>A Rule the user met served its Variation, or a roles rollout matched one of the user's roles.</summary>
     TargetingMatch,
 
-    /// <summary>The rollout served its default path: everyone, or a roles rollout that didn't match.</summary>
+    /// <summary>
+    /// The rollout served its default path: the Fallthrough of a <c>rules</c> rollout, everyone, or a roles
+    /// rollout that didn't match.
+    /// </summary>
     Default,
 
     /// <summary>The Flag couldn't be evaluated. No Variation is served: the caller uses its Default Value.</summary>
@@ -48,11 +51,18 @@ public sealed record EvaluationDetail(
     string? ErrorMessage
 )
 {
+    /// <summary>
+    /// The 0-based position of the Rule that decided, in a <c>rules</c> rollout. <see langword="null"/> when
+    /// no Rule decided: the Fallthrough, any other rollout type, a Flag that is off, or Reason Error.
+    /// </summary>
+    public int? RuleIndex { get; init; }
+
     internal static EvaluationDetail Served(
         string flagKey,
         RulesetVariation variation,
-        EvaluationReason reason
-    ) => new(flagKey, variation.Key, variation.Value, reason, null, null);
+        EvaluationReason reason,
+        int? ruleIndex = null
+    ) => new(flagKey, variation.Key, variation.Value, reason, null, null) { RuleIndex = ruleIndex };
 
     internal static EvaluationDetail Failed(
         string flagKey,

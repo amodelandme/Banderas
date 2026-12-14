@@ -59,7 +59,8 @@ public sealed record FlagDefinitionResponse(
 /// <param name="IsOn">Whether the Flag is turned on in this Environment.</param>
 /// <param name="OffVariation">The key of the Variation served while the Flag is off.</param>
 /// <param name="Rollout">
-/// The rollout document, as a JSON object with a <c>type</c> of <c>everyone</c>, <c>percentage</c> or <c>roles</c>.
+/// The rollout document, as a JSON object with a <c>type</c> of <c>rules</c>, <c>everyone</c>, <c>percentage</c>
+/// or <c>roles</c>.
 /// </param>
 public sealed record EnvironmentConfigResponse(
     string Environment,
@@ -78,9 +79,16 @@ public sealed record EnvironmentConfigResponse(
 /// </param>
 /// <param name="Rollout">
 /// How the Flag picks a Variation while it is on: a JSON object with a <c>type</c> and that type's fields.
-/// Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,
-/// never sanitized.
+/// Every Variation key it names must be in the Flag's menu. At most 32768 bytes of JSON. Validated, never
+/// sanitized; a field the format doesn't define is rejected. An error inside it is keyed by its path, for
+/// example <c>Rollout.rules[2].conditions[0].values</c>.
 /// <list type="bullet">
+/// <item>
+/// <c>{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-42"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}</c>:
+/// the first Rule whose Conditions all hold serves its Variation; otherwise the Fallthrough's. Attributes
+/// <c>userId</c> (exact) and <c>roles</c> (ASCII case-insensitive); operators <c>in</c> and <c>notIn</c>. At
+/// most 50 Rules, 10 Conditions per Rule, 500 values per Condition, each value 1–256 characters.
+/// </item>
 /// <item><c>{"type":"everyone","variation":"on"}</c>: serves one Variation to everyone.</item>
 /// <item>
 /// <c>{"type":"percentage","percentage":25.5,"variation":"on","otherwise":"off"}</c>: serves

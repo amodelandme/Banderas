@@ -205,22 +205,6 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PutConfig_RolloutOver2000Characters_Returns400Async()
-    {
-        await CreateFlagAsync();
-        string roles = string.Join(",", Enumerable.Range(0, 250).Select(i => $"\"role-{i}\""));
-
-        HttpResponseMessage response = await PutConfigAsync(
-            ConfigJson(
-                rollout: $$"""{"type":"roles","roles":[{{roles}}],"variation":"on","otherwise":"off"}"""
-            )
-        );
-
-        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors["Rollout"].ShouldHaveSingleItem().ShouldContain("2000", Case.Sensitive);
-    }
-
-    [Fact]
     public async Task PutConfig_UnknownRolloutField_NamesItAsync()
     {
         await CreateFlagAsync();
@@ -265,17 +249,20 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"maybe"}""", "'maybe'")]
+    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "'maybe'")]
     [InlineData(
         """{"type":"percentage","percentage":50,"variation":"on","otherwise":"OFF"}""",
+        "otherwise",
         "'OFF'"
     )]
     [InlineData(
         """{"type":"roles","roles":["beta"],"variation":"later","otherwise":"off"}""",
+        "variation",
         "'later'"
     )]
-    public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400Async(
+    public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400AtItsPathAsync(
         string rollout,
+        string field,
         string missingKey
     )
     {
@@ -284,8 +271,11 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await PutConfigAsync(ConfigJson(rollout: rollout));
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Keys.ShouldBe(["Rollout"]);
-        problem.Errors["Rollout"].ShouldHaveSingleItem().ShouldContain(missingKey, Case.Sensitive);
+        problem.Errors.Keys.ShouldBe([$"Rollout.{field}"]);
+        problem
+            .Errors[$"Rollout.{field}"]
+            .ShouldHaveSingleItem()
+            .ShouldContain(missingKey, Case.Sensitive);
     }
 
     [Fact]
@@ -301,7 +291,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         );
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Keys.ShouldBe(["OffVariation", "Rollout"], ignoreOrder: true);
+        problem.Errors.Keys.ShouldBe(["OffVariation", "Rollout.variation"], ignoreOrder: true);
     }
 
     [Theory]

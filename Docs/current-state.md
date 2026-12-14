@@ -68,7 +68,9 @@ Re-run after changing the engine or its tests, and update this table when the sc
 1. **Build Phase 4 — Targeting** from spec #154 and its tickets #155–#162. Designed on 14 December
    2026 (ADR-0013; Rollout, Rule, Condition, Attribute, Fallthrough and Split in `GLOSSARY.md`).
    #155 (KI-010, every key pattern anchored by `\z`) is done; #156 (strict reading, ASCII role
-   folding) is done; the rest follow their blocking edges. The targeting guardrail below holds until #162.
+   folding) is done; #157 (the `rules` tracer bullet: `userId` / `roles` with `in` / `notIn`,
+   `ruleIndex`, write-side limits, `rules-format.md` and its golden vectors) is done; the rest
+   follow their blocking edges. The targeting guardrail below holds until #162.
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Exceptions;
@@ -23,14 +24,30 @@ internal static class EnvironmentConfigRules
     /// <summary>The error key for the Off Variation, as the request names it.</summary>
     public const string OffVariationField = "OffVariation";
 
-    /// <summary>The error key for the rollout, as the request names it.</summary>
+    /// <summary>
+    /// The error key for the rollout, as the request names it. An error inside it adds the field's path:
+    /// <c>Rollout.rules[2].conditions[0].values</c>.
+    /// </summary>
     public const string RolloutField = "Rollout";
 
     /// <summary>
-    /// The longest rollout document accepted, in characters of its JSON text: the same cap as the strategy
-    /// config it replaced (input security model §5). It also bounds the number of roles.
+    /// The largest rollout document accepted: 32 KB of UTF-8 JSON text, as sent (input security model §5).
+    /// This and the limits below are the writer's, never the engine's (spec #154), so raising one later
+    /// breaks no installed SDK.
     /// </summary>
-    public const int MaxRolloutLength = 2000;
+    public const int MaxRolloutBytes = 32 * 1024;
+
+    /// <summary>The most Rules in a <c>rules</c> rollout.</summary>
+    public const int MaxRules = 50;
+
+    /// <summary>The most Conditions in one Rule.</summary>
+    public const int MaxConditionsPerRule = 10;
+
+    /// <summary>The most values in one Condition.</summary>
+    public const int MaxValuesPerCondition = 500;
+
+    /// <summary>The longest string value in a Condition, in characters.</summary>
+    public const int MaxConditionValueLength = 256;
 
     private static readonly IReadOnlyDictionary<string, string[]> NoErrors =
         new Dictionary<string, string[]>();
@@ -41,10 +58,11 @@ internal static class EnvironmentConfigRules
     /// </summary>
     /// <remarks>
     /// In order: the Flag isn't archived (it takes no change, valid or not); the rollout is a JSON object of at
-    /// most <see cref="MaxRolloutLength"/> characters that the engine accepts (no unknown field included);
-    /// then the Off Variation and every Variation the rollout serves are in the menu. A rollout that fails the
-    /// first checks can't be compared with the menu, so its errors come alone. The rollout is stored in the
-    /// engine's canonical form: the same document, without formatting.
+    /// most <see cref="MaxRolloutBytes"/> bytes that the engine accepts (no unknown field included); then, all
+    /// reported together, the count and length limits, the Off Variation and every Variation the rollout serves
+    /// being in the menu. A rollout that fails the first checks can't be measured or compared with the menu, so
+    /// its errors come alone. The rollout is stored in the engine's canonical form: the same document, without
+    /// formatting.
     /// </remarks>
     /// <param name="flag">The stored Flag, loaded for update.</param>
     /// <param name="environment">An Environment of the Flag's Project.</param>
@@ -52,8 +70,8 @@ internal static class EnvironmentConfigRules
     /// <param name="offVariation">The Off Variation's key, matched exactly and uncleaned.</param>
     /// <param name="rollout">The rollout document. <see langword="default"/> means it is missing.</param>
     /// <returns>
-    /// Field errors keyed <see cref="OffVariationField"/> and <see cref="RolloutField"/>; empty when the Flag is
-    /// configured.
+    /// Field errors keyed <see cref="OffVariationField"/> and <see cref="RolloutField"/>, the latter followed by
+    /// the field's path within the rollout when there is one; empty when the Flag is configured.
     /// </returns>
     /// <exception cref="FlagDomainException">The Flag is archived.</exception>
     /// <exception cref="InvalidOperationException">The Flag has no config in the Environment (corrupted data).</exception>
@@ -74,37 +92,36 @@ internal static class EnvironmentConfigRules
         string? shapeError = CheckShape(rollout);
         if (shapeError is not null)
         {
-            return RolloutErrors([shapeError]);
+            return RolloutErrors([At(string.Empty, shapeError)]);
         }
 
         string json = rollout.GetRawText();
-        if (json.Length > MaxRolloutLength)
+        if (Encoding.UTF8.GetByteCount(json) > MaxRolloutBytes)
         {
             return RolloutErrors([
-                $"'rollout' must be at most {MaxRolloutLength} characters of JSON.",
+                At(string.Empty, $"'rollout' must be at most {MaxRolloutBytes} bytes of JSON."),
             ]);
         }
 
         RolloutParseResult parsed = Rollout.Parse(json);
         if (parsed.Rollout is null)
         {
-            return RolloutErrors(parsed.Errors);
+            return RolloutErrors(parsed.FieldErrors);
         }
 
         string[] menu = [.. flag.Variations.Select(v => v.Key)];
-        Dictionary<string, string[]> errors = [];
+        List<RolloutError> rolloutErrors =
+        [
+            .. CheckLimits(parsed.Rollout),
+            .. parsed.Rollout.CheckMenu(menu),
+        ];
+        Dictionary<string, string[]> errors = RolloutErrors(rolloutErrors);
         if (!menu.Contains(offVariation, StringComparer.Ordinal))
         {
             errors[OffVariationField] =
             [
                 $"The Off Variation '{offVariation}' isn't in the Flag's menu.",
             ];
-        }
-
-        IReadOnlyList<string> notInMenu = parsed.Rollout.CheckMenu(menu);
-        if (notInMenu.Count > 0)
-        {
-            errors[RolloutField] = [.. notInMenu];
         }
 
         if (errors.Count > 0)
@@ -129,6 +146,74 @@ internal static class EnvironmentConfigRules
             _ => "'rollout' must be a JSON object with a 'type'.",
         };
 
-    private static Dictionary<string, string[]> RolloutErrors(IEnumerable<string> errors) =>
-        new() { [RolloutField] = [.. errors] };
+    /// <summary>
+    /// The write-side limits of a <c>rules</c> rollout, each at the path of the field that breaks it. The
+    /// engine has already checked the structure, so every list and value here is present.
+    /// </summary>
+    private static IEnumerable<RolloutError> CheckLimits(Rollout rollout)
+    {
+        if (rollout is not RulesRollout rules)
+        {
+            yield break;
+        }
+
+        if (rules.Rules.Count > MaxRules)
+        {
+            yield return At("rules", $"'rules' must hold at most {MaxRules} Rules.");
+        }
+
+        for (int r = 0; r < rules.Rules.Count; r++)
+        {
+            Rule rule = rules.Rules[r];
+            if (rule.Conditions.Count > MaxConditionsPerRule)
+            {
+                yield return At(
+                    $"rules[{r}].conditions",
+                    $"'rules[{r}].conditions' must hold at most {MaxConditionsPerRule} Conditions."
+                );
+            }
+
+            for (int c = 0; c < rule.Conditions.Count; c++)
+            {
+                string path = $"rules[{r}].conditions[{c}].values";
+                IReadOnlyList<string> values = rule.Conditions[c].Values;
+                if (values.Count > MaxValuesPerCondition)
+                {
+                    yield return At(
+                        path,
+                        $"'{path}' must hold at most {MaxValuesPerCondition} values."
+                    );
+                }
+
+                for (int v = 0; v < values.Count; v++)
+                {
+                    if (values[v].Length > MaxConditionValueLength)
+                    {
+                        yield return At(
+                            $"{path}[{v}]",
+                            $"'{path}[{v}]' must be at most {MaxConditionValueLength} characters."
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    private static RolloutError At(string path, string message) => new(path, message);
+
+    /// <summary>
+    /// Rollout errors grouped by key: <see cref="RolloutField"/>, then <c>.</c> and the field's path when the
+    /// error has one.
+    /// </summary>
+    private static Dictionary<string, string[]> RolloutErrors(IEnumerable<RolloutError> errors) =>
+        errors
+            .GroupBy(
+                error => error.Path.Length == 0 ? RolloutField : $"{RolloutField}.{error.Path}",
+                StringComparer.Ordinal
+            )
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(error => error.Message).ToArray(),
+                StringComparer.Ordinal
+            );
 }

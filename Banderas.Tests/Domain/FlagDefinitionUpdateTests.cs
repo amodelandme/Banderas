@@ -236,6 +236,11 @@ public sealed class FlagDefinitionUpdateTests
     public static TheoryData<string, string, string> RolloutServingC() =>
         new()
         {
+            {
+                "rules",
+                """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"a"}},{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"c"}}],"fallthrough":{"variation":"a"}}""",
+                "rollout.rules[1].serve.variation"
+            },
             { "everyone", """{"type":"everyone","variation":"c"}""", "rollout.variation" },
             {
                 "percentage",

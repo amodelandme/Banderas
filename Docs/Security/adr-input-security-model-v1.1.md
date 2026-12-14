@@ -160,7 +160,7 @@ against its key pattern (400) before any service code runs.
 
 | Field | Risk | Mitigation |
 |---|---|---|
-| `rollout` | JSON injection, oversized payload, references to missing Variations | Parsed by the engine (`Rollout.Parse`) into typed records, never executed; unknown fields rejected; max 2,000 chars; Variation keys checked against the stored menu (400). Never sanitized, stored in canonical form |
+| `rollout` | JSON injection, oversized payload, references to missing Variations | Parsed by the engine (`Rollout.Parse`) into typed records, never executed; unknown fields rejected anywhere in the document; max 32 KB (bytes of UTF-8), and for `rules` at most 50 Rules, 10 Conditions per Rule, 500 values per Condition, 256 characters per value (the writer's limits, never the engine's); Variation keys checked against the stored menu (400). Never sanitized, stored in canonical form |
 | `offVariation` | Reference to a missing Variation | Must match the menu exactly (400) |
 
 ### `POST /{project}/environments/{environment}/flags/{key}/evaluate` — EvaluateFlagRequest (#91)
@@ -347,7 +347,9 @@ All request DTOs are `sealed record` types that reject unknown fields with a 400
 so a server-owned field such as the salt can't be set.
 
 ### 5. Payload Size Limits
-- Rollout JSON: maximum 2,000 characters
+- Rollout JSON: maximum 32 KB (32,768 bytes of UTF-8); `rules`: 50 Rules, 10 Conditions per Rule,
+  500 values per Condition, 256 characters per value. Checked when a config is written, never by
+  the engine, so raising a limit later breaks no installed SDK (#157)
 - `userId`: maximum 256 characters
 - `roles`: maximum 50 entries, 100 characters per role
 - Flag Key: 100 characters; Project and Environment keys: 50; Names: 200

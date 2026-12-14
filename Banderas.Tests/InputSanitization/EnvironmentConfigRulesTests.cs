@@ -129,20 +129,32 @@ public sealed class EnvironmentConfigRulesTests
     }
 
     [Fact]
-    public void TryConfigure_RolloutOfExactlyTheMaxLength_IsAccepted()
+    public void TryConfigure_RolloutOfExactlyTheMaxSize_IsAccepted()
     {
-        string rollout = RolesRolloutOfLength(EnvironmentConfigRules.MaxRolloutLength);
+        string rollout = RulesRolloutOfBytes(EnvironmentConfigRules.MaxRolloutBytes);
 
         Configure(NewFlag(), rollout).ShouldBeEmpty();
     }
 
     [Fact]
-    public void TryConfigure_RolloutOverTheMaxLength_IsRejected()
+    public void TryConfigure_RolloutOverTheMaxSize_IsRejected()
     {
-        string rollout = RolesRolloutOfLength(EnvironmentConfigRules.MaxRolloutLength + 1);
+        string rollout = RulesRolloutOfBytes(EnvironmentConfigRules.MaxRolloutBytes + 1);
 
-        Configure(NewFlag(), rollout)["Rollout"]
-            .ShouldBe(["'rollout' must be at most 2000 characters of JSON."]);
+        IReadOnlyDictionary<string, string[]> errors = Configure(NewFlag(), rollout);
+
+        errors.Keys.ShouldBe(["Rollout"]);
+        errors["Rollout"].ShouldBe(["'rollout' must be at most 32768 bytes of JSON."]);
+    }
+
+    [Fact]
+    public void TryConfigure_RolloutSize_IsMeasuredInUtf8Bytes()
+    {
+        // Fewer characters than the limit, but "é" is two bytes in UTF-8.
+        string rollout = RulesRolloutOfBytes(EnvironmentConfigRules.MaxRolloutBytes + 2, 'é');
+        rollout.Length.ShouldBeLessThan(EnvironmentConfigRules.MaxRolloutBytes);
+
+        Configure(NewFlag(), rollout).Keys.ShouldBe(["Rollout"]);
     }
 
     [Fact]
@@ -192,17 +204,30 @@ public sealed class EnvironmentConfigRulesTests
     }
 
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"maybe"}""", "maybe")]
+    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "maybe")]
     [InlineData(
         """{"type":"percentage","percentage":50,"variation":"on","otherwise":"later"}""",
+        "otherwise",
         "later"
     )]
     [InlineData(
         """{"type":"roles","roles":["beta"],"variation":"later","otherwise":"off"}""",
+        "variation",
         "later"
     )]
-    public void TryConfigure_RolloutServesAVariationNotInTheMenu_ReturnsARolloutError(
+    [InlineData(
+        """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"on"}},{"conditions":[{"attribute":"roles","operator":"in","values":["qa"]}],"serve":{"variation":"later"}}],"fallthrough":{"variation":"off"}}""",
+        "rules[1].serve.variation",
+        "later"
+    )]
+    [InlineData(
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"later"}}""",
+        "fallthrough.variation",
+        "later"
+    )]
+    public void TryConfigure_RolloutServesAVariationNotInTheMenu_ReturnsAnErrorAtItsPath(
         string rollout,
+        string path,
         string missing
     )
     {
@@ -210,11 +235,9 @@ public sealed class EnvironmentConfigRulesTests
 
         IReadOnlyDictionary<string, string[]> errors = Configure(flag, rollout);
 
-        errors.Keys.ShouldBe(["Rollout"]);
-        errors["Rollout"]
-            .ShouldBe([
-                $"The rollout serves Variation '{missing}', which isn't in the Flag's menu.",
-            ]);
+        errors.Keys.ShouldBe([$"Rollout.{path}"]);
+        errors[$"Rollout.{path}"]
+            .ShouldBe([$"'{path}' serves Variation '{missing}', which isn't in the Flag's menu."]);
         ShouldBeUnchanged(flag);
     }
 
@@ -227,16 +250,40 @@ public sealed class EnvironmentConfigRulesTests
             offVariation: "maybe"
         );
 
-        errors.Keys.ShouldBe(["OffVariation", "Rollout"], ignoreOrder: true);
+        errors.Keys.ShouldBe(["OffVariation", "Rollout.variation"], ignoreOrder: true);
     }
 
-    /// <summary>A valid <c>roles</c> rollout whose JSON text is exactly <paramref name="length"/> characters.</summary>
-    private static string RolesRolloutOfLength(int length)
+    /// <summary>
+    /// A valid <c>rules</c> rollout, within every count and length limit, whose JSON text is exactly
+    /// <paramref name="bytes"/> bytes of UTF-8, made of one <c>userId in</c> Condition with values of
+    /// <paramref name="fill"/> (one or two bytes).
+    /// </summary>
+    private static string RulesRolloutOfBytes(int bytes, char fill = 'u')
     {
-        const string Prefix = "{\"type\":\"roles\",\"roles\":[\"";
-        const string Suffix = "\"],\"variation\":\"on\",\"otherwise\":\"off\"}";
-        string rollout = Prefix + new string('r', length - Prefix.Length - Suffix.Length) + Suffix;
-        rollout.Length.ShouldBe(length);
+        const string Prefix =
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":[""";
+        const string Suffix =
+            """]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}""";
+        int width = System.Text.Encoding.UTF8.GetByteCount(fill.ToString());
+        int remaining = bytes - Prefix.Length - Suffix.Length;
+        List<string> values = [];
+        while (remaining > 0)
+        {
+            // Each value costs its quotes and a comma, except the first.
+            int overhead = values.Count == 0 ? 2 : 3;
+            int chars = Math.Min(200, (remaining - overhead) / width);
+            values.Add("\"" + new string(fill, chars) + "\"");
+            remaining -= overhead + (chars * width);
+            if (remaining is > 0 and < 4 + 3)
+            {
+                // Too little left for another value: widen this one with single-byte characters.
+                values[^1] = values[^1].Insert(1, new string('u', remaining));
+                remaining = 0;
+            }
+        }
+
+        string rollout = Prefix + string.Join(",", values) + Suffix;
+        System.Text.Encoding.UTF8.GetByteCount(rollout).ShouldBe(bytes);
         return rollout;
     }
 }

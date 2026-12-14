@@ -27,6 +27,7 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
         "reason",
         "errorCode",
         "errorMessage",
+        "ruleIndex",
     ];
 
     public FlagEvaluationContractTests(BanderasApiFactory factory)
@@ -50,6 +51,23 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
         detail.GetProperty("reason").GetString().ShouldBe("TargetingMatch");
         detail.GetProperty("errorCode").ValueKind.ShouldBe(JsonValueKind.Null);
         detail.GetProperty("errorMessage").ValueKind.ShouldBe(JsonValueKind.Null);
+        detail.GetProperty("ruleIndex").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task EvaluationDetail_RuleMatch_HasANumericRuleIndexAsync()
+    {
+        await CreateContractFlagAsync(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-9"]}],"serve":{"variation":"control"}},{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"treatment"}}],"fallthrough":{"variation":"control"}}"""
+        );
+
+        using JsonDocument body = await EvaluateAsync("""{"userId":"u-1"}""");
+
+        JsonElement detail = body.RootElement;
+        detail.EnumerateObject().Select(p => p.Name).ShouldBe(DetailFields);
+        detail.GetProperty("reason").GetString().ShouldBe("TargetingMatch");
+        detail.GetProperty("ruleIndex").ValueKind.ShouldBe(JsonValueKind.Number);
+        detail.GetProperty("ruleIndex").GetInt32().ShouldBe(1);
     }
 
     [Fact]
@@ -69,6 +87,7 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
         detail.GetProperty("reason").GetString().ShouldBe("Error");
         detail.GetProperty("errorCode").GetString().ShouldBe("TargetingKeyMissing");
         detail.GetProperty("errorMessage").ValueKind.ShouldBe(JsonValueKind.String);
+        detail.GetProperty("ruleIndex").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
     [Fact]

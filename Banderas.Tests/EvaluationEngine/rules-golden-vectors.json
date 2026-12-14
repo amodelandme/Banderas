@@ -1,0 +1,2729 @@
+{
+  "formatVersion": 1,
+  "description": "Golden test vectors for 'rules' rollouts (spec #154). See rules-format.md in this folder.",
+  "vectors": [
+    {
+      "description": "no Rules: the Fallthrough serves its Variation with Reason Default",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "on"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "no Rules: the Fallthrough needs no user ID",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "on"
+        }
+      },
+      "context": {},
+      "expected": {
+        "variationKey": "on",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "no Rule met: the Fallthrough serves with Reason Default and no Rule index",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-2"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId in: a listed user ID meets the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-17",
+                  "u-42"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-42"
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId in: comparison is case-sensitive",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-42"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "U-42"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId in: no trimming, so a user ID with spaces doesn't equal the value without",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "alice"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": " alice "
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId in: a value with spaces matches the same user ID exactly",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  " alice "
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": " alice "
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId in: non-ASCII is compared exactly",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "josé"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "josé"
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId notIn: a user ID not listed meets the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "notIn",
+                "values": [
+                  "u-17",
+                  "u-42"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId notIn: a listed user ID doesn't meet the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "notIn",
+                "values": [
+                  "u-17",
+                  "u-42"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-17"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId in: a missing user ID never meets the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {},
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId notIn: a missing user ID never meets the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "notIn",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {},
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "userId notIn: an empty user ID counts as missing",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "notIn",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": ""
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: any listed role meets the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff",
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "viewer",
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: ASCII letters fold, so Admin equals admin",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "admin"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "Admin"
+        ]
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: ASCII folding works both ways",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "BETA-Tester"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "beta-tester"
+        ]
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: non-ASCII letters don't fold, so É doesn't equal é",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "équipe"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "Équipe"
+        ]
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: identical non-ASCII roles match",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "équipe"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "équipe"
+        ]
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: the Kelvin sign doesn't fold to k",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "k"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "K"
+        ]
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: no listed role, no match",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "viewer"
+        ]
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles notIn: no listed role meets the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "notIn",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "viewer"
+        ]
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles notIn: one listed role, folded, fails the Rule",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "notIn",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "viewer",
+          "STAFF"
+        ]
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles in: empty roles count as missing",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": []
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles notIn: empty roles count as missing, so no match",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "notIn",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": []
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "roles notIn: no roles sent count as missing, so no match",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "notIn",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Conditions are joined by AND: all hold",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              },
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Conditions are joined by AND: one fails, so the Rule doesn't apply",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              },
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "staff"
+        ]
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "first match wins: two Rules met, the first decides",
+      "flag": {
+        "key": "button-color",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "grey",
+        "variations": [
+          {
+            "key": "grey",
+            "kind": "string",
+            "value": "grey"
+          },
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "blue"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "green"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "grey"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "first match wins: the Rule index is the position of the Rule that decided",
+      "flag": {
+        "key": "button-color",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "grey",
+        "variations": [
+          {
+            "key": "grey",
+            "kind": "string",
+            "value": "grey"
+          },
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "blue"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-9"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "green"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "grey"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "TargetingMatch",
+        "ruleIndex": 2,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "OR is two Rules serving the same Variation: the second one",
+      "flag": {
+        "key": "button-color",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "grey",
+        "variations": [
+          {
+            "key": "grey",
+            "kind": "string",
+            "value": "grey"
+          },
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-7"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "blue"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "blue"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "grey"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "roles": [
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "TargetingMatch",
+        "ruleIndex": 1,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "a Rule may serve the Fallthrough's Variation and still reports TargetingMatch",
+      "flag": {
+        "key": "button-color",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "grey",
+        "variations": [
+          {
+            "key": "grey",
+            "kind": "string",
+            "value": "grey"
+          },
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "grey"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "grey"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "grey",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "a Flag that is off serves its Off Variation, Reason Disabled, no Rule index",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": false,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Disabled",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "a Rule serving a Variation not in the menu is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "maybe"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-2"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "the Fallthrough serving a Variation not in the menu is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "maybe"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "Variation keys are case-sensitive: ON isn't in the menu",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "ON"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown field at the root is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "off"
+        },
+        "bucketBy": "country"
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown field in a Rule is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            },
+            "enabled": true
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown field in a Condition is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ],
+                "caseSensitive": false
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown field in a serve is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on",
+              "weight": 100
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown field in the Fallthrough is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "on",
+          "note": "x"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown serve shape is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "on",
+                  "weight": 100
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown operator is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "startsWith",
+                "values": [
+                  "u-"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an operator name is case-sensitive",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "IN",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an unknown Attribute is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "country",
+                "operator": "in",
+                "values": [
+                  "NL"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a Rule without Conditions is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a Condition without values is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": []
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an empty string value is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  ""
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a missing Fallthrough is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": []
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "missing rules is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "fallthrough": {
+          "variation": "on"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a Rule without a serve is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ]
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a null Rule is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          null
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a broken Rule is ParseError even when an earlier Rule would decide",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": []
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    }
+  ]
+}

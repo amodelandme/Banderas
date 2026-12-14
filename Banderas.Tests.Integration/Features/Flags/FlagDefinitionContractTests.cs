@@ -114,7 +114,8 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
 
     // Every rule the configure operation applies answers with this one shape: the menu checks, and since #118
     // the rollout rules too (length, the engine's parse, unknown fields), which the validator used to answer
-    // without "type", "detail" and "instance". The change was accepted on #118.
+    // without "type", "detail" and "instance". The change was accepted on #118. Since #157 an error inside the
+    // rollout is keyed by its path.
     [Theory]
     [InlineData(
         """{"isOn":true,"offVariation":"nope","rollout":{"type":"everyone","variation":"control"}}""",
@@ -122,7 +123,11 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
     )]
     [InlineData(
         """{"isOn":true,"offVariation":"control","rollout":{"type":"everyone","variation":"nope"}}""",
-        "Rollout"
+        "Rollout.variation"
+    )]
+    [InlineData(
+        """{"isOn":true,"offVariation":"control","rollout":{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":[]}],"serve":{"variation":"control"}}],"fallthrough":{"variation":"control"}}}""",
+        "Rollout.rules[0].conditions[0].values"
     )]
     [InlineData(
         """{"isOn":true,"offVariation":"control","rollout":{"type":"gradual"}}""",

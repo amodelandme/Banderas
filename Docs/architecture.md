@@ -331,7 +331,8 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
   If the server cleaned `" user-123 "` silently, the same user could land in different Buckets
   on the server and in the SDK. A 400 makes the caller fix the value once, everywhere.
 - **Never cleaned.** The rollout is validated with the engine (`Rollout.Parse`, which also
-  rejects unknown fields, plus `EnvironmentConfigRules` for the 2,000-character cap) and stored as
+  rejects unknown fields anywhere in the document, plus `EnvironmentConfigRules` for the write-side
+  size and count limits) and stored as
   `Rollout.ToJson()`. Variation keys that refer to the menu must match it exactly.
 - **Non-HTTP surfaces** (the seeder, future CLI or jobs) call `InputSanitizer` themselves.
   **AI prompts** have their own layer, `IPromptSanitizer`.
@@ -346,7 +347,7 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 | Description | 500 chars |
 | Tags | 20 entries × 50 chars, `^[a-z0-9_-]+\z` after lowercasing |
 | Variations | 1–20 per Flag, one kind; key `^[a-z0-9\-_]+\z` ≤ 50 chars; value ≤ 2,000 chars |
-| Rollout | 2,000 chars of JSON; percentage 0–100 with at most two decimals; roles non-empty |
+| Rollout | 32 KB (32,768 bytes) of JSON; `rules`: ≤ 50 Rules, ≤ 10 Conditions per Rule, ≤ 500 values per Condition, values 1–256 chars (writer only, never the engine); percentage 0–100 with at most two decimals; roles non-empty |
 | `userId` | 256 chars, optional |
 | `roles` | 50 entries × 1–100 chars, optional |
 
@@ -440,8 +441,10 @@ anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), re
    hands them to the one configure operation, `Shared/EnvironmentConfigRules.TryConfigure`
    (#118). The seeder calls the same operation.
 3. `TryConfigure` rejects an Archived Flag (409), then parses the rollout once with the engine
-   and checks the 2,000-character cap, the engine's validation (unknown fields included), and
-   that the Off Variation and every Variation the rollout serves are in the menu. Any failure is a 400 with field errors.
+   and checks the 32 KB size limit, the engine's validation (unknown fields included), the `rules`
+   count and length limits, and that the Off Variation and every Variation the rollout serves are in
+   the menu. Any failure is a 400 with field errors; an error inside the rollout is keyed by its
+   path, such as `Rollout.rules[2].conditions[0].values` (#157).
 4. `FlagDefinition.Configure` replaces that one config; other Environments are untouched.
 
 ```
@@ -482,7 +485,7 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
 | Unexpected route values | `RouteParameterGuard` key patterns |
 | SQL injection | EF Core parameterized queries only |
 | Mass assignment, server-owned fields | `sealed record` DTOs that reject unknown fields |
-| Rollout injection | Engine parsing + unknown-field rejection + 2,000-char cap; never executed as code |
+| Rollout injection | Engine parsing + unknown-field rejection + 32 KB and count limits; never executed as code |
 | Key reuse after archiving | Plain unique index on (Project, Flag Key) |
 | Prompt injection | `IPromptSanitizer` + an inert-data system prompt + output validation |
 | Error leakage | ProblemDetails with no stack traces or .NET type names |
