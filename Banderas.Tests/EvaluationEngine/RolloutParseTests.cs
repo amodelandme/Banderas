@@ -395,7 +395,11 @@ public sealed class RolloutParseTests
     [Theory]
     [InlineData("[]", "The rollout must be a JSON object.")]
     [InlineData("not json", "The rollout isn't valid JSON.")]
-    public void Parse_WhenNotAnObject_SaysSo(string json, string message)
+    [InlineData(null, "The rollout is missing.")]
+    [InlineData("", "The rollout is missing.")]
+    [InlineData(" ", "The rollout is missing.")]
+    [InlineData("null", "The rollout is null.")]
+    public void Parse_WhenNotAnObject_SaysSoAtTheRoot(string? json, string message)
     {
         Rollout.Parse(json).FieldErrors.ShouldBe([new RolloutError("", message)]);
     }

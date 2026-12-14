@@ -57,10 +57,11 @@ Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
 | #156 (strict reading, ASCII role folding), 2026-12-14 | 98.16% | 160 | 2 | 1 |
 | #157 (`rules` rollouts, path-carrying errors), 2026-12-14 | 98.59% | 279 | 2 | 2 |
 | #158 (weighted Splits), 2026-12-14 | 98.37% | 362 | 2 | 4 |
-| #159 (Attributes, the full operator set, exact numbers), 2026-12-14 | **97.56%** | 480 | 7 | 5 |
+| #159 (Attributes, the full operator set, exact numbers), 2026-12-14 | 97.56% | 480 | 7 | 5 |
+| #160 (old rollout types removed), 2026-12-14 | **97.35%** | 404 | 7 | 4 |
 
-The twelve mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
-(a null menu has already failed the Off Variation check), the `UnreachableException` message, both
+The eleven mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
+(a null menu has already failed the Off Variation check), both
 mutants of `path is null` in `Rollout.Relative` (the only parse failure without a path, a missing
 `type`, returns before `Relative` is called), and both mutants of the `UnreachableException` after the
 loop in `Serve.Choose` (validated weights add up to 100, so every Bucket finds an entry first), and
