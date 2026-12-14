@@ -89,7 +89,8 @@ public sealed record EnvironmentConfigResponse(
 /// </item>
 /// <item>
 /// <c>{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}</c>: serves <c>variation</c> to
-/// users with any listed role (case-insensitive; at least one role) and <c>otherwise</c> to the rest.
+/// users with any listed role (ASCII case-insensitive: <c>A–Z</c> equals <c>a–z</c>, nothing else folds; at
+/// least one role) and <c>otherwise</c> to the rest.
 /// </item>
 /// </list>
 /// </param>

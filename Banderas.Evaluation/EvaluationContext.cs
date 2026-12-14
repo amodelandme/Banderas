@@ -5,7 +5,7 @@ namespace Banderas.Evaluation;
 /// cleans or changes case, so the server and every SDK hash identical bytes.
 /// </summary>
 /// <param name="UserId">The user ID (the OpenFeature targeting key). Percentage rollouts need a non-empty one.</param>
-/// <param name="Roles">The user's roles. A <c>roles</c> rollout matches them case-insensitively.</param>
+/// <param name="Roles">The user's roles. A <c>roles</c> rollout matches them ASCII case-insensitively.</param>
 public sealed record EvaluationContext(string? UserId, IReadOnlyList<string>? Roles = null)
 {
     /// <summary>The roles, never <see langword="null"/>.</summary>

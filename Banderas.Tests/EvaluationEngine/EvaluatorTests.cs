@@ -167,8 +167,40 @@ public sealed class EvaluatorTests
         );
     }
 
+    // Roles fold ASCII letters only, so every SDK language reproduces the match exactly (#156).
+    [Theory]
+    [InlineData("équipe", "équipe")]
+    [InlineData("ÉQUIPE", "Équipe")]
+    [InlineData("Admin-Ä", "admin-Ä")]
+    public void Evaluate_WhenRolesDifferOnlyInAsciiCase_ServesVariationWithReasonTargetingMatch(
+        string listed,
+        string role
+    )
+    {
+        Evaluator
+            .Evaluate(Roles($"[\"{listed}\"]"), "checkout", new("user-1", [role]))
+            .Reason.ShouldBe(EvaluationReason.TargetingMatch);
+    }
+
+    [Theory]
+    [InlineData("équipe", "ÉQUIPE")] // É/é aren't ASCII letters
+    [InlineData("admin-ä", "admin-Ä")]
+    [InlineData("ı", "I")] // Turkish dotless i
+    [InlineData("kelvin", "\u212Aelvin")] // Kelvin sign, which OrdinalIgnoreCase folds to 'k'
+    public void Evaluate_WhenRolesDifferInNonAsciiCase_ServesOtherwiseWithReasonDefault(
+        string listed,
+        string role
+    )
+    {
+        Evaluator
+            .Evaluate(Roles($"[\"{listed}\"]"), "checkout", new("user-1", [role]))
+            .Reason.ShouldBe(EvaluationReason.Default);
+    }
+
     [Theory]
     [InlineData("viewer")]
+    [InlineData("admins")]
+    [InlineData("admi")]
     [InlineData(" admin")] // exact input: never trimmed
     [InlineData("admin ")]
     public void Evaluate_WhenUserHasNoListedRole_ServesOtherwiseWithReasonDefault(string role)
@@ -207,6 +239,16 @@ public sealed class EvaluatorTests
     [InlineData("""{"type":"roles","roles":[],"variation":"on","otherwise":"off"}""")]
     [InlineData("""{"type":"roles","roles":[""],"variation":"on","otherwise":"off"}""")]
     [InlineData("""{"type":"roles","roles":["admin"],"variation":"on"}""")]
+    // An unknown field fails closed (ADR-0013): an older reader never guesses past a newer field.
+    [InlineData("""{"type":"everyone","variation":"on","otherwise":"off"}""")]
+    [InlineData("""{"type":"everyone","variation":"on","bucketBy":"country"}""")]
+    [InlineData(
+        """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off","x":1}"""
+    )]
+    [InlineData(
+        """{"type":"roles","roles":["admin"],"variation":"on","otherwise":"off","x":null}"""
+    )]
+    [InlineData("""{"variation":"on","type":"everyone","Variation":"on"}""")] // names are case-sensitive
     public void Evaluate_WhenRolloutIsMissingOrInvalid_ReturnsParseError(string? rollout)
     {
         Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: rollout));

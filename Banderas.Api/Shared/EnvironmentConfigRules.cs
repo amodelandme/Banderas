@@ -14,9 +14,8 @@ namespace Banderas.Api.Shared;
 /// <remarks>
 /// <para>The rollout is parsed once, by the engine (ADR-0005), and validated, never sanitized.</para>
 /// <para>
-/// On top of the engine's own validation, a write rejects fields the rollout's type doesn't define. The
-/// engine ignores unknown fields so an older SDK can read a newer document, but a write that names one is
-/// almost always a typo, and every <c>/api/v1</c> request rejects unknown fields.
+/// A field the rollout's type doesn't define is rejected by the engine's own parse (ADR-0013), as every
+/// <c>/api/v1</c> request rejects unknown fields, so the write and read sides apply the same rule.
 /// </para>
 /// </remarks>
 internal static class EnvironmentConfigRules
@@ -42,7 +41,7 @@ internal static class EnvironmentConfigRules
     /// </summary>
     /// <remarks>
     /// In order: the Flag isn't archived (it takes no change, valid or not); the rollout is a JSON object of at
-    /// most <see cref="MaxRolloutLength"/> characters that the engine accepts and that names no unknown field;
+    /// most <see cref="MaxRolloutLength"/> characters that the engine accepts (no unknown field included);
     /// then the Off Variation and every Variation the rollout serves are in the menu. A rollout that fails the
     /// first checks can't be compared with the menu, so its errors come alone. The rollout is stored in the
     /// engine's canonical form: the same document, without formatting.
@@ -92,13 +91,6 @@ internal static class EnvironmentConfigRules
             return RolloutErrors(parsed.Errors);
         }
 
-        string canonical = parsed.Rollout.ToJson();
-        string[] unknownFields = UnknownFields(rollout, canonical);
-        if (unknownFields.Length > 0)
-        {
-            return RolloutErrors(unknownFields);
-        }
-
         string[] menu = [.. flag.Variations.Select(v => v.Key)];
         Dictionary<string, string[]> errors = [];
         if (!menu.Contains(offVariation, StringComparer.Ordinal))
@@ -120,7 +112,7 @@ internal static class EnvironmentConfigRules
             return errors;
         }
 
-        flag.Configure(environment, isOn, offVariation, canonical);
+        flag.Configure(environment, isOn, offVariation, parsed.Rollout.ToJson());
         return NoErrors;
     }
 
@@ -139,25 +131,4 @@ internal static class EnvironmentConfigRules
 
     private static Dictionary<string, string[]> RolloutErrors(IEnumerable<string> errors) =>
         new() { [RolloutField] = [.. errors] };
-
-    /// <summary>The fields of <paramref name="rollout"/> that its canonical form doesn't have, once each.</summary>
-    private static string[] UnknownFields(JsonElement rollout, string canonical)
-    {
-        using JsonDocument document = JsonDocument.Parse(canonical);
-        HashSet<string> known =
-        [
-            .. document.RootElement.EnumerateObject().Select(property => property.Name),
-        ];
-        string type = rollout.GetProperty("type").GetString()!;
-
-        return
-        [
-            .. rollout
-                .EnumerateObject()
-                .Select(property => property.Name)
-                .Where(name => !known.Contains(name))
-                .Distinct(StringComparer.Ordinal)
-                .Select(name => $"'{name}' isn't a field of a '{type}' rollout."),
-        ];
-    }
 }

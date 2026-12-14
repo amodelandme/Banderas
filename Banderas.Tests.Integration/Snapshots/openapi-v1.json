@@ -2569,7 +2569,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Optional. The user's roles, at most 50, each 1–100 characters. A `roles` rollout matches them\ncase-insensitively."
+            "description": "Optional. The user's roles, at most 50, each 1–100 characters. A `roles` rollout matches them\nASCII case-insensitively: `Admin` matches `admin`, but `É` doesn't match `é`."
           }
         },
         "additionalProperties": false,
@@ -2716,7 +2716,7 @@
             ]
           },
           "reason": {
-            "description": "Why: `Disabled`, `Split`, `TargetingMatch`, `Default` or `Error`.",
+            "description": "Why: `Disabled`, `Split`, `TargetingMatch` (a listed role matched, ASCII case-insensitively),\n`Default` or `Error`.",
             "$ref": "#/components/schemas/EvaluationReason"
           },
           "errorCode": {
@@ -2953,7 +2953,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Serves `variation` to users with any listed role (case-insensitive), with Reason Targeting Match, and `otherwise` to everyone else, with Reason Default."
+        "description": "Serves `variation` to users with any listed role (ASCII case-insensitive: `A–Z` equals `a–z`, nothing else folds), with Reason Targeting Match, and `otherwise` to everyone else, with Reason Default."
       },
       "Rollout": {
         "oneOf": [
@@ -3056,7 +3056,7 @@
             "description": "The key of the Variation served while the Flag is off. Must be in the Flag's menu (exact match)."
           },
           "rollout": {
-            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,\n    never sanitized.\n    * {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (case-insensitive; at least one role) and otherwise to the rest.",
+            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,\n    never sanitized.\n    * {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (ASCII case-insensitive: A–Z equals a–z, nothing else folds; at\nleast one role) and otherwise to the rest.",
             "$ref": "#/components/schemas/Rollout"
           }
         },

@@ -172,7 +172,7 @@ Design session: 14 December 2026. Decisions: ADR-0013; the spec issue records th
       `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`
 * [ ] User targeting by ID and by role, as Conditions on the built-in `userId` and `roles`
 * [ ] Weighted Splits across Variations, on the frozen Bucket (no new bucketing ADR)
-* [ ] Readers reject unknown fields (ADR-0013)
+* [x] Readers reject unknown fields (ADR-0013)
 * [ ] `everyone`, `percentage` and `roles` converted to Rules by a migration, then removed
 * [ ] Health Analysis sends the model a summary of each Rollout, never Condition values
 * [ ] Language-neutral golden vectors and an SDK-author spec for Rules
