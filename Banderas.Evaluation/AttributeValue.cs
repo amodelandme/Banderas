@@ -1,4 +1,7 @@
+using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -31,7 +34,8 @@ public enum AttributeValueKind
 /// </summary>
 /// <remarks>
 /// In JSON it is a plain string, number or boolean. Reading <c>null</c> gives a <see langword="null"/>
-/// reference; reading an array, an object or a number that doesn't fit <see cref="decimal"/> is a
+/// reference; reading an array, an object, or a number a <see cref="decimal"/> can't hold exactly (too large,
+/// or with more significant digits than it keeps, so that it would be rounded) is a
 /// <see cref="JsonException"/>.
 /// </remarks>
 [JsonConverter(typeof(AttributeValueJsonConverter))]
@@ -81,6 +85,73 @@ public sealed class AttributeValue : IEquatable<AttributeValue>
     /// <summary>A boolean value.</summary>
     public static AttributeValue FromBoolean(bool value) =>
         new(AttributeValueKind.Boolean, boolean: value);
+
+    /// <summary>
+    /// Reads a JSON value as an Attribute value: a string, a number a <see cref="decimal"/> holds exactly, or a
+    /// boolean. <see langword="false"/> for anything else: <c>null</c>, an array, an object, or a number that
+    /// is too large or would be rounded (<c>1e-30</c>, <c>0.10000000000000000000000000001</c>).
+    /// </summary>
+    public static bool TryFromJson(
+        JsonElement element,
+        [NotNullWhen(true)] out AttributeValue? value
+    )
+    {
+        value = element.ValueKind switch
+        {
+            JsonValueKind.String => FromString(element.GetString()!),
+            JsonValueKind.Number when TryParseExact(element.GetRawText(), out decimal number) =>
+                FromDecimal(number),
+            JsonValueKind.True => FromBoolean(true),
+            JsonValueKind.False => FromBoolean(false),
+            _ => null,
+        };
+        return value is not null;
+    }
+
+    /// <summary>
+    /// Parses a JSON number into a <see cref="decimal"/> only when the decimal has exactly its value: not when
+    /// it overflows, and not when <see cref="decimal"/>'s 28–29 significant digits would round it. Trailing
+    /// zeros don't count: <c>50.000</c> is 50.
+    /// </summary>
+    internal static bool TryParseExact(string json, out decimal value) =>
+        decimal.TryParse(json, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+        && Canonical(json) is { } exact
+        && exact == Canonical(value.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// A number's value as text that doesn't depend on how it was written: sign, significant digits and power
+    /// of ten (<c>-0.0350</c> and <c>-35e-3</c> both give <c>-35E-3</c>; every zero gives <c>0</c>).
+    /// <see langword="null"/> when the exponent doesn't fit a <see cref="long"/>.
+    /// </summary>
+    private static string? Canonical(string number)
+    {
+        string sign = number.StartsWith('-') ? "-" : string.Empty;
+        string rest = number.TrimStart('-');
+        long exponent = 0;
+        int e = rest.IndexOfAny(['e', 'E']);
+        if (e >= 0)
+        {
+            if (!long.TryParse(rest.AsSpan(e + 1), CultureInfo.InvariantCulture, out exponent))
+            {
+                return null;
+            }
+
+            rest = rest[..e];
+        }
+
+        int dot = rest.IndexOf('.', StringComparison.Ordinal);
+        if (dot >= 0)
+        {
+            exponent -= rest.Length - dot - 1;
+            rest = rest.Remove(dot, 1);
+        }
+
+        string digits = rest.TrimStart('0');
+        string significant = digits.TrimEnd('0');
+        return significant.Length == 0
+            ? "0"
+            : $"{sign}{significant}E{exponent + digits.Length - significant.Length}";
+    }
 
     /// <summary>A string value (see <see cref="FromString"/>).</summary>
     public static implicit operator AttributeValue(string value) => FromString(value);
@@ -137,11 +208,16 @@ internal sealed class AttributeValueJsonConverter : JsonConverter<AttributeValue
         reader.TokenType switch
         {
             JsonTokenType.String => AttributeValue.FromString(reader.GetString()!),
-            JsonTokenType.Number when reader.TryGetDecimal(out decimal number) =>
-                AttributeValue.FromDecimal(number),
+            JsonTokenType.Number
+                when AttributeValue.TryParseExact(
+                    Encoding.UTF8.GetString(
+                        reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan
+                    ),
+                    out decimal number
+                ) => AttributeValue.FromDecimal(number),
             JsonTokenType.True => AttributeValue.FromBoolean(true),
             JsonTokenType.False => AttributeValue.FromBoolean(false),
-            // An array, an object, or a number too large for decimal. The serializer adds the path.
+            // An array, an object, or a number a decimal can't hold exactly. The serializer adds the path.
             _ => throw new JsonException(),
         };
 

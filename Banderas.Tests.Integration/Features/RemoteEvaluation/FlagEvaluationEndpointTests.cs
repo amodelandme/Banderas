@@ -402,6 +402,16 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
                 "Attributes.seats"
             },
             {
+                "a number with more digits than a decimal holds",
+                """{"attributes":{"seats":50.00000000000000000000000000001}}""",
+                "Attributes.seats"
+            },
+            {
+                "a number a decimal would round to 0",
+                """{"attributes":{"seats":1e-30}}""",
+                "Attributes.seats"
+            },
+            {
                 "a string over 256 characters",
                 Attributes($"\"email\":\"{new string('e', 257)}\""),
                 "Attributes.email"

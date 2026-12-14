@@ -19,8 +19,8 @@ internal static partial class AttributeNameRules
     public const string Pattern = @"^[A-Za-z_][A-Za-z0-9_.-]*\z";
 
     /// <summary>The rule in words, for error messages and the API docs.</summary>
-    public const string Description =
-        "1–100 characters: a letter or '_', then letters, digits, '_', '.' or '-'";
+    public static readonly string Description =
+        $"1–{MaxLength} characters: a letter or '_', then letters, digits, '_', '.' or '-'";
 
     /// <summary>Whether <paramref name="name"/> is a valid Attribute name.</summary>
     public static bool IsValid(string? name) =>

@@ -72,7 +72,7 @@ An Attribute named `userId` or `roles` in the map is ignored: those names always
 ### Comparing values
 
 - **Strings** compare ordinally and case-sensitively, exactly as given: no trimming, no Unicode normalization, code unit by code unit. `"NL"` isn't `"nl"`.
-- **Numbers** compare as exact decimals, never as binary floating point: `0.3` equals `0.30`, `10` equals `10.0`, and `0.1 + 0.2` problems can't occur. A value must fit a 128-bit decimal (.NET `decimal`: up to 28–29 significant digits, magnitude below 7.9 × 10²⁸). A document with a number outside that range fails strict reading; the server rejects such an Attribute in an evaluate request.
+- **Numbers** compare as exact decimals, never as binary floating point: `0.3` equals `0.30`, `10` equals `10.0`, and `0.1 + 0.2` problems can't occur. A value must be one a 128-bit decimal (.NET `decimal`) holds **exactly**: magnitude below 7.9 × 10²⁸, and no more significant digits than it keeps (28–29). Never round: `50.00000000000000000000000000001` and `1e-30` are not 50 and 0, they are invalid. Trailing zeros and exponents don't matter (`50.000` and `5e1` are 50). A document with a number a decimal can't hold exactly fails strict reading; the server rejects such an Attribute in an evaluate request.
 - **Booleans** equal only booleans.
 
 ### Role folding

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Banderas.Api.Infrastructure.Auth;
 using Banderas.Api.Infrastructure.Http;
 using Banderas.Evaluation;
@@ -89,7 +88,7 @@ public sealed class FlagEvaluationController : ControllerBase
             project,
             environment,
             key,
-            ToContext(request),
+            request.ToContext(),
             ct
         );
 
@@ -101,32 +100,6 @@ public sealed class FlagEvaluationController : ControllerBase
 
         return Ok(detail);
     }
-
-    /// <summary>
-    /// The engine's context for a validated request: every value exactly as sent. The validator has checked
-    /// that each Attribute is a string, a number that fits a decimal, or a boolean.
-    /// </summary>
-    private static EvaluationContext ToContext(EvaluateFlagRequest request) =>
-        new(request.UserId, request.Roles)
-        {
-            Attributes = request.Attributes?.ToDictionary(
-                attribute => attribute.Key,
-                attribute => ToAttributeValue(attribute.Value),
-                StringComparer.Ordinal
-            ),
-        };
-
-    private static AttributeValue ToAttributeValue(JsonElement value) =>
-        value.ValueKind switch
-        {
-            JsonValueKind.String => AttributeValue.FromString(value.GetString()!),
-            JsonValueKind.Number => AttributeValue.FromDecimal(value.GetDecimal()),
-            JsonValueKind.True => AttributeValue.FromBoolean(true),
-            JsonValueKind.False => AttributeValue.FromBoolean(false),
-            _ => throw new InvalidOperationException(
-                $"EvaluateFlagRequestValidator lets no {value.ValueKind} Attribute through."
-            ),
-        };
 
     private ObjectResult FlagNotFound(string project, string key)
     {

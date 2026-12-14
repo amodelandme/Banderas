@@ -97,24 +97,33 @@ public sealed class EvaluateFlagRequestValidator : AbstractValidator<EvaluateFla
         }
     }
 
-    /// <summary>Why an Attribute's value can't be evaluated, or <see langword="null"/> when it can.</summary>
-    private static string? CheckValue(JsonElement value) =>
-        value.ValueKind switch
+    /// <summary>
+    /// Why an Attribute's value can't be evaluated, or <see langword="null"/> when it can. The value is read by
+    /// the engine's own <see cref="AttributeValue.TryFromJson"/>, as <see cref="EvaluationContextMapping"/>
+    /// reads it, so the two can't disagree; the switch only words the rejection.
+    /// </summary>
+    private static string? CheckValue(JsonElement value)
+    {
+        if (!AttributeValue.TryFromJson(value, out AttributeValue? attribute))
         {
-            JsonValueKind.True or JsonValueKind.False => null,
-            JsonValueKind.Number => value.TryGetDecimal(out _)
-                ? null
-                : "must be a number that fits a decimal: numbers compare exactly.",
-            JsonValueKind.String => value.GetString() switch
+            return value.ValueKind switch
             {
-                { Length: > MaxAttributeStringLength } =>
-                    $"must be at most {MaxAttributeStringLength} characters.",
-                string text when !IsClean(text) => NotCleanMessage,
-                _ => null,
-            },
-            JsonValueKind.Null => "must be a string, a number or a boolean, not null.",
-            _ => "must be a string, a number or a boolean, not an array or an object.",
+                JsonValueKind.Number =>
+                    "must be a number a decimal holds exactly (at most 28 significant digits, "
+                        + "magnitude below 7.9e28): numbers compare exactly, never rounded.",
+                JsonValueKind.Null => "must be a string, a number or a boolean, not null.",
+                _ => "must be a string, a number or a boolean, not an array or an object.",
+            };
+        }
+
+        return attribute.StringValue switch
+        {
+            { Length: > MaxAttributeStringLength } =>
+                $"must be at most {MaxAttributeStringLength} characters.",
+            string text when !IsClean(text) => NotCleanMessage,
+            _ => null,
         };
+    }
 
     /// <summary>An invalid name as it can be echoed: at most 100 characters.</summary>
     private static string Shorten(string name) =>

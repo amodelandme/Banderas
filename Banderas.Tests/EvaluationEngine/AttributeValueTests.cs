@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Banderas.Evaluation;
 using Shouldly;
@@ -81,9 +82,63 @@ public sealed class AttributeValueTests
     [InlineData("[1]")]
     [InlineData("{}")]
     [InlineData("1e30")]
+    [InlineData("50.00000000000000000000000000001")]
     public void Json_RejectsAnythingButAStringNumberOrBoolean(string json)
     {
         Should.Throw<JsonException>(() => JsonSerializer.Deserialize<AttributeValue>(json));
+    }
+
+    [Theory]
+    [InlineData("50.000", "50.000")]
+    [InlineData("1E2", "100")]
+    [InlineData("-35e-3", "-0.035")]
+    [InlineData("-0.0350", "-0.0350")]
+    [InlineData("0e5", "0")]
+    [InlineData("-0", "0")]
+    [InlineData("79228162514264337593543950335", "79228162514264337593543950335")]
+    [InlineData("0.0000000000000000000000000001", "0.0000000000000000000000000001")]
+    public void TryFromJson_ReadsANumberADecimalHoldsExactly(string json, string expected)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        AttributeValue.TryFromJson(document.RootElement, out AttributeValue? value).ShouldBeTrue();
+
+        value.ShouldBe(
+            AttributeValue.FromDecimal(decimal.Parse(expected, CultureInfo.InvariantCulture))
+        );
+    }
+
+    [Theory]
+    [InlineData("50.00000000000000000000000000001")]
+    [InlineData("1e-30")]
+    [InlineData("0.00000000000000000000000000001")]
+    [InlineData("1e30")]
+    [InlineData("79228162514264337593543950336")]
+    [InlineData("1e99999999999999999999")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("{}")]
+    public void TryFromJson_RejectsAnythingADecimalCantHoldExactly_AndNonScalars(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        AttributeValue.TryFromJson(document.RootElement, out AttributeValue? value).ShouldBeFalse();
+        value.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData("\"NL\"", AttributeValueKind.String)]
+    [InlineData("true", AttributeValueKind.Boolean)]
+    [InlineData("false", AttributeValueKind.Boolean)]
+    [InlineData("7", AttributeValueKind.Number)]
+    public void TryFromJson_ReadsEachScalarKind(string json, AttributeValueKind kind)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        AttributeValue.TryFromJson(document.RootElement, out AttributeValue? value).ShouldBeTrue();
+
+        value.ToString().ShouldBe(json);
+        value.Kind.ShouldBe(kind);
     }
 
     [Fact]
