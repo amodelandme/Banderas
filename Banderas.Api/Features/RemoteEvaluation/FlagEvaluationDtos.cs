@@ -39,16 +39,18 @@ public sealed record EvaluateFlagRequest(
 /// Set only on Reason Error: <c>ParseError</c> or <c>TargetingKeyMissing</c>. (<c>FlagNotFound</c> is a 404.)
 /// </param>
 /// <param name="ErrorMessage">A human-readable explanation, set only on Reason Error.</param>
-/// <param name="RuleIndex">
-/// The 0-based position of the Rule that decided, in a <c>rules</c> rollout, or <see langword="null"/>: the
-/// Fallthrough decided, the rollout has no Rules, the Flag is off, or Reason Error.
-/// </param>
 public sealed record FlagEvaluationResponse(
     string FlagKey,
     string? VariationKey,
     JsonElement? Value,
     EvaluationReason Reason,
     EvaluationErrorCode? ErrorCode,
-    string? ErrorMessage,
-    int? RuleIndex
-);
+    string? ErrorMessage
+)
+{
+    /// <summary>
+    /// The 0-based position of the Rule that decided, in a <c>rules</c> rollout, or <see langword="null"/>: the
+    /// Fallthrough decided, the rollout has no Rules, the Flag is off, or Reason Error.
+    /// </summary>
+    public int? RuleIndex { get; init; }
+}

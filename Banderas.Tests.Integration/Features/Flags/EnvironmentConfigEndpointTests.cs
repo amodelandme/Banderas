@@ -260,7 +260,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         "variation",
         "'later'"
     )]
-    public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400AtItsPathAsync(
+    public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400NamingTheFieldAsync(
         string rollout,
         string field,
         string missingKey
@@ -271,11 +271,11 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await PutConfigAsync(ConfigJson(rollout: rollout));
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Keys.ShouldBe([$"Rollout.{field}"]);
-        problem
-            .Errors[$"Rollout.{field}"]
-            .ShouldHaveSingleItem()
-            .ShouldContain(missingKey, Case.Sensitive);
+        // The older types report at "Rollout" until #160 removes them; the message names the field.
+        problem.Errors.Keys.ShouldBe(["Rollout"]);
+        string error = problem.Errors["Rollout"].ShouldHaveSingleItem();
+        error.ShouldContain(missingKey, Case.Sensitive);
+        error.ShouldContain($"'{field}'", Case.Sensitive);
     }
 
     [Fact]
@@ -291,7 +291,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         );
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Keys.ShouldBe(["OffVariation", "Rollout.variation"], ignoreOrder: true);
+        problem.Errors.Keys.ShouldBe(["OffVariation", "Rollout"], ignoreOrder: true);
     }
 
     [Theory]

@@ -234,12 +234,13 @@ public sealed class RolloutParseTests
         rollout
             .CheckMenu(["on", "off"])
             .ShouldBe([
+                // An older rollout type: named in the message, reported at the root (#160 removes them).
                 new RolloutError(
-                    "variation",
+                    "",
                     "'variation' serves Variation 'ON', which isn't in the Flag's menu."
                 ),
                 new RolloutError(
-                    "otherwise",
+                    "",
                     "'otherwise' serves Variation 'ON', which isn't in the Flag's menu."
                 ),
             ]);
@@ -493,5 +494,50 @@ public sealed class RolloutParseTests
         json.ShouldBe(
             """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["b","a"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
+    }
+
+    [Theory]
+    [InlineData("[]", "The rollout must be a JSON object.")]
+    [InlineData("not json", "The rollout isn't valid JSON.")]
+    public void Parse_WhenNotAnObject_SaysSo(string json, string message)
+    {
+        Rollout.Parse(json).FieldErrors.ShouldBe([new RolloutError("", message)]);
+    }
+
+    [Fact]
+    public void Parse_WhenAnUnknownFieldIsInALaterRule_ReportsThatRulesPath()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            """{"type":"rules","rules":[{"conditions":[],"serve":{"variation":"on"}},{"conditions":[],"serve":{"variation":"on"}},{"conditions":[],"serve":{"variation":"on","x":1}}],"fallthrough":{"variation":"on"}}"""
+        );
+
+        result.FieldErrors.Select(e => e.Path).ShouldBe(["rules[2].serve.x"]);
+    }
+
+    [Fact]
+    public void Parse_WhenANestedObjectHasAFieldNamedType_ReportsItAsUnknown()
+    {
+        // "type" is the discriminator only at the root.
+        Rollout
+            .Parse("""{"type":"rules","rules":[],"fallthrough":{"variation":"on","type":"x"}}""")
+            .FieldErrors.ShouldBe([
+                new RolloutError("fallthrough.type", "'type' isn't a field of 'fallthrough'."),
+            ]);
+    }
+
+    // The unknown-field walk visits these before the structural error is described: it must skip a value
+    // that isn't the kind the format expects, never throw.
+    [Theory]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":"on"}""", "fallthrough")]
+    [InlineData("""{"type":"rules","rules":{"a":1},"fallthrough":{"variation":"on"}}""", "rules")]
+    [InlineData("""{"type":"rules","rules":["x"],"fallthrough":{"variation":"on"}}""", "rules[0]")]
+    public void Parse_WhenAFieldHasTheWrongKindOfValue_ReportsItWithoutThrowing(
+        string json,
+        string path
+    )
+    {
+        RolloutError error = Rollout.Parse(json).FieldErrors.ShouldHaveSingleItem();
+
+        error.Path.ShouldBe(path);
     }
 }

@@ -204,39 +204,45 @@ public sealed class EnvironmentConfigRulesTests
     }
 
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "maybe")]
+    // The older types report at "Rollout", as their other errors do, until #160 removes them; rules at the path.
+    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "maybe", "Rollout")]
     [InlineData(
         """{"type":"percentage","percentage":50,"variation":"on","otherwise":"later"}""",
         "otherwise",
-        "later"
+        "later",
+        "Rollout"
     )]
     [InlineData(
         """{"type":"roles","roles":["beta"],"variation":"later","otherwise":"off"}""",
         "variation",
-        "later"
+        "later",
+        "Rollout"
     )]
     [InlineData(
         """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"on"}},{"conditions":[{"attribute":"roles","operator":"in","values":["qa"]}],"serve":{"variation":"later"}}],"fallthrough":{"variation":"off"}}""",
         "rules[1].serve.variation",
-        "later"
+        "later",
+        "Rollout.rules[1].serve.variation"
     )]
     [InlineData(
         """{"type":"rules","rules":[],"fallthrough":{"variation":"later"}}""",
         "fallthrough.variation",
-        "later"
+        "later",
+        "Rollout.fallthrough.variation"
     )]
-    public void TryConfigure_RolloutServesAVariationNotInTheMenu_ReturnsAnErrorAtItsPath(
+    public void TryConfigure_RolloutServesAVariationNotInTheMenu_ReturnsAnErrorNamingTheField(
         string rollout,
         string path,
-        string missing
+        string missing,
+        string key
     )
     {
         FlagDefinition flag = NewFlag();
 
         IReadOnlyDictionary<string, string[]> errors = Configure(flag, rollout);
 
-        errors.Keys.ShouldBe([$"Rollout.{path}"]);
-        errors[$"Rollout.{path}"]
+        errors.Keys.ShouldBe([key]);
+        errors[key]
             .ShouldBe([$"'{path}' serves Variation '{missing}', which isn't in the Flag's menu."]);
         ShouldBeUnchanged(flag);
     }
@@ -250,7 +256,7 @@ public sealed class EnvironmentConfigRulesTests
             offVariation: "maybe"
         );
 
-        errors.Keys.ShouldBe(["OffVariation", "Rollout.variation"], ignoreOrder: true);
+        errors.Keys.ShouldBe(["OffVariation", "Rollout"], ignoreOrder: true);
     }
 
     /// <summary>

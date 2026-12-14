@@ -110,9 +110,11 @@ public sealed class FlagEvaluationService
             detail.Value is null ? null : JsonElement.Parse(detail.Value),
             detail.Reason,
             detail.ErrorCode,
-            detail.ErrorMessage,
-            detail.RuleIndex
-        );
+            detail.ErrorMessage
+        )
+        {
+            RuleIndex = detail.RuleIndex,
+        };
 
     private void Record(
         string projectKey,

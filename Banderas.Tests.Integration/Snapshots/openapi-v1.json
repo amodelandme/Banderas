@@ -2689,8 +2689,7 @@
           "value",
           "reason",
           "errorCode",
-          "errorMessage",
-          "ruleIndex"
+          "errorMessage"
         ],
         "type": "object",
         "properties": {

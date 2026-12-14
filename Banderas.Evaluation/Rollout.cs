@@ -108,8 +108,9 @@ public abstract record Rollout
 
     /// <summary>
     /// Why this rollout can't be stored for a Flag whose menu is <paramref name="variationKeys"/>: one error
-    /// for each field that serves a Variation not in the menu (exact, case-sensitive), at that field's path.
-    /// Empty when every one is.
+    /// for each field that serves a Variation not in the menu (exact, case-sensitive), naming the field. Empty
+    /// when every one is. Only a <c>rules</c> rollout puts the field's path in <see cref="RolloutError.Path"/>:
+    /// the older types report every error at the root until they are removed (#160).
     /// </summary>
     public IReadOnlyList<RolloutError> CheckMenu(IEnumerable<string> variationKeys)
     {
@@ -121,11 +122,14 @@ public abstract record Rollout
             .. VariationReferences
                 .Where(reference => !menu.Contains(reference.Key))
                 .Select(reference => new RolloutError(
-                    reference.Path,
+                    ReportsFieldPaths ? reference.Path : string.Empty,
                     $"'{reference.Path}' serves Variation '{reference.Key}', which isn't in the Flag's menu."
                 )),
         ];
     }
+
+    /// <summary>Whether this type's errors carry the field's path (<c>rules</c>) or stay at the root.</summary>
+    private protected virtual bool ReportsFieldPaths => false;
 
     /// <summary>Serializes this rollout as a JSON document with its <c>type</c> discriminator.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, SerializerOptions);
@@ -294,11 +298,12 @@ public abstract record Rollout
         }
     }
 
-    /// <summary>A <see cref="JsonException.Path"/> relative to the rollout: <c>$.rules[0]</c> → <c>rules[0]</c>.</summary>
+    /// <summary>
+    /// A <see cref="JsonException.Path"/> relative to the rollout: <c>$</c> → empty, <c>$.rules[0]</c> →
+    /// <c>rules[0]</c>, and <c>$['a b']</c> → <c>['a b']</c>.
+    /// </summary>
     private static string Relative(string? path) =>
-        path is null or "$" ? string.Empty
-        : path.StartsWith("$.", StringComparison.Ordinal) ? path[2..]
-        : path.TrimStart('$');
+        path is null ? string.Empty : path.TrimStart('$').TrimStart('.');
 
     /// <summary>Validates the <c>variation</c> and <c>otherwise</c> fields of a two-way rollout.</summary>
     private protected static IEnumerable<RolloutError> ValidateVariations(

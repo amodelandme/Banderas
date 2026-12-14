@@ -25,6 +25,8 @@ public sealed record RulesRollout(
             new("fallthrough.variation", Fallthrough.Variation),
         ];
 
+    private protected override bool ReportsFieldPaths => true;
+
     /// <summary>
     /// The Variation a valid rollout serves to <paramref name="context"/>, why, and the index of the Rule that
     /// decided (<see langword="null"/> for the Fallthrough).
@@ -90,16 +92,10 @@ public sealed record Rule(
         for (int index = 0; index < Conditions.Count; index++)
         {
             string conditionPath = $"{path}.conditions[{index}]";
-            if (Conditions[index] is not { } condition)
-            {
-                yield return new(
-                    conditionPath,
-                    $"'{conditionPath}' must be a Condition, not null."
-                );
-                continue;
-            }
-
-            foreach (RolloutError error in condition.Validate(conditionPath))
+            IEnumerable<RolloutError> errors = Conditions[index] is null
+                ? [new(conditionPath, $"'{conditionPath}' must be a Condition, not null.")]
+                : Conditions[index].Validate(conditionPath);
+            foreach (RolloutError error in errors)
             {
                 yield return error;
             }
