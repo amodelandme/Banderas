@@ -131,10 +131,11 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   as server-only plug-ins, so the SDK can evaluate everything the server can.
 - **Inputs are used exactly as given.** The engine never trims or cleans the user ID or roles.
   Role matching is ASCII case-insensitive: `A–Z` equals `a–z` and nothing else folds, so
-  every SDK language reproduces it without Unicode case tables.
+  every future SDK language can reproduce it without Unicode case tables.
 - **Readers fail closed** (ADR-0013). A rollout with a field its type doesn't define is Reason
-  Error (`ParseError`), not skipped, so an older SDK never guesses past a newer field. The
-  management API's 400 for unknown fields is the same parse.
+  Error (`ParseError`), not skipped. Today the server is the only reader; the rule is in place
+  before Phase 5 freezes the engine into SDKs, so an SDK that later meets a newer field fails
+  closed rather than guessing. The management API's 400 for unknown fields is the same parse.
 - **Frozen bucketing** (ADR-0006). `Bucketing.GetBucket(flagKey, salt, userId)`: SHA-256 of the
   UTF-8 bytes of `{flagKey}:{salt}:{userId}`, bytes 0–3 read big-endian, modulo 10,000. A user
   is included when `bucket < percentage × 100` (a `decimal`, so `0.29%` is exact). The
@@ -524,8 +525,9 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
   - *Cost:* the engine can't reference Domain, so it has its own `VariationKind` and the
     server maps between them. New behaviour needs a Ruleset change, not a DI registration.
 - **Rollouts as one `jsonb` document per config.**
-  - *Benefit:* a new rollout type needs no schema migration. Old SDKs reject
-    unknown fields (ADR-0013), so a Flag using a newer field is Reason Error there until they upgrade.
+  - *Benefit:* a new rollout type needs no schema migration. Once SDKs ship
+    (Phase 5), they reject unknown fields (ADR-0013), so a Flag using a newer field will be Reason
+    Error on an older SDK until the app upgrades.
   - *Cost:* structure is enforced in code, not the database, and the Domain, which can't
     reference the engine, still needs to know which Variations a rollout serves (see below).
 - **The Domain asks the engine through a port it defines** (#118).
