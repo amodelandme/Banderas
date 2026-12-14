@@ -16,7 +16,7 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
         : base(factory) { }
 
     [Fact]
-    public async Task OpenApiDocument_DescribesTheRolloutAsOneOfThreeTypesAsync()
+    public async Task OpenApiDocument_DescribesTheRolloutAsOneOfFourTypesAsync()
     {
         using JsonDocument document = await OpenApiDocumentAsync();
         JsonElement schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -27,6 +27,7 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
             .EnumerateArray()
             .Select(s => s.GetProperty("$ref").GetString())
             .ShouldBe([
+                "#/components/schemas/RulesRollout",
                 "#/components/schemas/EveryoneRollout",
                 "#/components/schemas/PercentageRollout",
                 "#/components/schemas/RolesRollout",
@@ -49,6 +50,50 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
                 .GetString()
                 .ShouldBe("#/components/schemas/Rollout", owner);
         }
+    }
+
+    [Fact]
+    public async Task OpenApiDocument_DescribesTheRulesFormatWithoutExtraFieldsAsync()
+    {
+        using JsonDocument document = await OpenApiDocumentAsync();
+        JsonElement schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+
+        (string Schema, string[] Fields)[] expected =
+        [
+            ("RulesRollout", ["type", "rules", "fallthrough"]),
+            ("RolloutRule", ["conditions", "serve"]),
+            ("RolloutCondition", ["attribute", "operator", "values"]),
+            ("RolloutServe", ["variation"]),
+        ];
+        foreach ((string name, string[] fields) in expected)
+        {
+            JsonElement schema = schemas.GetProperty(name);
+            schema
+                .GetProperty("properties")
+                .EnumerateObject()
+                .Select(p => p.Name)
+                .ShouldBe(fields, name);
+            schema
+                .GetProperty("required")
+                .EnumerateArray()
+                .Select(r => r.GetString())
+                .ShouldBe(fields, ignoreOrder: true, customMessage: name);
+            schema.GetProperty("additionalProperties").GetBoolean().ShouldBeFalse(name);
+        }
+
+        JsonElement condition = schemas.GetProperty("RolloutCondition").GetProperty("properties");
+        condition
+            .GetProperty("attribute")
+            .GetProperty("enum")
+            .EnumerateArray()
+            .Select(e => e.GetString())
+            .ShouldBe(["userId", "roles"]);
+        condition
+            .GetProperty("operator")
+            .GetProperty("enum")
+            .EnumerateArray()
+            .Select(e => e.GetString())
+            .ShouldBe(["in", "notIn"]);
     }
 
     private async Task<JsonDocument> OpenApiDocumentAsync() =>

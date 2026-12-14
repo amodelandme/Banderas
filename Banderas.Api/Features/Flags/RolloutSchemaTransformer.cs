@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Banderas.Api.Shared;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -6,9 +7,10 @@ namespace Banderas.Api.Features.Flags;
 
 /// <summary>
 /// Documents the rollout object. The DTOs carry it as a raw <c>JsonElement</c> (the engine parses it), which
-/// would otherwise appear as an empty schema. This publishes a <c>Rollout</c> schema, one of three types
+/// would otherwise appear as an empty schema. This publishes a <c>Rollout</c> schema, one of four types
 /// chosen by <c>type</c>, and points every <c>rollout</c> property at it. The field names are the engine's
-/// contract (<c>Banderas.Evaluation.Rollout</c>).
+/// contract (<c>Banderas.Evaluation.Rollout</c>); the limits are the writer's
+/// (<see cref="EnvironmentConfigRules"/>), published here from the same constants.
 /// </summary>
 internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
 {
@@ -31,6 +33,98 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
         document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
         IDictionary<string, IOpenApiSchema> schemas = document.Components.Schemas;
 
+        schemas["RolloutServe"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description = "What a Rule or the Fallthrough serves: one Variation.",
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["variation"] = VariationKey("The Variation served."),
+            },
+            Required = new HashSet<string> { "variation" },
+            AdditionalPropertiesAllowed = false,
+        };
+        schemas["RolloutCondition"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description =
+                "One test of a user's Attribute. A missing Attribute (no user ID, or no roles) makes the "
+                + "Condition false, `notIn` included.",
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["attribute"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Enum = [JsonValue.Create("userId"), JsonValue.Create("roles")],
+                    Description =
+                        "`userId` compares exactly and case-sensitively. `roles` matches any of the "
+                        + "user's roles ASCII case-insensitively (`A–Z` equals `a–z`, nothing else folds).",
+                },
+                ["operator"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.String,
+                    Enum = [JsonValue.Create("in"), JsonValue.Create("notIn")],
+                    Description = "`in`: equals any value. `notIn`: equals none of them.",
+                },
+                ["values"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    MinItems = 1,
+                    MaxItems = EnvironmentConfigRules.MaxValuesPerCondition,
+                    Items = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.String,
+                        MinLength = 1,
+                        MaxLength = EnvironmentConfigRules.MaxConditionValueLength,
+                    },
+                    Description =
+                        $"1–{EnvironmentConfigRules.MaxValuesPerCondition} non-empty strings, each at most "
+                        + $"{EnvironmentConfigRules.MaxConditionValueLength} characters.",
+                },
+            },
+            Required = new HashSet<string> { "attribute", "operator", "values" },
+            AdditionalPropertiesAllowed = false,
+        };
+        schemas["RolloutRule"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description = "Serves its Variation when every Condition holds (AND).",
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["conditions"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    MinItems = 1,
+                    MaxItems = EnvironmentConfigRules.MaxConditionsPerRule,
+                    Items = new OpenApiSchemaReference("RolloutCondition", document),
+                    Description =
+                        $"1–{EnvironmentConfigRules.MaxConditionsPerRule} Conditions, all of which must hold.",
+                },
+                ["serve"] = new OpenApiSchemaReference("RolloutServe", document),
+            },
+            Required = new HashSet<string> { "conditions", "serve" },
+            AdditionalPropertiesAllowed = false,
+        };
+        schemas["RulesRollout"] = RolloutType(
+            "rules",
+            "Tests `rules` top to bottom: the first Rule whose Conditions all hold serves its Variation, "
+                + "with Reason TargetingMatch and its 0-based `ruleIndex`. When none does, `fallthrough` "
+                + "serves its Variation, with Reason Default and `ruleIndex` null. "
+                + $"At most {EnvironmentConfigRules.MaxRolloutBytes} bytes of JSON. "
+                + "A field the format doesn't define, anywhere, is rejected.",
+            new Dictionary<string, IOpenApiSchema>
+            {
+                ["rules"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    MaxItems = EnvironmentConfigRules.MaxRules,
+                    Items = new OpenApiSchemaReference("RolloutRule", document),
+                    Description =
+                        $"0–{EnvironmentConfigRules.MaxRules} Rules, in order. The first one met decides.",
+                },
+                ["fallthrough"] = new OpenApiSchemaReference("RolloutServe", document),
+            }
+        );
         schemas["EveryoneRollout"] = RolloutType(
             "everyone",
             "Serves one Variation to everyone. Reason Default.",
@@ -82,6 +176,7 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
                 + "names must be in the Flag's menu. Validated, never sanitized.",
             OneOf =
             [
+                new OpenApiSchemaReference("RulesRollout", document),
                 new OpenApiSchemaReference("EveryoneRollout", document),
                 new OpenApiSchemaReference("PercentageRollout", document),
                 new OpenApiSchemaReference("RolesRollout", document),
@@ -91,6 +186,7 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
                 PropertyName = "type",
                 Mapping = new Dictionary<string, OpenApiSchemaReference>
                 {
+                    ["rules"] = new("RulesRollout", document),
                     ["everyone"] = new("EveryoneRollout", document),
                     ["percentage"] = new("PercentageRollout", document),
                     ["roles"] = new("RolesRollout", document),

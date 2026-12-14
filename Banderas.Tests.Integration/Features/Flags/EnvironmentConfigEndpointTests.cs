@@ -205,22 +205,6 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task PutConfig_RolloutOver2000Characters_Returns400Async()
-    {
-        await CreateFlagAsync();
-        string roles = string.Join(",", Enumerable.Range(0, 250).Select(i => $"\"role-{i}\""));
-
-        HttpResponseMessage response = await PutConfigAsync(
-            ConfigJson(
-                rollout: $$"""{"type":"roles","roles":[{{roles}}],"variation":"on","otherwise":"off"}"""
-            )
-        );
-
-        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors["Rollout"].ShouldHaveSingleItem().ShouldContain("2000", Case.Sensitive);
-    }
-
-    [Fact]
     public async Task PutConfig_UnknownRolloutField_NamesItAsync()
     {
         await CreateFlagAsync();
@@ -265,17 +249,20 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"maybe"}""", "'maybe'")]
+    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "'maybe'")]
     [InlineData(
         """{"type":"percentage","percentage":50,"variation":"on","otherwise":"OFF"}""",
+        "otherwise",
         "'OFF'"
     )]
     [InlineData(
         """{"type":"roles","roles":["beta"],"variation":"later","otherwise":"off"}""",
+        "variation",
         "'later'"
     )]
-    public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400Async(
+    public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400NamingTheFieldAsync(
         string rollout,
+        string field,
         string missingKey
     )
     {
@@ -284,8 +271,11 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await PutConfigAsync(ConfigJson(rollout: rollout));
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        // The older types report at "Rollout" until #160 removes them; the message names the field.
         problem.Errors.Keys.ShouldBe(["Rollout"]);
-        problem.Errors["Rollout"].ShouldHaveSingleItem().ShouldContain(missingKey, Case.Sensitive);
+        string error = problem.Errors["Rollout"].ShouldHaveSingleItem();
+        error.ShouldContain(missingKey, Case.Sensitive);
+        error.ShouldContain($"'{field}'", Case.Sensitive);
     }
 
     [Fact]

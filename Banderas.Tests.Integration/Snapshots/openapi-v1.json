@@ -2516,7 +2516,7 @@
             "description": "The key of the Variation served while the Flag is off."
           },
           "rollout": {
-            "description": "The rollout document, as a JSON object with a `type` of `everyone`, `percentage` or `roles`.",
+            "description": "The rollout document, as a JSON object with a `type` of `rules`, `everyone`, `percentage`\nor `roles`.",
             "$ref": "#/components/schemas/Rollout"
           }
         },
@@ -2569,7 +2569,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Optional. The user's roles, at most 50, each 1–100 characters. A `roles` rollout matches them\nASCII case-insensitively: `Admin` matches `admin`, but `É` doesn't match `é`."
+            "description": "Optional. The user's roles, at most 50, each 1–100 characters. A `roles` rollout or Condition matches\nthem ASCII case-insensitively: `Admin` matches `admin`, but `É` doesn't match `é`."
           }
         },
         "additionalProperties": false,
@@ -2716,7 +2716,7 @@
             ]
           },
           "reason": {
-            "description": "Why: `Disabled`, `Split`, `TargetingMatch` (a listed role matched, ASCII case-insensitively),\n`Default` or `Error`.",
+            "description": "Why: `Disabled`, `Split`, `TargetingMatch` (a Rule the user met, or a listed role, decided),\n`Default` (the Fallthrough, or a rollout's default path) or `Error`.",
             "$ref": "#/components/schemas/EvaluationReason"
           },
           "errorCode": {
@@ -2736,6 +2736,16 @@
               "string"
             ],
             "description": "A human-readable explanation, set only on Reason Error."
+          },
+          "ruleIndex": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "description": "The 0-based position of the Rule that decided, in a `rules` rollout, or `null`: the\nFallthrough decided, the rollout has no Rules, the Flag is off, or Reason Error.",
+            "format": "int32"
           }
         },
         "description": "The Evaluation Detail: what was served and why."
@@ -2958,6 +2968,9 @@
       "Rollout": {
         "oneOf": [
           {
+            "$ref": "#/components/schemas/RulesRollout"
+          },
+          {
             "$ref": "#/components/schemas/EveryoneRollout"
           },
           {
@@ -2971,11 +2984,117 @@
         "discriminator": {
           "propertyName": "type",
           "mapping": {
+            "rules": "#/components/schemas/RulesRollout",
             "everyone": "#/components/schemas/EveryoneRollout",
             "percentage": "#/components/schemas/PercentageRollout",
             "roles": "#/components/schemas/RolesRollout"
           }
         }
+      },
+      "RolloutCondition": {
+        "required": [
+          "attribute",
+          "operator",
+          "values"
+        ],
+        "type": "object",
+        "properties": {
+          "attribute": {
+            "enum": [
+              "userId",
+              "roles"
+            ],
+            "type": "string",
+            "description": "`userId` compares exactly and case-sensitively. `roles` matches any of the user's roles ASCII case-insensitively (`A–Z` equals `a–z`, nothing else folds)."
+          },
+          "operator": {
+            "enum": [
+              "in",
+              "notIn"
+            ],
+            "type": "string",
+            "description": "`in`: equals any value. `notIn`: equals none of them."
+          },
+          "values": {
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "1–500 non-empty strings, each at most 256 characters."
+          }
+        },
+        "additionalProperties": false,
+        "description": "One test of a user's Attribute. A missing Attribute (no user ID, or no roles) makes the Condition false, `notIn` included."
+      },
+      "RolloutRule": {
+        "required": [
+          "conditions",
+          "serve"
+        ],
+        "type": "object",
+        "properties": {
+          "conditions": {
+            "maxItems": 10,
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloutCondition"
+            },
+            "description": "1–10 Conditions, all of which must hold."
+          },
+          "serve": {
+            "$ref": "#/components/schemas/RolloutServe"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Serves its Variation when every Condition holds (AND)."
+      },
+      "RolloutServe": {
+        "required": [
+          "variation"
+        ],
+        "type": "object",
+        "properties": {
+          "variation": {
+            "type": "string",
+            "description": "The Variation served. A Variation key in the Flag's menu."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a Rule or the Fallthrough serves: one Variation."
+      },
+      "RulesRollout": {
+        "required": [
+          "type",
+          "rules",
+          "fallthrough"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "enum": [
+              "rules"
+            ],
+            "type": "string"
+          },
+          "rules": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloutRule"
+            },
+            "description": "0–50 Rules, in order. The first one met decides."
+          },
+          "fallthrough": {
+            "$ref": "#/components/schemas/RolloutServe"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Tests `rules` top to bottom: the first Rule whose Conditions all hold serves its Variation, with Reason TargetingMatch and its 0-based `ruleIndex`. When none does, `fallthrough` serves its Variation, with Reason Default and `ruleIndex` null. At most 32768 bytes of JSON. A field the format doesn't define, anywhere, is rejected."
       },
       "SdkKeyResponse": {
         "required": [
@@ -3056,7 +3175,7 @@
             "description": "The key of the Variation served while the Flag is off. Must be in the Flag's menu (exact match)."
           },
           "rollout": {
-            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 2000 characters of JSON. Validated,\n    never sanitized.\n    * {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (ASCII case-insensitive: A–Z equals a–z, nothing else folds; at\nleast one role) and otherwise to the rest.",
+            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 32768 bytes of JSON. Validated, never\n    sanitized; a field the format doesn't define is rejected. An error inside it is keyed by its path, for\n    example `Rollout.rules[2].conditions[0].values`.\n    * {\"type\":\"rules\",\"rules\":[{\"conditions\":[{\"attribute\":\"userId\",\"operator\":\"in\",\"values\":[\"u-42\"]}],\"serve\":{\"variation\":\"on\"}}],\"fallthrough\":{\"variation\":\"off\"}}:\nthe first Rule whose Conditions all hold serves its Variation; otherwise the Fallthrough's. Attributes\nuserId (exact) and roles (ASCII case-insensitive); operators in and notIn. At\nmost 50 Rules, 10 Conditions per Rule, 500 values per Condition, each value 1–256 characters.\n* {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (ASCII case-insensitive: A–Z equals a–z, nothing else folds; at\nleast one role) and otherwise to the rest.",
             "$ref": "#/components/schemas/Rollout"
           }
         },

@@ -227,13 +227,23 @@ public sealed class RolloutParseTests
     }
 
     [Fact]
-    public void CheckMenu_NamesEachMissingVariationOnce_CaseSensitively()
+    public void CheckMenu_NamesEachFieldServingAMissingVariation_CaseSensitively()
     {
         Rollout rollout = new PercentageRollout(50m, "ON", "ON");
 
         rollout
             .CheckMenu(["on", "off"])
-            .ShouldBe(["The rollout serves Variation 'ON', which isn't in the Flag's menu."]);
+            .ShouldBe([
+                // An older rollout type: named in the message, reported at the root (#160 removes them).
+                new RolloutError(
+                    "",
+                    "'variation' serves Variation 'ON', which isn't in the Flag's menu."
+                ),
+                new RolloutError(
+                    "",
+                    "'otherwise' serves Variation 'ON', which isn't in the Flag's menu."
+                ),
+            ]);
         new EveryoneRollout("on").CheckMenu(["on", "off"]).ShouldBeEmpty();
     }
 
@@ -243,5 +253,291 @@ public sealed class RolloutParseTests
         string json = new RolesRollout(["admin"], "on", "off").ToJson();
 
         json.ShouldBe("""{"type":"roles","roles":["admin"],"variation":"on","otherwise":"off"}""");
+    }
+
+    // ---------------------------------------------------------------- rules: errors carry the field's path
+
+    private const string ValidRules = """
+        {"type":"rules","rules":[
+          {"conditions":[{"attribute":"userId","operator":"in","values":["u-17","u-42"]}],"serve":{"variation":"on"}},
+          {"conditions":[{"attribute":"roles","operator":"notIn","values":["staff"]},{"attribute":"userId","operator":"notIn","values":["u-1"]}],"serve":{"variation":"off"}}
+        ],"fallthrough":{"variation":"off"}}
+        """;
+
+    private static string Rules(string rule, string fallthrough = """{"variation":"off"}""") =>
+        $$"""{"type":"rules","rules":[{{rule}}],"fallthrough":{{fallthrough}}}""";
+
+    private static string RuleWith(string condition, string serve = """{"variation":"on"}""") =>
+        $$"""{"conditions":[{{condition}}],"serve":{{serve}}}""";
+
+    [Fact]
+    public void Parse_WhenRulesIsValid_ReturnsTheRulesAndFallthrough()
+    {
+        RulesRollout rollout = Rollout.Parse(ValidRules).Rollout.ShouldBeOfType<RulesRollout>();
+
+        rollout.Rules.Count.ShouldBe(2);
+        rollout.Rules[0].Conditions.ShouldHaveSingleItem().Values.ShouldBe(["u-17", "u-42"]);
+        rollout.Rules[1].Conditions[0].Attribute.ShouldBe("roles");
+        rollout.Rules[1].Conditions[0].Operator.ShouldBe("notIn");
+        rollout.Fallthrough.Variation.ShouldBe("off");
+    }
+
+    [Theory]
+    [InlineData(
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"on"},"bucketBy":"x"}""",
+        "bucketBy",
+        "'bucketBy' isn't a field of a 'rules' rollout."
+    )]
+    [InlineData(
+        """{"type":"rules","rules":[{"conditions":[],"serve":{"split":[]}}],"fallthrough":{"variation":"on"}}""",
+        "rules[0].serve.split",
+        "'split' isn't a field of 'rules[0].serve'."
+    )]
+    [InlineData(
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"on","weight":1}}""",
+        "fallthrough.weight",
+        "'weight' isn't a field of 'fallthrough'."
+    )]
+    [InlineData(
+        """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["a"],"not":true}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"on"}}""",
+        "rules[0].conditions[0].not",
+        "'not' isn't a field of 'rules[0].conditions[0]'."
+    )]
+    public void Parse_WhenAFieldAnywhereIsUnknown_ReportsItAtItsPath(
+        string json,
+        string path,
+        string message
+    )
+    {
+        // The unknown field wins over the Rule's other problems (no Conditions): it is reported alone.
+        Rollout.Parse(json).FieldErrors.ShouldBe([new RolloutError(path, message)]);
+    }
+
+    [Fact]
+    public void Parse_WhenSeveralNestedFieldsAreUnknown_ReportsEachInDocumentOrder()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            """{"type":"rules","rules":[{"conditions":[],"serve":{"variation":"on","x":1}}],"fallthrough":{"variation":"on","y":2},"z":3}"""
+        );
+
+        result.FieldErrors.Select(e => e.Path).ShouldBe(["rules[0].serve.x", "fallthrough.y", "z"]);
+    }
+
+    [Theory]
+    [InlineData(
+        """{"attribute":"userId","operator":"in","values":[5]}""",
+        "rules[0].conditions[0].values[0]"
+    )]
+    [InlineData("""{"attribute":"userId","values":["a"]}""", "rules[0].conditions[0]")]
+    [InlineData(
+        """{"attribute":"userId","operator":null,"values":["a"]}""",
+        "rules[0].conditions[0].operator"
+    )]
+    public void Parse_WhenANestedFieldIsMissingNullOrWronglyTyped_ReportsItAtItsPath(
+        string condition,
+        string path
+    )
+    {
+        RolloutError error = Rollout
+            .Parse(Rules(RuleWith(condition)))
+            .FieldErrors.ShouldHaveSingleItem();
+
+        error.Path.ShouldBe(path);
+        error.Message.ShouldBe(
+            $"'{path}' is missing a required field, is null, or holds a value of the wrong type."
+        );
+    }
+
+    [Theory]
+    [InlineData("""{"type":"rules","rules":[]}""")]
+    [InlineData("""{"type":"rules","fallthrough":{"variation":"on"}}""")]
+    public void Parse_WhenATopLevelRulesFieldIsMissing_NamesTheFields(string json)
+    {
+        RolloutError error = Rollout.Parse(json).FieldErrors.ShouldHaveSingleItem();
+
+        error.Path.ShouldBeEmpty();
+        error.Message.ShouldBe(
+            "A 'rules' rollout needs 'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation'), none of them null."
+        );
+    }
+
+    [Theory]
+    [InlineData(
+        """{"conditions":[],"serve":{"variation":"on"}}""",
+        "rules[0].conditions",
+        "'rules[0].conditions' must hold at least one Condition."
+    )]
+    [InlineData(
+        """{"conditions":[null],"serve":{"variation":"on"}}""",
+        "rules[0].conditions[0]",
+        "'rules[0].conditions[0]' must be a Condition, not null."
+    )]
+    [InlineData(
+        """{"conditions":[{"attribute":"country","operator":"in","values":["NL"]}],"serve":{"variation":"on"}}""",
+        "rules[0].conditions[0].attribute",
+        "'rules[0].conditions[0].attribute' is 'country': it must be 'userId' or 'roles'."
+    )]
+    [InlineData(
+        """{"conditions":[{"attribute":"userId","operator":"startsWith","values":["u-"]}],"serve":{"variation":"on"}}""",
+        "rules[0].conditions[0].operator",
+        "'rules[0].conditions[0].operator' is 'startsWith': it must be 'in' or 'notIn'."
+    )]
+    [InlineData(
+        """{"conditions":[{"attribute":"userId","operator":"in","values":[]}],"serve":{"variation":"on"}}""",
+        "rules[0].conditions[0].values",
+        "'rules[0].conditions[0].values' must hold at least one value."
+    )]
+    [InlineData(
+        """{"conditions":[{"attribute":"roles","operator":"in","values":["staff",""]}],"serve":{"variation":"on"}}""",
+        "rules[0].conditions[0].values[1]",
+        "'rules[0].conditions[0].values[1]' must be a non-empty string."
+    )]
+    [InlineData(
+        """{"conditions":[{"attribute":"roles","operator":"in","values":[null]}],"serve":{"variation":"on"}}""",
+        "rules[0].conditions[0].values[0]",
+        "'rules[0].conditions[0].values[0]' must be a non-empty string."
+    )]
+    [InlineData(
+        """{"conditions":[{"attribute":"userId","operator":"in","values":["a"]}],"serve":{"variation":" "}}""",
+        "rules[0].serve.variation",
+        "'rules[0].serve.variation' must name a Variation."
+    )]
+    public void Parse_WhenARuleIsInvalid_ReportsItAtItsPath(
+        string rule,
+        string path,
+        string message
+    )
+    {
+        Rollout.Parse(Rules(rule)).FieldErrors.ShouldBe([new RolloutError(path, message)]);
+    }
+
+    [Fact]
+    public void Parse_WhenARuleIsNull_ReportsIt()
+    {
+        Rollout
+            .Parse(Rules("null"))
+            .FieldErrors.ShouldBe([
+                new RolloutError("rules[0]", "'rules[0]' must be a Rule, not null."),
+            ]);
+    }
+
+    [Fact]
+    public void Parse_WhenTheFallthroughVariationIsBlank_ReportsItAtItsPath()
+    {
+        Rollout
+            .Parse("""{"type":"rules","rules":[],"fallthrough":{"variation":""}}""")
+            .FieldErrors.ShouldBe([
+                new RolloutError(
+                    "fallthrough.variation",
+                    "'fallthrough.variation' must name a Variation."
+                ),
+            ]);
+    }
+
+    [Fact]
+    public void Parse_WhenSeveralRuleFieldsAreInvalid_ReportsEveryOne()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"x","operator":"y","values":[]}],"serve":{"variation":""}}],"fallthrough":{"variation":""}}"""
+        );
+
+        result
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe([
+                "rules[0].conditions[0].attribute",
+                "rules[0].conditions[0].operator",
+                "rules[0].conditions[0].values",
+                "rules[0].serve.variation",
+                "fallthrough.variation",
+            ]);
+        result.Errors.Count.ShouldBe(5);
+    }
+
+    [Fact]
+    public void Parse_WithMenu_ReportsEachRuleServeNotInTheMenuAtItsPath()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["a"]}],"serve":{"variation":"blue"}}],"fallthrough":{"variation":"blue"}}""",
+            ["on", "off"]
+        );
+
+        result
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["rules[0].serve.variation", "fallthrough.variation"]);
+    }
+
+    [Fact]
+    public void VariationReferences_OfRules_ListEachServeThenTheFallthrough()
+    {
+        Rollout rollout = Rollout.Parse(ValidRules).Rollout.ShouldNotBeNull();
+
+        rollout
+            .VariationReferences.Select(r => $"{r.Path}={r.Key}")
+            .ShouldBe([
+                "rules[0].serve.variation=on",
+                "rules[1].serve.variation=off",
+                "fallthrough.variation=off",
+            ]);
+        rollout.VariationKeys.ShouldBe(["on", "off"]);
+    }
+
+    [Fact]
+    public void ToJson_OfRules_WritesTheContractFieldNamesInOrder()
+    {
+        string json = Rollout
+            .Parse(
+                """{"fallthrough":{"variation":"off"},"rules":[{"serve":{"variation":"on"},"conditions":[{"values":["b","a"],"operator":"in","attribute":"roles"}]}],"type":"rules"}"""
+            )
+            .Rollout.ShouldNotBeNull()
+            .ToJson();
+
+        json.ShouldBe(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["b","a"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
+        );
+    }
+
+    [Theory]
+    [InlineData("[]", "The rollout must be a JSON object.")]
+    [InlineData("not json", "The rollout isn't valid JSON.")]
+    public void Parse_WhenNotAnObject_SaysSo(string json, string message)
+    {
+        Rollout.Parse(json).FieldErrors.ShouldBe([new RolloutError("", message)]);
+    }
+
+    [Fact]
+    public void Parse_WhenAnUnknownFieldIsInALaterRule_ReportsThatRulesPath()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            """{"type":"rules","rules":[{"conditions":[],"serve":{"variation":"on"}},{"conditions":[],"serve":{"variation":"on"}},{"conditions":[],"serve":{"variation":"on","x":1}}],"fallthrough":{"variation":"on"}}"""
+        );
+
+        result.FieldErrors.Select(e => e.Path).ShouldBe(["rules[2].serve.x"]);
+    }
+
+    [Fact]
+    public void Parse_WhenANestedObjectHasAFieldNamedType_ReportsItAsUnknown()
+    {
+        // "type" is the discriminator only at the root.
+        Rollout
+            .Parse("""{"type":"rules","rules":[],"fallthrough":{"variation":"on","type":"x"}}""")
+            .FieldErrors.ShouldBe([
+                new RolloutError("fallthrough.type", "'type' isn't a field of 'fallthrough'."),
+            ]);
+    }
+
+    // The unknown-field walk visits these before the structural error is described: it must skip a value
+    // that isn't the kind the format expects, never throw.
+    [Theory]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":"on"}""", "fallthrough")]
+    [InlineData("""{"type":"rules","rules":{"a":1},"fallthrough":{"variation":"on"}}""", "rules")]
+    [InlineData("""{"type":"rules","rules":["x"],"fallthrough":{"variation":"on"}}""", "rules[0]")]
+    public void Parse_WhenAFieldHasTheWrongKindOfValue_ReportsItWithoutThrowing(
+        string json,
+        string path
+    )
+    {
+        RolloutError error = Rollout.Parse(json).FieldErrors.ShouldHaveSingleItem();
+
+        error.Path.ShouldBe(path);
     }
 }

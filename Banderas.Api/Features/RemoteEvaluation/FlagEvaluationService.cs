@@ -111,7 +111,10 @@ public sealed class FlagEvaluationService
             detail.Reason,
             detail.ErrorCode,
             detail.ErrorMessage
-        );
+        )
+        {
+            RuleIndex = detail.RuleIndex,
+        };
 
     private void Record(
         string projectKey,
