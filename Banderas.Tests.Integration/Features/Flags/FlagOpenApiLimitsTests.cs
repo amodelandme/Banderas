@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Banderas.Api.Features.RemoteEvaluation;
 using Banderas.Api.Shared;
 using Banderas.Domain.ValueObjects;
 using Banderas.Tests.Integration.Fixtures;
@@ -132,6 +133,49 @@ public sealed class FlagOpenApiLimitsTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task RolloutCondition_PublishesTheAttributeNameLengthAsync()
+    {
+        JsonElement attribute = await PropertyAsync("RolloutCondition", "attribute");
+
+        attribute.GetProperty("minLength").GetInt32().ShouldBe(1);
+        attribute.GetProperty("maxLength").GetInt32().ShouldBe(AttributeNameRules.MaxLength);
+        attribute
+            .GetProperty("description")
+            .GetString()!
+            .ShouldContain(AttributeNameRules.Description, Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task EvaluateRequestAttributes_PublishTheValidatorsLimitsAsync()
+    {
+        JsonElement attributes = await PropertyAsync("EvaluateFlagRequest", "attributes");
+
+        attributes
+            .GetProperty("maxProperties")
+            .GetInt32()
+            .ShouldBe(EvaluateFlagRequestValidator.MaxAttributes);
+        JsonElement value = attributes.GetProperty("additionalProperties");
+        value
+            .GetProperty("maxLength")
+            .GetInt32()
+            .ShouldBe(EvaluateFlagRequestValidator.MaxAttributeStringLength);
+        value
+            .GetProperty("type")
+            .EnumerateArray()
+            .Select(t => t.GetString())
+            .ShouldBe(["boolean", "number", "string"], ignoreOrder: true);
+
+        // The XML doc writes the numbers as text, so a constant changed without the doc fails here.
+        string description = attributes.GetProperty("description").GetString()!;
+        description.ShouldContain(
+            $"at most {EvaluateFlagRequestValidator.MaxAttributes}, each a string (at most "
+                + $"{EvaluateFlagRequestValidator.MaxAttributeStringLength}",
+            Case.Sensitive
+        );
+        description.ShouldContain($"1–{AttributeNameRules.MaxLength} characters", Case.Sensitive);
+    }
+
+    [Fact]
     public async Task ConfigRequestRollout_SpellsOutTheWritersLimitsAsync()
     {
         // The XML doc writes the numbers as text, so a constant changed without the doc fails here.
@@ -148,7 +192,7 @@ public sealed class FlagOpenApiLimitsTests : IntegrationTestBase
             $"At most {EnvironmentConfigRules.MaxRules} Rules, "
                 + $"{EnvironmentConfigRules.MaxConditionsPerRule} Conditions per Rule, "
                 + $"{EnvironmentConfigRules.MaxValuesPerCondition} values per Condition, "
-                + $"each value 1–{EnvironmentConfigRules.MaxConditionValueLength} characters",
+                + $"each string value 1–{EnvironmentConfigRules.MaxConditionValueLength} characters",
             Case.Sensitive
         );
     }

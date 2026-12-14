@@ -370,6 +370,132 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         problem.Errors.ShouldContainKey("Roles");
     }
 
+    private static string Attributes(string members) => $"{{\"attributes\":{{{members}}}}}";
+
+    public static TheoryData<string, string, string> InvalidAttributes() =>
+        new()
+        {
+            {
+                "too many Attributes",
+                Attributes(string.Join(",", Enumerable.Range(0, 51).Select(i => $"\"a{i}\":1"))),
+                "Attributes"
+            },
+            { "a name starting with a digit", """{"attributes":{"9lives":1}}""", "Attributes" },
+            { "a name with a space", """{"attributes":{"home country":"NL"}}""", "Attributes" },
+            { "a name ending in a newline", """{"attributes":{"country\n":"NL"}}""", "Attributes" },
+            { "an empty name", """{"attributes":{"":"NL"}}""", "Attributes" },
+            {
+                "a name over 100 characters",
+                Attributes($"\"{new string('a', 101)}\":1"),
+                "Attributes"
+            },
+            { "a null value", """{"attributes":{"country":null}}""", "Attributes.country" },
+            { "an array value", """{"attributes":{"country":["NL"]}}""", "Attributes.country" },
+            {
+                "an object value",
+                """{"attributes":{"country":{"code":"NL"}}}""",
+                "Attributes.country"
+            },
+            {
+                "a number too large for a decimal",
+                """{"attributes":{"seats":1e30}}""",
+                "Attributes.seats"
+            },
+            {
+                "a number with more digits than a decimal holds",
+                """{"attributes":{"seats":50.00000000000000000000000000001}}""",
+                "Attributes.seats"
+            },
+            {
+                "a number a decimal would round to 0",
+                """{"attributes":{"seats":1e-30}}""",
+                "Attributes.seats"
+            },
+            {
+                "a string over 256 characters",
+                Attributes($"\"email\":\"{new string('e', 257)}\""),
+                "Attributes.email"
+            },
+            {
+                "a string with a trailing space",
+                """{"attributes":{"country":"NL "}}""",
+                "Attributes.country"
+            },
+            {
+                "a string with a control character",
+                """{"attributes":{"country":"N\u0001L"}}""",
+                "Attributes.country"
+            },
+            {
+                "userId as an Attribute",
+                """{"attributes":{"userId":"u-1"}}""",
+                "Attributes.userId"
+            },
+            { "roles as an Attribute", """{"attributes":{"roles":"staff"}}""", "Attributes.roles" },
+        };
+
+    [Theory]
+    [MemberData(nameof(InvalidAttributes))]
+    public async Task Evaluate_InvalidAttributes_Gives400AtTheAttributeAsync(
+        string description,
+        string request,
+        string field
+    )
+    {
+        await CreateFlagAsync();
+
+        HttpResponseMessage response = await EvaluateAsync(request);
+
+        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        problem.Errors.Keys.ShouldBe([field], description);
+    }
+
+    [Fact]
+    public async Task Evaluate_ReservedAttributeName_PointsToTheTopLevelFieldAsync()
+    {
+        await CreateFlagAsync();
+
+        HttpResponseMessage response = await EvaluateAsync("""{"attributes":{"userId":"u-1"}}""");
+
+        ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        problem
+            .Errors["Attributes.userId"]
+            .ShouldBe([
+                "'userId' isn't an Attribute here: send it as the top-level 'userId' field.",
+            ]);
+    }
+
+    [Theory]
+    [InlineData("""{"userId":"user-1","attributes":{"seats":79228162514264337593543950335}}""")]
+    [InlineData("""{"userId":"user-1","attributes":{"seats":-0.5,"plan":"pro","isBeta":false}}""")]
+    [InlineData("""{"userId":"user-1","attributes":{"_a.b-c":"\u00e9"}}""")]
+    public async Task Evaluate_ValidAttributes_Gives200Async(string request)
+    {
+        await CreateFlagAsync();
+        await ConfigureAsync("""{"type":"everyone","variation":"on"}""");
+
+        using JsonDocument body = await EvaluateOkAsync(request);
+
+        body.RootElement.GetProperty("variationKey").GetString().ShouldBe("on");
+    }
+
+    [Theory]
+    [InlineData("""{"userId":"user-1"}""")]
+    [InlineData("""{"userId":"user-1","attributes":null}""")]
+    [InlineData("""{"userId":"user-1","attributes":{}}""")]
+    public async Task Evaluate_WithoutAttributes_BehavesAsBeforeAsync(string request)
+    {
+        await CreateFlagAsync();
+        await ConfigureAsync(
+            """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}"""
+        );
+        using JsonDocument baseline = await EvaluateOkAsync("""{"userId":"user-1"}""");
+
+        using JsonDocument body = await EvaluateOkAsync(request);
+
+        JsonElement.DeepEquals(body.RootElement, baseline.RootElement).ShouldBeTrue();
+    }
+
     [Fact]
     public async Task Evaluate_DefaultValueField_Gives400Async()
     {

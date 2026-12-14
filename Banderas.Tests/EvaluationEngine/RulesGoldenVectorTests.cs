@@ -57,7 +57,12 @@ public sealed class RulesGoldenVectorTests
             context.TryGetProperty("roles", out JsonElement roles)
                 ? [.. roles.EnumerateArray().Select(r => r.GetString()!)]
                 : null
-        );
+        )
+        {
+            Attributes = context.TryGetProperty("attributes", out JsonElement attributes)
+                ? attributes.Deserialize<Dictionary<string, AttributeValue>>()
+                : null,
+        };
 
         EvaluationDetail detail = Evaluator.Evaluate(
             new Ruleset([rulesetFlag]),

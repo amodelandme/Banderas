@@ -152,6 +152,70 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
         detail.GetProperty("variationKey").ValueKind.ShouldBe(JsonValueKind.Null);
     }
 
+    /// <summary>Dutch accounts with 50 seats or more get <c>vip</c>; Acme staff get <c>treatment</c>.</summary>
+    private const string ByAttributes = """
+        {"type":"rules","rules":[
+          {"conditions":[{"attribute":"country","operator":"in","values":["NL"]},
+                         {"attribute":"seats","operator":"greaterThanOrEqual","values":[50]}],"serve":{"variation":"vip"}},
+          {"conditions":[{"attribute":"email","operator":"endsWith","values":["@acme.com"]},
+                         {"attribute":"isBeta","operator":"in","values":[true]}],"serve":{"variation":"treatment"}}
+        ],"fallthrough":{"variation":"control"}}
+        """;
+
+    [Theory]
+    [InlineData("""{"attributes":{"country":"NL","seats":50.00}}""", "vip", "TargetingMatch", 0)]
+    [InlineData("""{"attributes":{"country":"nl","seats":50}}""", "control", "Default", null)]
+    [InlineData("""{"attributes":{"country":"NL","seats":"50"}}""", "control", "Default", null)]
+    [InlineData(
+        """{"attributes":{"email":"a@acme.com","isBeta":true}}""",
+        "treatment",
+        "TargetingMatch",
+        1
+    )]
+    [InlineData("""{"attributes":{"email":"a@acme.com"}}""", "control", "Default", null)]
+    [InlineData("""{"userId":"u-1"}""", "control", "Default", null)]
+    public async Task Evaluate_RulesOnAttributes_GivesTheReasonAndRuleIndexAsync(
+        string context,
+        string variation,
+        string reason,
+        int? ruleIndex
+    )
+    {
+        await CreateFlagAsync();
+        (await PutConfigAsync("staging", ByAttributes)).StatusCode.ShouldBe(
+            HttpStatusCode.NoContent
+        );
+        using HttpClient sdk = await CreateSdkKeyClientAsync("staging");
+
+        JsonElement detail = await EvaluateAsync(sdk, context);
+
+        detail.GetProperty("variationKey").GetString().ShouldBe(variation);
+        detail.GetProperty("reason").GetString().ShouldBe(reason);
+        if (ruleIndex is null)
+        {
+            detail.GetProperty("ruleIndex").ValueKind.ShouldBe(JsonValueKind.Null);
+        }
+        else
+        {
+            detail.GetProperty("ruleIndex").GetInt32().ShouldBe(ruleIndex.Value);
+        }
+    }
+
+    [Fact]
+    public async Task PutConfig_RulesOnAttributes_SavesTheTypedValuesAsWrittenAsync()
+    {
+        await CreateFlagAsync();
+
+        (await PutConfigAsync("staging", ByAttributes)).StatusCode.ShouldBe(
+            HttpStatusCode.NoContent
+        );
+
+        using JsonDocument body = await ReadRawJsonAsync(
+            await Client.GetAsync($"{FlagRoute}/environments/staging")
+        );
+        ShouldBeJson(body.RootElement.GetProperty("rollout"), ByAttributes);
+    }
+
     [Fact]
     public async Task PutConfig_Split_SavesTheDocumentAsWrittenAsync()
     {
@@ -223,8 +287,77 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
             },
             {
                 "an unknown operator",
-                Rules(Rule("""{"attribute":"userId","operator":"contains","values":["a"]}""")),
+                Rules(Rule("""{"attribute":"userId","operator":"matches","values":["a"]}""")),
                 "Rollout.rules[0].conditions[0].operator"
+            },
+            {
+                "a string operator on roles",
+                Rules(Rule("""{"attribute":"roles","operator":"startsWith","values":["sta"]}""")),
+                "Rollout.rules[0].conditions[0].operator"
+            },
+            {
+                "mixed value types",
+                Rules(Rule("""{"attribute":"country","operator":"in","values":["NL",5]}""")),
+                "Rollout.rules[0].conditions[0].values"
+            },
+            {
+                "an empty string value",
+                Rules(Rule("""{"attribute":"email","operator":"endsWith","values":[""]}""")),
+                "Rollout.rules[0].conditions[0].values[0]"
+            },
+            {
+                "two values for greaterThan",
+                Rules(Rule("""{"attribute":"seats","operator":"greaterThan","values":[1,2]}""")),
+                "Rollout.rules[0].conditions[0].values"
+            },
+            {
+                "a string for greaterThan",
+                Rules(Rule("""{"attribute":"seats","operator":"greaterThan","values":["1"]}""")),
+                "Rollout.rules[0].conditions[0].values[0]"
+            },
+            {
+                "an Attribute name starting with a digit",
+                Rules(Rule("""{"attribute":"9lives","operator":"in","values":["a"]}""")),
+                "Rollout.rules[0].conditions[0].attribute"
+            },
+            {
+                "an Attribute name with a space",
+                Rules(Rule("""{"attribute":"home country","operator":"in","values":["a"]}""")),
+                "Rollout.rules[0].conditions[0].attribute"
+            },
+            {
+                "an Attribute name ending in a newline",
+                Rules(Rule("""{"attribute":"country\n","operator":"in","values":["a"]}""")),
+                "Rollout.rules[0].conditions[0].attribute"
+            },
+            {
+                "an Attribute name over 100 characters",
+                Rules(
+                    Rule(
+                        $$"""{"attribute":"{{new string(
+                            'a',
+                            Limits.MaxAttributeNameLength + 1
+                        )}}","operator":"in","values":["a"]}"""
+                    )
+                ),
+                "Rollout.rules[0].conditions[0].attribute"
+            },
+            {
+                "an empty Attribute name",
+                Rules(Rule("""{"attribute":"","operator":"in","values":["a"]}""")),
+                "Rollout.rules[0].conditions[0].attribute"
+            },
+            {
+                "a string Attribute value too long",
+                Rules(
+                    Rule(
+                        $$"""{"attribute":"email","operator":"contains","values":["{{new string(
+                            'e',
+                            Limits.MaxValueLength + 1
+                        )}}"]}"""
+                    )
+                ),
+                "Rollout.rules[0].conditions[0].values[0]"
             },
             {
                 "Split weights adding up to 99.99",
@@ -455,6 +588,7 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
         public const int MaxConditions = EnvironmentConfigRules.MaxConditionsPerRule;
         public const int MaxValues = EnvironmentConfigRules.MaxValuesPerCondition;
         public const int MaxValueLength = EnvironmentConfigRules.MaxConditionValueLength;
+        public const int MaxAttributeNameLength = AttributeNameRules.MaxLength;
     }
 
     private static string Rules(params string[] rules) =>

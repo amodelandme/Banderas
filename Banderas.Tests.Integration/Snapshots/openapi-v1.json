@@ -466,7 +466,7 @@
             }
           },
           "400": {
-            "description": "Validation failed (for example a user ID or role with leading or trailing whitespace), or the Flag Key\nin the route is malformed.",
+            "description": "Validation failed (for example a user ID, role or string Attribute with leading or trailing whitespace,\nor an Attribute that is null, an array or an object), or the Flag Key in the route is malformed.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2570,6 +2570,22 @@
               "type": "string"
             },
             "description": "Optional. The user's roles, at most 50, each 1–100 characters. A `roles` rollout or Condition matches\nthem ASCII case-insensitively: `Admin` matches `admin`, but `É` doesn't match `é`."
+          },
+          "attributes": {
+            "maxProperties": 50,
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "maxLength": 256,
+              "type": [
+                "boolean",
+                "number",
+                "string"
+              ]
+            },
+            "description": "Optional. The user's other Attributes, which Rules test by name: at most 50, each a string (at most 256\ncharacters), a number or a boolean. Names are case-sensitive, 1–100 characters: a letter or `_`,\nthen letters, digits, `_`, `.` or `-`. `userId` and `roles` aren't allowed\nhere: send them as the top-level fields. Numbers compare as exact decimals, so they must fit one. A\n`null`, array or object value is a 400, as is a string with leading or trailing whitespace or\ncontrol characters (rejected, never cleaned)."
           }
         },
         "additionalProperties": false,
@@ -3000,20 +3016,25 @@
         "type": "object",
         "properties": {
           "attribute": {
-            "enum": [
-              "userId",
-              "roles"
-            ],
+            "maxLength": 100,
+            "minLength": 1,
             "type": "string",
-            "description": "`userId` compares exactly and case-sensitively. `roles` matches any of the user's roles ASCII case-insensitively (`A–Z` equals `a–z`, nothing else folds)."
+            "description": "`userId` (the user ID, compared exactly and case-sensitively), `roles` (any of the user's roles, ASCII case-insensitively: `A–Z` equals `a–z`, nothing else folds), or the name of one of the evaluate request's `attributes` (case-sensitive). A name is 1–100 characters: a letter or '_', then letters, digits, '_', '.' or '-'."
           },
           "operator": {
             "enum": [
               "in",
-              "notIn"
+              "notIn",
+              "startsWith",
+              "endsWith",
+              "contains",
+              "greaterThan",
+              "greaterThanOrEqual",
+              "lessThan",
+              "lessThanOrEqual"
             ],
             "type": "string",
-            "description": "`in`: equals any value. `notIn`: equals none of them."
+            "description": "`in` / `notIn`: equals any / none of the values (strings, numbers or booleans, all of one type). `startsWith`, `endsWith`, `contains`: any of the strings matches, ordinal and case-sensitive. `greaterThan`, `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`: compares with exactly one number, as exact decimals (`0.3` equals `0.30`). `roles` allows only `in` and `notIn`."
           },
           "values": {
             "maxItems": 500,
@@ -3022,13 +3043,17 @@
             "items": {
               "maxLength": 256,
               "minLength": 1,
-              "type": "string"
+              "type": [
+                "boolean",
+                "number",
+                "string"
+              ]
             },
-            "description": "1–500 non-empty strings, each at most 256 characters."
+            "description": "1–500 values of the type the operator compares. Strings are non-empty and at most 256 characters."
           }
         },
         "additionalProperties": false,
-        "description": "One test of a user's Attribute. A missing Attribute (no user ID, or no roles) makes the Condition false, `notIn` included."
+        "description": "One test of a user's Attribute. A missing Attribute (no user ID, no roles, or a name the evaluate request's `attributes` don't hold), or one whose type differs from the values', makes the Condition false, `notIn` included. There is no type coercion."
       },
       "RolloutRule": {
         "required": [
@@ -3214,7 +3239,7 @@
             "description": "The key of the Variation served while the Flag is off. Must be in the Flag's menu (exact match)."
           },
           "rollout": {
-            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 32768 bytes of JSON. Validated, never\n    sanitized; a field the format doesn't define is rejected. An error inside it is keyed by its path, for\n    example `Rollout.rules[2].conditions[0].values`.\n    * {\"type\":\"rules\",\"rules\":[{\"conditions\":[{\"attribute\":\"userId\",\"operator\":\"in\",\"values\":[\"u-42\"]}],\"serve\":{\"variation\":\"on\"}}],\"fallthrough\":{\"variation\":\"off\"}}:\nthe first Rule whose Conditions all hold serves its Variation; otherwise the Fallthrough's. Attributes\nuserId (exact) and roles (ASCII case-insensitive); operators in and notIn. At\nmost 50 Rules, 10 Conditions per Rule, 500 values per Condition, each value 1–256 characters.\n* {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (ASCII case-insensitive: A–Z equals a–z, nothing else folds; at\nleast one role) and otherwise to the rest.",
+            "description": "    How the Flag picks a Variation while it is on: a JSON object with a `type` and that type's fields.\n    Every Variation key it names must be in the Flag's menu. At most 32768 bytes of JSON. Validated, never\n    sanitized; a field the format doesn't define is rejected. An error inside it is keyed by its path, for\n    example `Rollout.rules[2].conditions[0].values`.\n    * {\"type\":\"rules\",\"rules\":[{\"conditions\":[{\"attribute\":\"userId\",\"operator\":\"in\",\"values\":[\"u-42\"]}],\"serve\":{\"variation\":\"on\"}}],\"fallthrough\":{\"variation\":\"off\"}}:\nthe first Rule whose Conditions all hold serves its Variation; otherwise the Fallthrough's. Attributes\nuserId (exact), roles (ASCII case-insensitive, in and notIn only) or any name\nthe evaluate request's attributes send (1–100 characters: a letter or _, then letters,\ndigits, _, . or -). Operators in and notIn (strings, numbers or\nbooleans, one type per list), startsWith, endsWith and contains (strings), and\ngreaterThan, greaterThanOrEqual, lessThan and lessThanOrEqual (exactly one\nnumber). At most 50 Rules, 10 Conditions per Rule, 500 values per Condition, each string value 1–256\ncharacters.\n* {\"type\":\"everyone\",\"variation\":\"on\"}: serves one Variation to everyone.\n* {\"type\":\"percentage\",\"percentage\":25.5,\"variation\":\"on\",\"otherwise\":\"off\"}: serves\nvariation to percentage% of users (0–100, at most two decimal places) by their Bucket, and\notherwise to the rest. Needs a user ID at evaluation.\n* {\"type\":\"roles\",\"roles\":[\"beta\"],\"variation\":\"on\",\"otherwise\":\"off\"}: serves variation to\nusers with any listed role (ASCII case-insensitive: A–Z equals a–z, nothing else folds; at\nleast one role) and otherwise to the rest.",
             "$ref": "#/components/schemas/Rollout"
           }
         },

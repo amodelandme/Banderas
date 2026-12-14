@@ -48,12 +48,12 @@ public sealed class FlagEvaluationController : ControllerBase
     /// <param name="project">The Project key.</param>
     /// <param name="environment">The Environment key.</param>
     /// <param name="key">The Flag Key.</param>
-    /// <param name="request">The user ID and roles, used exactly as sent.</param>
+    /// <param name="request">The user ID, roles and Attributes, used exactly as sent.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The Evaluation Detail, including Reason Error.</response>
     /// <response code="400">
-    /// Validation failed (for example a user ID or role with leading or trailing whitespace), or the Flag Key
-    /// in the route is malformed.
+    /// Validation failed (for example a user ID, role or string Attribute with leading or trailing whitespace,
+    /// or an Attribute that is null, an array or an object), or the Flag Key in the route is malformed.
     /// </response>
     /// <response code="404">No non-archived Flag has this Key (<c>errorCode: FlagNotFound</c>).</response>
     [HttpPost]
@@ -88,7 +88,7 @@ public sealed class FlagEvaluationController : ControllerBase
             project,
             environment,
             key,
-            new EvaluationContext(request.UserId, request.Roles),
+            request.ToContext(),
             ct
         );
 

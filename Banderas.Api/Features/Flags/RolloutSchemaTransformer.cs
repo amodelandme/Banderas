@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Banderas.Api.Shared;
+using Banderas.Evaluation;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -86,23 +87,32 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
         {
             Type = JsonSchemaType.Object,
             Description =
-                "One test of a user's Attribute. A missing Attribute (no user ID, or no roles) makes the "
-                + "Condition false, `notIn` included.",
+                "One test of a user's Attribute. A missing Attribute (no user ID, no roles, or a name the "
+                + "evaluate request's `attributes` don't hold), or one whose type differs from the values', "
+                + "makes the Condition false, `notIn` included. There is no type coercion.",
             Properties = new Dictionary<string, IOpenApiSchema>
             {
                 ["attribute"] = new OpenApiSchema
                 {
                     Type = JsonSchemaType.String,
-                    Enum = [JsonValue.Create("userId"), JsonValue.Create("roles")],
+                    MinLength = 1,
+                    MaxLength = AttributeNameRules.MaxLength,
                     Description =
-                        "`userId` compares exactly and case-sensitively. `roles` matches any of the "
-                        + "user's roles ASCII case-insensitively (`A–Z` equals `a–z`, nothing else folds).",
+                        "`userId` (the user ID, compared exactly and case-sensitively), `roles` (any of the "
+                        + "user's roles, ASCII case-insensitively: `A–Z` equals `a–z`, nothing else folds), "
+                        + "or the name of one of the evaluate request's `attributes` (case-sensitive). "
+                        + $"A name is {AttributeNameRules.Description}.",
                 },
                 ["operator"] = new OpenApiSchema
                 {
                     Type = JsonSchemaType.String,
-                    Enum = [JsonValue.Create("in"), JsonValue.Create("notIn")],
-                    Description = "`in`: equals any value. `notIn`: equals none of them.",
+                    Enum = [.. Condition.Operators.Select(op => (JsonNode)JsonValue.Create(op))],
+                    Description =
+                        "`in` / `notIn`: equals any / none of the values (strings, numbers or booleans, "
+                        + "all of one type). `startsWith`, `endsWith`, `contains`: any of the strings "
+                        + "matches, ordinal and case-sensitive. `greaterThan`, `greaterThanOrEqual`, "
+                        + "`lessThan`, `lessThanOrEqual`: compares with exactly one number, as exact "
+                        + "decimals (`0.3` equals `0.30`). `roles` allows only `in` and `notIn`.",
                 },
                 ["values"] = new OpenApiSchema
                 {
@@ -111,12 +121,14 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
                     MaxItems = EnvironmentConfigRules.MaxValuesPerCondition,
                     Items = new OpenApiSchema
                     {
-                        Type = JsonSchemaType.String,
+                        Type =
+                            JsonSchemaType.String | JsonSchemaType.Number | JsonSchemaType.Boolean,
                         MinLength = 1,
                         MaxLength = EnvironmentConfigRules.MaxConditionValueLength,
                     },
                     Description =
-                        $"1–{EnvironmentConfigRules.MaxValuesPerCondition} non-empty strings, each at most "
+                        $"1–{EnvironmentConfigRules.MaxValuesPerCondition} values of the type the "
+                        + "operator compares. Strings are non-empty and at most "
                         + $"{EnvironmentConfigRules.MaxConditionValueLength} characters.",
                 },
             },
