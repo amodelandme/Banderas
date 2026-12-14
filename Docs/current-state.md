@@ -63,13 +63,13 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Next tasks
 
-1. **Spec Phase 4 — Targeting** (`Docs/roadmap.md`): attribute rules, user ID lists and weighted
-   splits as Ruleset data. #118, its prerequisite, is done. The targeting guardrail below holds until
-   the spec is approved.
-2. Small follow-ups left by Phase 2 (each worth a ticket):
-   - a **Rollout** glossary entry (and its types `everyone`, `percentage`, `roles`) through
-     `/domain-modeling`;
-   - Health Analysis staleness ignores config edits (configs have no timestamp).
+1. **Spec Phase 4 — Targeting.** Designed on 14 December 2026 (ADR-0013; Rollout, Rule,
+   Condition, Attribute, Fallthrough and Split in `GLOSSARY.md`; plan in `Docs/roadmap.md`). Next:
+   publish the spec issue and its tickets with `/to-spec` and `/to-tickets`. The first ticket is
+   KI-010, widened to every key pattern; it blocks the engine tickets. The targeting guardrail
+   below holds until the spec is approved.
+2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
+   edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use
    from the engine), #119 and its follow-up #138 (the published limits are checked against the
    Domain constants) are done.
@@ -90,7 +90,9 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - `Variation.KeyPattern` (`^[a-z0-9\-_]+$`) ends in `$`, which in .NET also matches before a final
   `\n`. `Variation` and `VariationMenuRules` both use it, so a key like `"on\n"` is accepted.
   `FlagTags.Pattern` already uses `\z`. Found in the #138 review.
-- **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. First check stored Variations
+- **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. The Phase 4 design widens it
+  to `FlagKey`, `ScopeKey` and `FlagSalt`, which also end in `$`, and makes it the first Phase 4
+  ticket. First check stored Variations
   for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
   read, so such a row would throw once the rule is tightened.
 
