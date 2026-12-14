@@ -24,8 +24,6 @@ public sealed record RulesRollout(
             .. Fallthrough.References("fallthrough"),
         ];
 
-    private protected override bool ReportsFieldPaths => true;
-
     /// <summary>
     /// What a valid rollout serves to <paramref name="context"/>: the serve of the first Rule whose Conditions
     /// all hold, with that Rule's index, or else the Fallthrough, with <see langword="null"/>. A Split in the

@@ -30,7 +30,7 @@ public sealed class ErrorResponseTests : IntegrationTestBase
         HttpResponseMessage response = await Client.PutAsync(
             $"{FlagsRoute}/dark-mode/environments/staging",
             Json(
-                """{"isOn":true,"offVariation":"maybe","rollout":{"type":"everyone","variation":"on"}}"""
+                """{"isOn":true,"offVariation":"maybe","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}"""
             )
         );
 
@@ -92,7 +92,7 @@ public sealed class ErrorResponseTests : IntegrationTestBase
             await Client.PutAsync(
                 $"{FlagsRoute}/dark-mode/environments/staging",
                 Json(
-                    """{"isOn":false,"offVariation":"off","rollout":{"type":"everyone","variation":"on"}}"""
+                    """{"isOn":false,"offVariation":"off","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}"""
                 )
             )
         ).EnsureSuccessStatusCode();
@@ -111,7 +111,7 @@ public sealed class ErrorResponseTests : IntegrationTestBase
             type: "about:blank",
             title: "Conflict",
             detail: "Flag 'dark-mode' still uses the Variations this update removes: "
-                + "'on' in staging rollout.variation. Change those configs first.",
+                + "'on' in staging rollout.fallthrough.variation. Change those configs first.",
             instance: $"{FlagsRoute}/dark-mode",
             "variationsInUse"
         );
@@ -121,7 +121,7 @@ public sealed class ErrorResponseTests : IntegrationTestBase
             .ShouldHaveSingleItem();
         use.EnumerateObject().Select(p => p.Name).ShouldBe(["environment", "field", "variation"]);
         use.GetProperty("environment").GetString().ShouldBe("staging");
-        use.GetProperty("field").GetString().ShouldBe("rollout.variation");
+        use.GetProperty("field").GetString().ShouldBe("rollout.fallthrough.variation");
         use.GetProperty("variation").GetString().ShouldBe("on");
     }
 

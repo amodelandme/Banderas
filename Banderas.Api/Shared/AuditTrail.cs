@@ -168,6 +168,31 @@ internal static class AuditTrail
     }
 
     /// <summary>
+    /// A config's stored rollout was converted to a newer format that serves every user the same (#160): the
+    /// whole rollout before and after, so the config's audit history has no gap. Nothing else changed.
+    /// </summary>
+    public static AuditEntry ConfigMigrated(
+        Caller caller,
+        string projectKey,
+        string environmentKey,
+        string flagKey,
+        string rolloutBefore,
+        string rolloutAfter
+    ) =>
+        Entry(
+            caller,
+            AuditActions.FlagConfigMigrated,
+            projectKey,
+            environmentKey,
+            flagKey,
+            new AuditChanges().Changed(
+                "rollout",
+                JsonNode.Parse(rolloutBefore),
+                JsonNode.Parse(rolloutAfter)
+            )
+        );
+
+    /// <summary>
     /// An SDK Key was created: its kind, hint and label, never the key or its hash. The target is the key's ID,
     /// the one its revoke route takes.
     /// </summary>

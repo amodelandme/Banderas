@@ -67,7 +67,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         bool isOn = true,
         string offVariation = "off",
         string rollout =
-            """{"type":"percentage","percentage":25.5,"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":25.5},{"variation":"off","weight":74.5}]}}"""
     ) =>
         $$"""{"isOn":{{(isOn ? "true" : "false")}},"offVariation":"{{offVariation}}","rollout":{{rollout}}}""";
 
@@ -86,8 +86,10 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         config.GetProperty("environment").GetString().ShouldBe("staging");
         config.GetProperty("isOn").GetBoolean().ShouldBeFalse();
         config.GetProperty("offVariation").GetString().ShouldBe("off");
-        config.GetProperty("rollout").GetProperty("type").GetString().ShouldBe("everyone");
-        config.GetProperty("rollout").GetProperty("variation").GetString().ShouldBe("off");
+        using JsonDocument expected = JsonDocument.Parse(
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+        );
+        JsonElement.DeepEquals(config.GetProperty("rollout"), expected.RootElement).ShouldBeTrue();
     }
 
     [Fact]
@@ -105,10 +107,12 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         config.GetProperty("isOn").GetBoolean().ShouldBeTrue();
         config.GetProperty("offVariation").GetString().ShouldBe("on");
         JsonElement rollout = config.GetProperty("rollout");
-        rollout.GetProperty("type").GetString().ShouldBe("percentage");
-        rollout.GetProperty("percentage").GetDecimal().ShouldBe(25.5m);
-        rollout.GetProperty("variation").GetString().ShouldBe("on");
-        rollout.GetProperty("otherwise").GetString().ShouldBe("off");
+        rollout.GetProperty("type").GetString().ShouldBe("rules");
+        JsonElement split = rollout.GetProperty("fallthrough").GetProperty("split");
+        split[0].GetProperty("variation").GetString().ShouldBe("on");
+        split[0].GetProperty("weight").GetDecimal().ShouldBe(25.5m);
+        split[1].GetProperty("variation").GetString().ShouldBe("off");
+        split[1].GetProperty("weight").GetDecimal().ShouldBe(74.5m);
     }
 
     [Fact]
@@ -132,9 +136,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         await CreateFlagAsync();
 
         HttpResponseMessage response = await PutConfigAsync(
-            ConfigJson(
-                rollout: """{"roles":["beta"],"variation":"on","otherwise":"off","type":"roles"}"""
-            )
+            ConfigJson(rollout: """{"rules":[],"fallthrough":{"variation":"on"},"type":"rules"}""")
         );
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
@@ -148,14 +150,16 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         (
             await PutConfigAsync(
                 ConfigJson(
-                    rollout: """{"type":"roles","roles":["<b>Beta</b>"],"variation":"on","otherwise":"off"}"""
+                    rollout: """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["<b>Beta</b>"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
                 )
             )
         ).StatusCode.ShouldBe(HttpStatusCode.NoContent);
 
         using JsonDocument body = await ReadRawJsonAsync(await Client.GetAsync(StagingRoute));
         body.RootElement.GetProperty("rollout")
-            .GetProperty("roles")
+            .GetProperty("rules")[0]
+            .GetProperty("conditions")[0]
+            .GetProperty("values")
             .EnumerateArray()
             .Single()
             .GetString()
@@ -185,13 +189,12 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     [Theory]
     [InlineData("""{"type":"gradual","variation":"on"}""")]
     [InlineData("""{"variation":"on"}""")]
-    [InlineData("""{"type":"percentage","percentage":100.01,"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","percentage":-1,"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","percentage":12.345,"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"roles","roles":[],"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"everyone","variation":"on","otherwise":"off"}""")]
-    [InlineData("\"everyone\"")]
+    [InlineData("""{"type":"rules","rules":[]}""")]
+    // The types #160 converted to rules and removed: a breaking change to the management API.
+    [InlineData("""{"type":"everyone","variation":"on"}""")]
+    [InlineData("""{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}""")]
+    [InlineData("""{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}""")]
+    [InlineData("\"rules\"")]
     [InlineData("null")]
     public async Task PutConfig_InvalidRollout_Returns400WithRolloutErrorsAsync(string rollout)
     {
@@ -210,12 +213,15 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         await CreateFlagAsync();
 
         HttpResponseMessage response = await PutConfigAsync(
-            ConfigJson(rollout: """{"type":"everyone","variation":"on","otherwise":"off"}""")
+            ConfigJson(
+                rollout: """{"type":"rules","rules":[],"fallthrough":{"variation":"on"},"otherwise":"off"}"""
+            )
         );
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
+        problem.Errors.Keys.ShouldBe(["Rollout.otherwise"]);
         problem
-            .Errors["Rollout"]
+            .Errors["Rollout.otherwise"]
             .ShouldHaveSingleItem()
             .ShouldContain("'otherwise'", Case.Sensitive);
     }
@@ -249,15 +255,19 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "'maybe'")]
     [InlineData(
-        """{"type":"percentage","percentage":50,"variation":"on","otherwise":"OFF"}""",
-        "otherwise",
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"maybe"}}""",
+        "fallthrough.variation",
+        "'maybe'"
+    )]
+    [InlineData(
+        """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"OFF","weight":50}]}}""",
+        "fallthrough.split[1].variation",
         "'OFF'"
     )]
     [InlineData(
-        """{"type":"roles","roles":["beta"],"variation":"later","otherwise":"off"}""",
-        "variation",
+        """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"later"}}],"fallthrough":{"variation":"off"}}""",
+        "rules[0].serve.variation",
         "'later'"
     )]
     public async Task PutConfig_RolloutVariationNotInTheMenu_Returns400NamingTheFieldAsync(
@@ -271,9 +281,8 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await PutConfigAsync(ConfigJson(rollout: rollout));
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        // The older types report at "Rollout" until #160 removes them; the message names the field.
-        problem.Errors.Keys.ShouldBe(["Rollout"]);
-        string error = problem.Errors["Rollout"].ShouldHaveSingleItem();
+        problem.Errors.Keys.ShouldBe([$"Rollout.{field}"]);
+        string error = problem.Errors[$"Rollout.{field}"].ShouldHaveSingleItem();
         error.ShouldContain(missingKey, Case.Sensitive);
         error.ShouldContain($"'{field}'", Case.Sensitive);
     }
@@ -286,20 +295,26 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         HttpResponseMessage response = await PutConfigAsync(
             ConfigJson(
                 offVariation: "maybe",
-                rollout: """{"type":"everyone","variation":"later"}"""
+                rollout: """{"type":"rules","rules":[],"fallthrough":{"variation":"later"}}"""
             )
         );
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
-        problem.Errors.Keys.ShouldBe(["OffVariation", "Rollout"], ignoreOrder: true);
+        problem.Errors.Keys.ShouldBe(
+            ["OffVariation", "Rollout.fallthrough.variation"],
+            ignoreOrder: true
+        );
     }
 
     [Theory]
     [InlineData(
-        """{"offVariation":"off","rollout":{"type":"everyone","variation":"on"}}""",
+        """{"offVariation":"off","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}""",
         "IsOn"
     )]
-    [InlineData("""{"isOn":true,"rollout":{"type":"everyone","variation":"on"}}""", "OffVariation")]
+    [InlineData(
+        """{"isOn":true,"rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}""",
+        "OffVariation"
+    )]
     [InlineData("""{"isOn":true,"offVariation":"off"}""", "Rollout")]
     public async Task PutConfig_MissingField_Returns400Async(string json, string field)
     {
@@ -317,7 +332,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
         await CreateFlagAsync();
 
         HttpResponseMessage response = await PutConfigAsync(
-            """{"isOn":true,"offVariation":"off","rollout":{"type":"everyone","variation":"on"},"environment":"production"}"""
+            """{"isOn":true,"offVariation":"off","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}},"environment":"production"}"""
         );
 
         ValidationProblemDetails problem = await ReadValidationProblemDetailsAsync(response);
@@ -409,7 +424,7 @@ public sealed class EnvironmentConfigEndpointTests : IntegrationTestBase
     public async Task ConcurrentConfigEdit_SecondSave_ThrowsFlagConcurrencyExceptionAsync()
     {
         await CreateFlagAsync();
-        const string Rollout = """{"type":"everyone","variation":"on"}""";
+        const string Rollout = """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""";
 
         using IServiceScope scopeA = Factory.Services.CreateScope();
         using IServiceScope scopeB = Factory.Services.CreateScope();

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Banderas.Evaluation;
 using Shouldly;
 
@@ -41,11 +42,15 @@ public sealed class EvaluatorTests
         );
     }
 
+    /// <summary>No Rules; the Fallthrough serves <paramref name="variation"/>.</summary>
+    private static string Fallthrough(string variation) =>
+        $$$"""{"type":"rules","rules":[],"fallthrough":{"variation":"{{{variation}}}"}}""";
+
     [Fact]
-    public void Evaluate_WhenRolloutIsEveryone_ServesItsVariationWithReasonDefault()
+    public void Evaluate_WhenNoRuleApplies_ServesTheFallthroughVariationWithReasonDefault()
     {
         Ruleset ruleset = TestRulesets.With(
-            TestRulesets.Flag("checkout", rollout: """{"type":"everyone","variation":"on"}""")
+            TestRulesets.Flag("checkout", rollout: Fallthrough("on"))
         );
 
         EvaluationDetail detail = Evaluator.Evaluate(ruleset, "checkout", AnyUser);
@@ -60,24 +65,30 @@ public sealed class EvaluatorTests
     private const string DashboardKey = "new-dashboard";
     private const string DashboardSalt = "8f3a1c0e5b7d9f2468ace0135796bdf0";
 
-    private static Ruleset Percentage(string percentage) =>
+    /// <summary>A Fallthrough Split: <paramref name="onWeight"/> to "on", the rest to "off".</summary>
+    private static Ruleset SplitAll(string onWeight, string? salt = DashboardSalt) =>
         TestRulesets.With(
             TestRulesets.Flag(
                 DashboardKey,
-                rollout: $$"""{"type":"percentage","percentage":{{percentage}},"variation":"on","otherwise":"off"}""",
-                salt: DashboardSalt
+                rollout: $$$"""{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":{{{onWeight}}}},{"variation":"off","weight":{{{Remainder(onWeight)}}}}]}}""",
+                salt: salt!
             )
+        );
+
+    private static string Remainder(string weight) =>
+        (100m - decimal.Parse(weight, CultureInfo.InvariantCulture)).ToString(
+            CultureInfo.InvariantCulture
         );
 
     [Theory]
     [InlineData("90.29")] // threshold 9,029: Bucket 9,028 is below it
     [InlineData("100")]
-    public void Evaluate_WhenPercentageIncludesUser_ServesVariationWithReasonSplit(
-        string percentage
+    public void Evaluate_WhenTheUsersBucketIsBelowTheFirstWeight_ServesTheFirstEntryWithReasonSplit(
+        string onWeight
     )
     {
         EvaluationDetail detail = Evaluator.Evaluate(
-            Percentage(percentage),
+            SplitAll(onWeight),
             DashboardKey,
             new("user-123")
         );
@@ -90,12 +101,12 @@ public sealed class EvaluatorTests
     [Theory]
     [InlineData("90.28")] // threshold 9,028: Bucket 9,028 isn't below it
     [InlineData("0")]
-    public void Evaluate_WhenPercentageExcludesUser_ServesOtherwiseWithReasonSplit(
-        string percentage
+    public void Evaluate_WhenTheUsersBucketIsAtOrAboveTheFirstWeight_ServesTheNextEntryWithReasonSplit(
+        string onWeight
     )
     {
         EvaluationDetail detail = Evaluator.Evaluate(
-            Percentage(percentage),
+            SplitAll(onWeight),
             DashboardKey,
             new("user-123")
         );
@@ -109,7 +120,7 @@ public sealed class EvaluatorTests
     public void Evaluate_UsesTheUserIdExactlyAsGiven()
     {
         // At 50%, "alice" (Bucket 8,192) is out and "  alice  " (Bucket 4,428) is in. Trimming would put both out.
-        Ruleset ruleset = Percentage("50");
+        Ruleset ruleset = SplitAll("50");
 
         Evaluator.Evaluate(ruleset, DashboardKey, new("alice")).VariationKey.ShouldBe("off");
         Evaluator.Evaluate(ruleset, DashboardKey, new("  alice  ")).VariationKey.ShouldBe("on");
@@ -118,15 +129,17 @@ public sealed class EvaluatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void Evaluate_WhenPercentageRolloutHasNoUserId_ReturnsTargetingKeyMissing(string? userId)
+    public void Evaluate_WhenASplitIsReachedWithoutAUserId_ReturnsTargetingKeyMissing(
+        string? userId
+    )
     {
-        EvaluationDetail detail = Evaluator.Evaluate(Percentage("50"), DashboardKey, new(userId));
+        EvaluationDetail detail = Evaluator.Evaluate(SplitAll("50"), DashboardKey, new(userId));
 
         ShouldBeError(detail, EvaluationErrorCode.TargetingKeyMissing);
     }
 
     [Fact]
-    public void Evaluate_WhenNonPercentageRolloutHasNoUserId_StillEvaluates()
+    public void Evaluate_WhenNoSplitIsReached_NeedsNoUserId()
     {
         Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout"));
 
@@ -135,11 +148,12 @@ public sealed class EvaluatorTests
             .Reason.ShouldBe(EvaluationReason.Default);
     }
 
+    /// <summary>One Rule, <c>roles in</c> <paramref name="roles"/>, serving "on"; the Fallthrough serves "off".</summary>
     private static Ruleset Roles(string roles = """["admin","beta-tester"]""") =>
         TestRulesets.With(
             TestRulesets.Flag(
                 "checkout",
-                rollout: $$"""{"type":"roles","roles":{{roles}},"variation":"on","otherwise":"off"}"""
+                rollout: $$$"""{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":{{{roles}}}}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
             )
         );
 
@@ -147,7 +161,9 @@ public sealed class EvaluatorTests
     [InlineData("admin")]
     [InlineData("ADMIN")]
     [InlineData("Beta-Tester")]
-    public void Evaluate_WhenUserHasAListedRole_ServesVariationWithReasonTargetingMatch(string role)
+    public void Evaluate_WhenUserHasAListedRole_ServesTheRulesVariationWithReasonTargetingMatch(
+        string role
+    )
     {
         EvaluationDetail detail = Evaluator.Evaluate(
             Roles(),
@@ -164,6 +180,9 @@ public sealed class EvaluatorTests
                 null,
                 null
             )
+            {
+                RuleIndex = 0,
+            }
         );
     }
 
@@ -174,7 +193,7 @@ public sealed class EvaluatorTests
     [InlineData("équipe", "équipe")]
     [InlineData("ÉQUIPE", "Équipe")]
     [InlineData("Admin-Ä", "admin-Ä")]
-    public void Evaluate_WhenRolesDifferOnlyInAsciiCase_ServesVariationWithReasonTargetingMatch(
+    public void Evaluate_WhenRolesDifferOnlyInAsciiCase_ServesTheRulesVariationWithReasonTargetingMatch(
         string listed,
         string role
     )
@@ -189,8 +208,8 @@ public sealed class EvaluatorTests
     [InlineData("ÉQUIPE", "équipe")]
     [InlineData("admin-ä", "admin-Ä")]
     [InlineData("ı", "I")] // Turkish dotless i
-    [InlineData("kelvin", "\u212Aelvin")] // Kelvin sign, which OrdinalIgnoreCase folds to 'k'
-    public void Evaluate_WhenRolesDifferInNonAsciiCase_ServesOtherwiseWithReasonDefault(
+    [InlineData("kelvin", "Kelvin")] // Kelvin sign, which OrdinalIgnoreCase folds to 'k'
+    public void Evaluate_WhenRolesDifferInNonAsciiCase_ServesTheFallthroughWithReasonDefault(
         string listed,
         string role
     )
@@ -206,7 +225,7 @@ public sealed class EvaluatorTests
     [InlineData("admi")]
     [InlineData(" admin")] // exact input: never trimmed
     [InlineData("admin ")]
-    public void Evaluate_WhenUserHasNoListedRole_ServesOtherwiseWithReasonDefault(string role)
+    public void Evaluate_WhenUserHasNoListedRole_ServesTheFallthroughWithReasonDefault(string role)
     {
         EvaluationDetail detail = Evaluator.Evaluate(Roles(), "checkout", new("user-1", [role]));
 
@@ -216,7 +235,7 @@ public sealed class EvaluatorTests
     }
 
     [Fact]
-    public void Evaluate_WhenUserHasNoRoles_ServesOtherwiseWithReasonDefault()
+    public void Evaluate_WhenUserHasNoRoles_ServesTheFallthroughWithReasonDefault()
     {
         Evaluator
             .Evaluate(Roles(), "checkout", new("user-1"))
@@ -229,29 +248,19 @@ public sealed class EvaluatorTests
     [InlineData("{not json")]
     [InlineData("[]")]
     [InlineData("null")]
-    [InlineData("""{"variation":"on"}""")] // no type
-    [InlineData("""{"type":"weighted","variation":"on"}""")] // unknown type
-    [InlineData("""{"type":"everyone"}""")] // missing field
-    [InlineData("""{"type":"everyone","variation":""}""")]
-    [InlineData("""{"type":"everyone","variation":42}""")]
-    [InlineData("""{"type":"percentage","percentage":100.01,"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","percentage":-1,"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","percentage":12.345,"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","percentage":"50","variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"percentage","variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"roles","roles":[],"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"roles","roles":[""],"variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"roles","roles":["admin"],"variation":"on"}""")]
+    [InlineData("""{"rules":[],"fallthrough":{"variation":"on"}}""")] // no type
+    [InlineData("""{"type":"weighted","rules":[],"fallthrough":{"variation":"on"}}""")] // unknown type
+    [InlineData("""{"type":"rules","rules":[]}""")] // missing field
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":""}}""")]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":42}}""")]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{}}""")]
     // An unknown field fails closed (ADR-0013): an older reader never guesses past a newer field.
-    [InlineData("""{"type":"everyone","variation":"on","otherwise":"off"}""")]
-    [InlineData("""{"type":"everyone","variation":"on","bucketBy":"country"}""")]
     [InlineData(
-        """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off","x":1}"""
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"on"},"bucketBy":"country"}"""
     )]
-    [InlineData(
-        """{"type":"roles","roles":["admin"],"variation":"on","otherwise":"off","x":null}"""
-    )]
-    [InlineData("""{"variation":"on","type":"everyone","Variation":"on"}""")] // names are case-sensitive
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":"on","x":null}}""")]
+    // Names are case-sensitive.
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":"on"},"Rules":[]}""")]
     public void Evaluate_WhenRolloutIsMissingOrInvalid_ReturnsParseError(string? rollout)
     {
         Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: rollout));
@@ -262,12 +271,31 @@ public sealed class EvaluatorTests
         );
     }
 
+    /// <summary>The rollout types #160 converted to <c>rules</c> and removed: a stored one fails closed.</summary>
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"blue"}""")]
-    [InlineData("""{"type":"percentage","percentage":100,"variation":"on","otherwise":"blue"}""")]
-    // The user matches, so "otherwise" would never be served: it is still checked.
-    [InlineData("""{"type":"roles","roles":["admin"],"variation":"on","otherwise":"blue"}""")]
-    [InlineData("""{"type":"everyone","variation":"ON"}""")] // Variation keys are case-sensitive
+    [InlineData("""{"type":"everyone","variation":"on"}""")]
+    [InlineData("""{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}""")]
+    [InlineData("""{"type":"roles","roles":["admin"],"variation":"on","otherwise":"off"}""")]
+    public void Evaluate_WhenRolloutIsOfARemovedType_ReturnsParseError(string rollout)
+    {
+        Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: rollout));
+
+        EvaluationDetail detail = Evaluator.Evaluate(ruleset, "checkout", AnyUser);
+
+        ShouldBeError(detail, EvaluationErrorCode.ParseError);
+        detail.ErrorMessage.ShouldBe("The rollout needs a 'type' of 'rules'.");
+    }
+
+    [Theory]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":"blue"}}""")]
+    [InlineData(
+        """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":100},{"variation":"blue","weight":0}]}}"""
+    )]
+    // The user meets the Rule, so the Fallthrough would never be served: it is still checked.
+    [InlineData(
+        """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["admin"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"blue"}}"""
+    )]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":"ON"}}""")] // Variation keys are case-sensitive
     public void Evaluate_WhenRolloutServesAVariationNotInTheMenu_ReturnsParseError(string rollout)
     {
         Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: rollout));
@@ -311,7 +339,7 @@ public sealed class EvaluatorTests
         Ruleset ruleset = TestRulesets.With(
             TestRulesets.Flag(
                 "checkout",
-                rollout: """{"type":"percentage","percentage":50,"variation":"on","otherwise":"blue"}"""
+                rollout: """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"blue","weight":50}]}}"""
             )
         );
 
@@ -326,7 +354,10 @@ public sealed class EvaluatorTests
     {
         // Postgres jsonb doesn't keep key order.
         Ruleset ruleset = TestRulesets.With(
-            TestRulesets.Flag("checkout", rollout: """{"variation":"on","type":"everyone"}""")
+            TestRulesets.Flag(
+                "checkout",
+                rollout: """{"fallthrough":{"variation":"on"},"rules":[],"type":"rules"}"""
+            )
         );
 
         Evaluator.Evaluate(ruleset, "checkout", AnyUser).VariationKey.ShouldBe("on");
@@ -340,7 +371,7 @@ public sealed class EvaluatorTests
         Ruleset ruleset = TestRulesets.With(
             TestRulesets.Flag(
                 "page-size",
-                rollout: """{"type":"everyone","variation":"large"}""",
+                rollout: Fallthrough("large"),
                 offVariation: "small",
                 variations: [small, large]
             )
@@ -355,20 +386,12 @@ public sealed class EvaluatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    public void Evaluate_WhenPercentageFlagHasNoSalt_ReturnsParseErrorInsteadOfThrowing(
+    public void Evaluate_WhenASplitIsReachedOnAFlagWithoutASalt_ReturnsParseErrorInsteadOfThrowing(
         string? salt
     )
     {
-        Ruleset ruleset = TestRulesets.With(
-            TestRulesets.Flag(
-                DashboardKey,
-                rollout: """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}""",
-                salt: salt!
-            )
-        );
-
         ShouldBeError(
-            Evaluator.Evaluate(ruleset, DashboardKey, new("user-123")),
+            Evaluator.Evaluate(SplitAll("50", salt), DashboardKey, new("user-123")),
             EvaluationErrorCode.ParseError
         );
     }
@@ -377,13 +400,14 @@ public sealed class EvaluatorTests
     public void Evaluate_WhenRolloutHasSeveralErrors_ReportsThemAllSeparatedBySpaces()
     {
         const string InvalidRollout =
-            """{"type":"percentage","percentage":101,"variation":"","otherwise":"off"}""";
+            """{"type":"rules","rules":[{"conditions":[],"serve":{"variation":"on"}}],"fallthrough":{"split":[{"variation":"on","weight":101},{"variation":"off","weight":0}]}}""";
         Ruleset ruleset = TestRulesets.With(TestRulesets.Flag("checkout", rollout: InvalidRollout));
 
         EvaluationDetail detail = Evaluator.Evaluate(ruleset, "checkout", AnyUser);
 
         detail.ErrorMessage.ShouldBe(
-            "'percentage' must be from 0 to 100, but it is 101. 'variation' must name a Variation."
+            "'rules[0].conditions' must hold at least one Condition. "
+                + "'fallthrough.split[0].weight' must be from 0 to 100, but it is 101."
         );
     }
 

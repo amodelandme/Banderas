@@ -1,5 +1,5 @@
 using Banderas.Api.Infrastructure.Persistence;
-using Banderas.Api.Infrastructure.Persistence.Seeding;
+using Banderas.Api.Infrastructure.Persistence.DataMigrations;
 using Banderas.Domain.Entities;
 using Banderas.Tests.Integration.Fixtures;
 using Microsoft.EntityFrameworkCore;
@@ -65,7 +65,7 @@ public sealed class DefaultProjectSeedingTests(BanderasApiFactory factory)
         return new BanderasDbContext(
             new DbContextOptionsBuilder<BanderasDbContext>()
                 .UseNpgsql(fresh)
-                .UseDefaultProjectSeeding()
+                .UseMigrationDataSteps()
                 .Options
         );
     }

@@ -14,6 +14,11 @@ public static class AuditActions
     public const string FlagUpdated = "flag.updated";
     public const string FlagArchived = "flag.archived";
     public const string FlagConfigUpdated = "flag.config.updated";
+
+    /// <summary>
+    /// The system converted a stored config's rollout to a newer format that serves every user the same (#160).
+    /// </summary>
+    public const string FlagConfigMigrated = "flag.config.migrated";
     public const string SdkKeyCreated = "sdk_key.created";
     public const string SdkKeyRevoked = "sdk_key.revoked";
 
@@ -27,6 +32,7 @@ public static class AuditActions
             FlagUpdated,
             FlagArchived,
             FlagConfigUpdated,
+            FlagConfigMigrated,
             SdkKeyCreated,
             SdkKeyRevoked
         );

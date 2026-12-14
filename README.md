@@ -328,11 +328,18 @@ PUT /api/v1/projects/default/flags/checkout.new-header/environments/production
 {
   "isOn": true,
   "offVariation": "off",
-  "rollout": { "type": "percentage", "percentage": 30, "variation": "on", "otherwise": "off" }
+  "rollout": {
+    "type": "rules",
+    "rules": [
+      { "conditions": [ { "attribute": "roles", "operator": "in", "values": ["admin", "beta"] } ],
+        "serve": { "variation": "on" } }
+    ],
+    "fallthrough": { "split": [ { "variation": "on", "weight": 30 }, { "variation": "off", "weight": 70 } ] }
+  }
 }
 ```
 
-Other rollouts: `{ "type": "everyone", "variation": "on" }` and `{ "type": "roles", "roles": ["admin", "beta"], "variation": "on", "otherwise": "off" }`.
+Admins and beta testers get `on`; 30% of everyone else gets `on`. Serving one Variation to everyone is `{ "type": "rules", "rules": [], "fallthrough": { "variation": "on" } }`. The older `everyone`, `percentage` and `roles` types were converted to `rules` and removed (#160): they now give 400.
 
 ### Evaluation
 

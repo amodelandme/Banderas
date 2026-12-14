@@ -8,8 +8,9 @@ namespace Banderas.Api.Features.Flags;
 
 /// <summary>
 /// Documents the rollout object. The DTOs carry it as a raw <c>JsonElement</c> (the engine parses it), which
-/// would otherwise appear as an empty schema. This publishes a <c>Rollout</c> schema, one of four types
-/// chosen by <c>type</c>, and points every <c>rollout</c> property at it. The field names are the engine's
+/// would otherwise appear as an empty schema. This publishes a <c>Rollout</c> schema, chosen by <c>type</c>
+/// (only <c>rules</c> today, so a later type can join the <c>oneOf</c>), and points every <c>rollout</c>
+/// property at it. The field names are the engine's
 /// contract (<c>Banderas.Evaluation.Rollout</c>); the limits are the writer's
 /// (<see cref="EnvironmentConfigRules"/>), published here from the same constants.
 /// </summary>
@@ -176,71 +177,19 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
                 ["fallthrough"] = new OpenApiSchemaReference("RolloutServe", document),
             }
         );
-        schemas["EveryoneRollout"] = RolloutType(
-            "everyone",
-            "Serves one Variation to everyone. Reason Default.",
-            new Dictionary<string, IOpenApiSchema>
-            {
-                ["variation"] = VariationKey("The Variation served."),
-            }
-        );
-        schemas["PercentageRollout"] = RolloutType(
-            "percentage",
-            "Serves `variation` to users whose Bucket is below `percentage × 100`, and `otherwise` to "
-                + "everyone else. Reason Split. Needs a user ID at evaluation.",
-            new Dictionary<string, IOpenApiSchema>
-            {
-                ["percentage"] = new OpenApiSchema
-                {
-                    Type = JsonSchemaType.Number,
-                    Minimum = "0",
-                    Maximum = "100",
-                    MultipleOf = 0.01m,
-                    Description = "From 0 to 100, with at most two decimal places.",
-                },
-                ["variation"] = VariationKey("Served to users the rollout includes."),
-                ["otherwise"] = VariationKey("Served to everyone else."),
-            }
-        );
-        schemas["RolesRollout"] = RolloutType(
-            "roles",
-            "Serves `variation` to users with any listed role (ASCII case-insensitive: `A–Z` equals "
-                + "`a–z`, nothing else folds), with Reason "
-                + "Targeting Match, and `otherwise` to everyone else, with Reason Default.",
-            new Dictionary<string, IOpenApiSchema>
-            {
-                ["roles"] = new OpenApiSchema
-                {
-                    Type = JsonSchemaType.Array,
-                    MinItems = 1,
-                    Items = new OpenApiSchema { Type = JsonSchemaType.String, MinLength = 1 },
-                    Description = "The roles that match. At least one; none empty.",
-                },
-                ["variation"] = VariationKey("Served to users with a listed role."),
-                ["otherwise"] = VariationKey("Served to everyone else."),
-            }
-        );
         schemas[RolloutSchema] = new OpenApiSchema
         {
             Description =
-                "How a Flag that is on picks a Variation in one Environment. Every Variation key it "
-                + "names must be in the Flag's menu. Validated, never sanitized.",
-            OneOf =
-            [
-                new OpenApiSchemaReference("RulesRollout", document),
-                new OpenApiSchemaReference("EveryoneRollout", document),
-                new OpenApiSchemaReference("PercentageRollout", document),
-                new OpenApiSchemaReference("RolesRollout", document),
-            ],
+                "How a Flag that is on picks a Variation in one Environment. `rules` is the one type: "
+                + "the older `everyone`, `percentage` and `roles` types were removed and give 400. Every "
+                + "Variation key it names must be in the Flag's menu. Validated, never sanitized.",
+            OneOf = [new OpenApiSchemaReference("RulesRollout", document)],
             Discriminator = new OpenApiDiscriminator
             {
                 PropertyName = "type",
                 Mapping = new Dictionary<string, OpenApiSchemaReference>
                 {
                     ["rules"] = new("RulesRollout", document),
-                    ["everyone"] = new("EveryoneRollout", document),
-                    ["percentage"] = new("PercentageRollout", document),
-                    ["roles"] = new("RolesRollout", document),
                 },
             },
         };

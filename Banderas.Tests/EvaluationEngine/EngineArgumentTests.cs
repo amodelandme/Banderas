@@ -66,7 +66,7 @@ public sealed class EngineArgumentTests
     public void ParseWithMenu_WhenVariationKeysIsNull_Throws()
     {
         ArgumentNullException ex = Should.Throw<ArgumentNullException>(() =>
-            Rollout.Parse("""{"type":"everyone","variation":"on"}""", null!)
+            Rollout.Parse("""{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""", null!)
         );
 
         ex.ParamName.ShouldBe("variationKeys");
@@ -87,22 +87,10 @@ public sealed class EngineArgumentTests
     public void CheckMenu_WhenVariationKeysIsNull_Throws()
     {
         ArgumentNullException ex = Should.Throw<ArgumentNullException>(() =>
-            new EveryoneRollout("on").CheckMenu(null!)
+            new RulesRollout([], new Serve(Variation: "on")).CheckMenu(null!)
         );
 
         ex.ParamName.ShouldBe("variationKeys");
-    }
-
-    [Fact]
-    public void Matches_WhenUserRolesIsNull_Throws()
-    {
-        RolesRollout rollout = new(["admin"], "on", "off");
-
-        ArgumentNullException ex = Should.Throw<ArgumentNullException>(() =>
-            rollout.Matches(null!)
-        );
-
-        ex.ParamName.ShouldBe("userRoles");
     }
 
     [Fact]

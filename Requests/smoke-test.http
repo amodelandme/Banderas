@@ -109,7 +109,7 @@ Authorization: Bearer {{token}}
 GET {{host}}/api/v1/projects/{{project}}/flags/new-dashboard
 Authorization: Bearer {{token}}
 
-### Evaluate dark-mode: on with an "everyone" rollout → "on", Reason Default
+### Evaluate dark-mode: on, with no Rules and a Fallthrough serving "on" → "on", Reason Default
 POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/dark-mode/evaluate
 Authorization: Bearer {{createKey.response.body.$.key}}
 Content-Type: application/json
@@ -175,7 +175,7 @@ Content-Type: application/json
   ]
 }
 
-### Turn it on in development with a 50% rollout
+### Turn it on in development with a 50/50 Split
 PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -183,7 +183,11 @@ Content-Type: application/json
 {
   "isOn": true,
   "offVariation": "off",
-  "rollout": { "type": "percentage", "percentage": 50, "variation": "on", "otherwise": "off" }
+  "rollout": {
+    "type": "rules",
+    "rules": [],
+    "fallthrough": { "split": [ { "variation": "on", "weight": 50 }, { "variation": "off", "weight": 50 } ] }
+  }
 }
 
 ### An Editor changes a config in production → 403: only an Admin may (ADR-0012)
@@ -194,7 +198,7 @@ Content-Type: application/json
 {
   "isOn": true,
   "offVariation": "off",
-  "rollout": { "type": "everyone", "variation": "on" }
+  "rollout": { "type": "rules", "rules": [], "fallthrough": { "variation": "on" } }
 }
 
 ### An Editor can't archive a Flag either → 403 (Admin only)

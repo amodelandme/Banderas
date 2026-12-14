@@ -21,7 +21,7 @@ namespace Banderas.Api.Features.Flags;
 /// <param name="Variations">
 /// The ordered Variation menu: 1–20 entries of one kind, with unique keys and values.
 /// <b>The first Variation is the safe default</b>: every new environment config is off, serves it as
-/// the Off Variation, and has an <c>everyone</c> rollout serving it. Put your "off" value first.
+/// the Off Variation, and has a rollout with no Rules whose Fallthrough serves it. Put your "off" value first.
 /// </param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CreateFlagDefinitionRequest(
@@ -59,8 +59,7 @@ public sealed record FlagDefinitionResponse(
 /// <param name="IsOn">Whether the Flag is turned on in this Environment.</param>
 /// <param name="OffVariation">The key of the Variation served while the Flag is off.</param>
 /// <param name="Rollout">
-/// The rollout document, as a JSON object with a <c>type</c> of <c>rules</c>, <c>everyone</c>, <c>percentage</c>
-/// or <c>roles</c>.
+/// The rollout document, as a JSON object with a <c>type</c> of <c>rules</c>.
 /// </param>
 public sealed record EnvironmentConfigResponse(
     string Environment,
@@ -78,7 +77,10 @@ public sealed record EnvironmentConfigResponse(
 /// The key of the Variation served while the Flag is off. Must be in the Flag's menu (exact match).
 /// </param>
 /// <param name="Rollout">
-/// How the Flag picks a Variation while it is on: a JSON object with a <c>type</c> and that type's fields.
+/// How the Flag picks a Variation while it is on: a JSON object with a <c>type</c> of <c>rules</c>, Rules and a
+/// Fallthrough. The older types <c>everyone</c>, <c>percentage</c> and <c>roles</c> were removed (#160) and
+/// give 400: write them as Rules (a Fallthrough serving one Variation; a Fallthrough Split; a <c>roles in</c>
+/// Rule).
 /// Every Variation key it names must be in the Flag's menu. At most 32768 bytes of JSON. Validated, never
 /// sanitized; a field the format doesn't define is rejected. An error inside it is keyed by its path, for
 /// example <c>Rollout.rules[2].conditions[0].values</c>.
@@ -94,16 +96,11 @@ public sealed record EnvironmentConfigResponse(
 /// number). At most 50 Rules, 10 Conditions per Rule, 500 values per Condition, each string value 1–256
 /// characters.
 /// </item>
-/// <item><c>{"type":"everyone","variation":"on"}</c>: serves one Variation to everyone.</item>
+/// <item><c>{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}</c>: serves one Variation to everyone.</item>
 /// <item>
-/// <c>{"type":"percentage","percentage":25.5,"variation":"on","otherwise":"off"}</c>: serves
-/// <c>variation</c> to <c>percentage</c>% of users (0–100, at most two decimal places) by their Bucket, and
-/// <c>otherwise</c> to the rest. Needs a user ID at evaluation.
-/// </item>
-/// <item>
-/// <c>{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}</c>: serves <c>variation</c> to
-/// users with any listed role (ASCII case-insensitive: <c>A–Z</c> equals <c>a–z</c>, nothing else folds; at
-/// least one role) and <c>otherwise</c> to the rest.
+/// <c>{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":25.5},{"variation":"off","weight":74.5}]}}</c>:
+/// splits users by their Bucket, by weights in percent (at least two entries, each 0–100 with at most two
+/// decimal places, adding up to 100). A Split needs a user ID at evaluation.
 /// </item>
 /// </list>
 /// </param>

@@ -65,7 +65,8 @@ public sealed record AuditPageResponse(IReadOnlyList<AuditEntryResponse> Entries
 /// <param name="Actor">Who made the change.</param>
 /// <param name="Action">
 /// What was done: <c>project.created</c>, <c>environment.created</c>, <c>flag.created</c>, <c>flag.updated</c>,
-/// <c>flag.archived</c> or <c>flag.config.updated</c>.
+/// <c>flag.archived</c>, <c>flag.config.updated</c>, <c>flag.config.migrated</c> (the system converted a
+/// config's rollout to a newer format), <c>sdk_key.created</c> or <c>sdk_key.revoked</c>.
 /// </param>
 /// <param name="Project">The Project key.</param>
 /// <param name="Environment">The Environment key, for actions in one Environment.</param>

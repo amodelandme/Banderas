@@ -23,7 +23,7 @@ The format is being built in steps (spec #154). This page describes what exists 
 
 | Field | Rule |
 |---|---|
-| `type` | `"rules"`. |
+| `type` | `"rules"`, the only Rollout type. The older `everyone`, `percentage` and `roles` types were converted to `rules` and removed (#160): a document of those types is an unknown `type`. |
 | `rules` | An array of Rules, tested in order. May be empty. |
 | `rules[i].conditions` | At least one Condition. All must hold (AND). |
 | `rules[i].serve` | What the Rule serves when it applies: a serve (below). |
@@ -44,7 +44,7 @@ There is no OR and no NOT: "A or B" is two Rules that serve the same Variation, 
 A reader that meets something it doesn't understand must not guess. Each of these makes the whole Flag evaluate to Reason `Error` with error code `ParseError`, so the application serves its own Default Value:
 
 - a field the format doesn't define, **anywhere** in the document (at the root, in a Rule, in a Condition, in a serve, in the Fallthrough);
-- an unknown `type` or operator (operators are case-sensitive: `In` is unknown), an empty Attribute name, or a serve with both or neither of `variation` and `split`;
+- an unknown `type` (anything but `rules`, including the removed `everyone`, `percentage` and `roles`) or operator (operators are case-sensitive: `In` is unknown), an empty Attribute name, or a serve with both or neither of `variation` and `split`;
 - values that don't suit the operator: mixed types in `in` / `notIn`; anything but strings for `startsWith`, `endsWith` or `contains`; other than exactly one number for a comparison; anything but `in` / `notIn` with strings on `roles`;
 - a value that is `null`, an array or an object, or a number that doesn't fit the decimal range below;
 - a Split with fewer than 2 entries, a Variation twice, a weight below 0, above 100 or with more than two decimal places, or weights that don't add up to exactly 100;
@@ -117,7 +117,7 @@ Buckets:              0–1999       none     2000–4999   5000–9999
 - The last running total is 100, so every Bucket finds an entry.
 - Changing weights moves only users near the boundaries between neighbouring entries. **Reordering entries moves users**, even with the same weights: don't reorder a running experiment.
 - **Every Split on a Flag uses the same Bucket for a user.** Two Splits on one Flag (in two Rules, or a Rule and the Fallthrough) are not independent experiments: a user in the bottom 10% of one is in the bottom 10% of the other.
-- `{ "split": [ { v, p }, { o, 100 − p } ] }` serves exactly the users that a `percentage` rollout `{ p, v, o }` did.
+- `{ "split": [ { v, p }, { o, 100 − p } ] }` serves exactly the users that the removed `percentage` rollout `{ p, v, o }` did: #160 converted every stored one that way, and the `equals percentage p` vectors pin it.
 
 A Split needs the Flag's salt and the user's ID. They are checked **only when a Split is reached**: a user an earlier Rule serves a Variation never needs them.
 

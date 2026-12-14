@@ -388,9 +388,20 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 - **Migrations preserve data** (expand–contract). Phase 2 added the new tables next to the old
   `flags` table, ran both models side by side while `/api/v1` was built, then dropped `flags`
   (`DropOldFlagsTable`).
-- **Seeding.** `DefaultProjectSeeding` creates the `default` Project and its Environments through
-  EF Core's `UseSeeding`, wherever migrations run. `DatabaseSeeder` adds four demo Flags in
-  Development that cover every rollout type and a three-Variation Number Flag. Provenance is an
+- **Data steps.** `MigrationDataSteps` runs C# data steps through EF Core's `UseSeeding` /
+  `UseAsyncSeeding`, so they run wherever migrations run (`MigrateAsync` in Development,
+  `dotnet ef database update` and bundles elsewhere), after the schema, inside the migration lock.
+  Each is idempotent. In order: `DefaultProjectSeeding` creates the `default` Project and its
+  Environments; `LegacyRolloutConversion` (#160) rewrites every stored `everyone`, `percentage` or
+  `roles` rollout as the equivalent `rules` document, with one `flag.config.migrated` Audit Entry
+  by the system Actor per config, all in one save under the Project lock of each Project it
+  touches, and throws (converting nothing) if one doesn't convert to a valid `rules` rollout.
+  Deploy order: migrate with no instance of the previous version still writing configs. One
+  that kept accepting old types after the conversion would leave rows the new engine fails
+  closed on (`ParseError`) until the next migrate converts them. A C# step rather than SQL in a migration, because it reuses
+  the engine's types and validation and `AuditTrail`'s entry format instead of copying them.
+- **Seeding.** `DatabaseSeeder` adds four demo Flags in Development: a Fallthrough Variation, a
+  Fallthrough Split, a `roles in` Rule, and a three-Variation Number Flag. Provenance is an
   `IsSeeded` shadow property, so it stays out of the domain. `SEED_RESET=true` re-creates
   seeded, non-archived Flags and skips Keys a manual or archived Flag holds.
 

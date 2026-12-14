@@ -122,10 +122,10 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     // ---------------------------------------------------------------- Reasons
 
     [Fact]
-    public async Task Evaluate_EveryoneRollout_ServesItsVariationWithReasonDefaultAsync()
+    public async Task Evaluate_FallthroughVariation_ServesItWithReasonDefaultAsync()
     {
         await CreateFlagAsync();
-        await ConfigureAsync("""{"type":"everyone","variation":"on"}""");
+        await ConfigureAsync("""{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""");
 
         using JsonDocument body = await EvaluateOkAsync("""{"userId":"user-1"}""");
 
@@ -141,7 +141,10 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     public async Task Evaluate_FlagOff_ServesTheOffVariationWithReasonDisabledAsync()
     {
         await CreateFlagAsync();
-        await ConfigureAsync("""{"type":"everyone","variation":"on"}""", isOn: false);
+        await ConfigureAsync(
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""",
+            isOn: false
+        );
 
         using JsonDocument body = await EvaluateOkAsync("""{"userId":"user-1"}""");
 
@@ -153,15 +156,15 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     [Theory]
     [InlineData(100, "on", JsonValueKind.True)]
     [InlineData(0, "off", JsonValueKind.False)]
-    public async Task Evaluate_PercentageRollout_GivesReasonSplitAsync(
-        int percentage,
+    public async Task Evaluate_FallthroughSplit_GivesReasonSplitAsync(
+        int onWeight,
         string expectedVariation,
         JsonValueKind expectedValue
     )
     {
         await CreateFlagAsync();
         await ConfigureAsync(
-            $$"""{"type":"percentage","percentage":{{percentage}},"variation":"on","otherwise":"off"}"""
+            $$$"""{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":{{{onWeight}}}},{"variation":"off","weight":{{{100 - onWeight}}}}]}}"""
         );
 
         using JsonDocument body = await EvaluateOkAsync("""{"userId":"user-1"}""");
@@ -172,11 +175,11 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Evaluate_RolesRollout_MatchingRole_GivesReasonTargetingMatchAsync()
+    public async Task Evaluate_RolesRule_MatchingRole_GivesReasonTargetingMatchAsync()
     {
         await CreateFlagAsync();
         await ConfigureAsync(
-            """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
 
         using JsonDocument body = await EvaluateOkAsync(
@@ -185,14 +188,15 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
 
         body.RootElement.GetProperty("variationKey").GetString().ShouldBe("on");
         body.RootElement.GetProperty("reason").GetString().ShouldBe("TargetingMatch");
+        body.RootElement.GetProperty("ruleIndex").GetInt32().ShouldBe(0);
     }
 
     [Fact]
-    public async Task Evaluate_RolesRollout_NoMatchingRole_GivesReasonDefaultAsync()
+    public async Task Evaluate_RolesRule_NoMatchingRole_GivesReasonDefaultAsync()
     {
         await CreateFlagAsync();
         await ConfigureAsync(
-            """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
 
         using JsonDocument body = await EvaluateOkAsync("""{"userId":"user-1"}""");
@@ -205,13 +209,13 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     [InlineData("""{}""")]
     [InlineData("""{"userId":""}""")]
     [InlineData("""{"userId":null,"roles":[]}""")]
-    public async Task Evaluate_PercentageRolloutWithoutUserId_Gives200WithTargetingKeyMissingAsync(
+    public async Task Evaluate_SplitWithoutUserId_Gives200WithTargetingKeyMissingAsync(
         string request
     )
     {
         await CreateFlagAsync();
         await ConfigureAsync(
-            """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"off","weight":50}]}}"""
         );
 
         using JsonDocument body = await EvaluateOkAsync(request);
@@ -219,11 +223,16 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         AssertError(body.RootElement, "TargetingKeyMissing");
     }
 
-    [Fact]
-    public async Task Evaluate_StoredRolloutTheEngineRejects_Gives200WithParseErrorAsync()
+    [Theory]
+    [InlineData("""{"type":"gradual","variation":"on"}""")]
+    // A type #160 removed, left behind unconverted: it fails closed rather than being guessed at.
+    [InlineData("""{"type":"everyone","variation":"on"}""")]
+    public async Task Evaluate_StoredRolloutTheEngineRejects_Gives200WithParseErrorAsync(
+        string rollout
+    )
     {
         await CreateFlagAsync();
-        await OverwriteStagingRolloutAsync("""{"type":"gradual","variation":"on"}""");
+        await OverwriteStagingRolloutAsync(rollout);
 
         using JsonDocument body = await EvaluateOkAsync("""{"userId":"user-1"}""");
 
@@ -312,7 +321,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     public async Task Evaluate_ArchivedFlag_Gives404WithErrorCodeFlagNotFoundAsync()
     {
         await CreateFlagAsync();
-        await ConfigureAsync("""{"type":"everyone","variation":"on"}""");
+        await ConfigureAsync("""{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""");
         (await Client.DeleteAsync($"{FlagsRoute}/{FlagKey}")).EnsureSuccessStatusCode();
 
         HttpResponseMessage response = await EvaluateAsync("""{"userId":"user-1"}""");
@@ -472,7 +481,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     public async Task Evaluate_ValidAttributes_Gives200Async(string request)
     {
         await CreateFlagAsync();
-        await ConfigureAsync("""{"type":"everyone","variation":"on"}""");
+        await ConfigureAsync("""{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""");
 
         using JsonDocument body = await EvaluateOkAsync(request);
 
@@ -487,7 +496,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     {
         await CreateFlagAsync();
         await ConfigureAsync(
-            """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"off","weight":50}]}}"""
         );
         using JsonDocument baseline = await EvaluateOkAsync("""{"userId":"user-1"}""");
 
@@ -529,9 +538,12 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     public async Task Evaluate_SameFlagConfiguredDifferentlyPerEnvironment_ServesEachConfigAsync()
     {
         await CreateFlagAsync();
-        await ConfigureAsync("""{"type":"everyone","variation":"on"}""", environment: "staging");
         await ConfigureAsync(
-            """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}""",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""",
+            environment: "staging"
+        );
+        await ConfigureAsync(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}""",
             environment: "production"
         );
 
@@ -561,7 +573,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
     {
         string[] environments = ["development", "staging", "production"];
         const string Rollout =
-            """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}""";
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"off","weight":50}]}}""";
         await CreateFlagAsync();
         foreach (string environment in environments)
         {
@@ -630,7 +642,7 @@ public sealed class FlagEvaluationEndpointTests : IntegrationTestBase
         HttpClient client = await ClientRecordingAsync(logs, telemetry);
         await CreateFlagAsync();
         await ConfigureAsync(
-            """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
 
         (

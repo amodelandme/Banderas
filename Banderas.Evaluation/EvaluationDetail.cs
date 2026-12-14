@@ -6,15 +6,14 @@ public enum EvaluationReason
     /// <summary>The Flag is turned off: its Off Variation was served.</summary>
     Disabled,
 
-    /// <summary>A percentage rollout decided, whether or not the user was included.</summary>
+    /// <summary>A Split chose the Variation, in a Rule or in the Fallthrough.</summary>
     Split,
 
-    /// <summary>A Rule the user met served its Variation, or a roles rollout matched one of the user's roles.</summary>
+    /// <summary>A Rule the user met served its Variation.</summary>
     TargetingMatch,
 
     /// <summary>
-    /// The rollout served its default path: the Fallthrough of a <c>rules</c> rollout, everyone, or a roles
-    /// rollout that didn't match.
+    /// The user met no Rule, and the Fallthrough served its Variation.
     /// </summary>
     Default,
 
@@ -31,7 +30,7 @@ public enum EvaluationErrorCode
     /// <summary>The rollout is missing or invalid, or it or the Off Variation names a Variation not in the menu.</summary>
     ParseError,
 
-    /// <summary>A percentage rollout needs a user ID and the context has none.</summary>
+    /// <summary>A Split was reached and the context has no user ID to bucket.</summary>
     TargetingKeyMissing,
 }
 

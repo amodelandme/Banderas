@@ -194,12 +194,12 @@ public sealed class FlagDefinitionUpdateTests
             Update(flag, [new("on", VariationKind.Boolean, "true")])
         );
 
-        // New configs use "off" as both the Off Variation and the everyone rollout's Variation.
+        // New configs use "off" as both the Off Variation and the Variation the rollout's Fallthrough serves.
         thrown.Usages.ShouldBe([
             new VariationUsage("staging", "offVariation", "off"),
-            new VariationUsage("staging", "rollout.variation", "off"),
+            new VariationUsage("staging", "rollout.fallthrough.variation", "off"),
             new VariationUsage("production", "offVariation", "off"),
-            new VariationUsage("production", "rollout.variation", "off"),
+            new VariationUsage("production", "rollout.fallthrough.variation", "off"),
         ]);
         thrown.StatusCode.ShouldBe(409);
         thrown.Message.ShouldContain("'off'", Case.Sensitive);
@@ -207,7 +207,7 @@ public sealed class FlagDefinitionUpdateTests
     }
 
     [Fact]
-    public void Update_RemovingTheRolloutsOtherwiseVariation_IsRejected()
+    public void Update_RemovingAVariationOnlyASplitServes_IsRejected()
     {
         FlagDefinition flag = Create([
             new("off", VariationKind.String, "\"off\""),
@@ -218,20 +218,27 @@ public sealed class FlagDefinitionUpdateTests
             Staging,
             isOn: true,
             offVariation: "on",
-            """{"type":"percentage","percentage":10,"variation":"on","otherwise":"maybe"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":10},{"variation":"maybe","weight":90}]}}"""
         );
-        flag.Configure(Production, false, "on", """{"type":"everyone","variation":"on"}""");
+        flag.Configure(
+            Production,
+            false,
+            "on",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+        );
 
         VariationInUseException thrown = Should.Throw<VariationInUseException>(() =>
             Update(flag, [new("on", VariationKind.String, "\"on\"")])
         );
 
-        thrown.Usages.ShouldBe([new VariationUsage("staging", "rollout.otherwise", "maybe")]);
+        thrown.Usages.ShouldBe([
+            new VariationUsage("staging", "rollout.fallthrough.split[1].variation", "maybe"),
+        ]);
     }
 
     /// <summary>
-    /// One rollout of each type, keyed by its <c>type</c> discriminator, that serves <c>c</c> in the field
-    /// named. Every rollout type must have a row: see <see cref="EveryRolloutType_HasARowInTheInUseTheory"/>.
+    /// Rollouts keyed by their <c>type</c> discriminator, each serving <c>c</c> in the field named: a Rule's
+    /// Variation, the Fallthrough's Variation, and a Split in either. Every rollout type must have a row: see <see cref="EveryRolloutType_HasARowInTheInUseTheory"/>.
     /// </summary>
     public static TheoryData<string, string, string> RolloutServingC() =>
         new()
@@ -241,16 +248,20 @@ public sealed class FlagDefinitionUpdateTests
                 """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"a"}},{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"c"}}],"fallthrough":{"variation":"a"}}""",
                 "rollout.rules[1].serve.variation"
             },
-            { "everyone", """{"type":"everyone","variation":"c"}""", "rollout.variation" },
             {
-                "percentage",
-                """{"type":"percentage","percentage":10,"variation":"a","otherwise":"c"}""",
-                "rollout.otherwise"
+                "rules",
+                """{"type":"rules","rules":[],"fallthrough":{"variation":"c"}}""",
+                "rollout.fallthrough.variation"
             },
             {
-                "roles",
-                """{"type":"roles","roles":["beta"],"variation":"c","otherwise":"a"}""",
-                "rollout.variation"
+                "rules",
+                """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"a","weight":10},{"variation":"c","weight":90}]}}""",
+                "rollout.fallthrough.split[1].variation"
+            },
+            {
+                "rules",
+                """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"split":[{"variation":"c","weight":50},{"variation":"a","weight":50}]}}],"fallthrough":{"variation":"a"}}""",
+                "rollout.rules[0].serve.split[0].variation"
             },
         };
 
@@ -284,7 +295,7 @@ public sealed class FlagDefinitionUpdateTests
                 .GetCustomAttributes<JsonDerivedTypeAttribute>()
                 .Select(attribute => (string)attribute.TypeDiscriminator!),
         ];
-        string[] covered = [.. RolloutServingC().Select(row => (string)row[0])];
+        string[] covered = [.. RolloutServingC().Select(row => (string)row[0]).Distinct()];
 
         types.ShouldNotBeEmpty();
         covered.ShouldBe(types, ignoreOrder: true);
@@ -305,19 +316,24 @@ public sealed class FlagDefinitionUpdateTests
             Production,
             false,
             "c",
-            """{"type":"percentage","percentage":10,"variation":"c","otherwise":"c"}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"c"}}],"fallthrough":{"variation":"c"}}"""
         );
-        flag.Configure(Staging, false, "a", """{"type":"everyone","variation":"c"}""");
+        flag.Configure(
+            Staging,
+            false,
+            "a",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"c"}}"""
+        );
 
         VariationInUseException thrown = Should.Throw<VariationInUseException>(() =>
             Update(flag, [AbcMenu[0], AbcMenu[1]])
         );
 
         thrown.Usages.ShouldBe([
-            new VariationUsage("staging", "rollout.variation", "c"),
+            new VariationUsage("staging", "rollout.fallthrough.variation", "c"),
             new VariationUsage("production", "offVariation", "c"),
-            new VariationUsage("production", "rollout.variation", "c"),
-            new VariationUsage("production", "rollout.otherwise", "c"),
+            new VariationUsage("production", "rollout.rules[0].serve.variation", "c"),
+            new VariationUsage("production", "rollout.fallthrough.variation", "c"),
         ]);
     }
 
@@ -344,8 +360,8 @@ public sealed class FlagDefinitionUpdateTests
             new VariationUsage("production", "rollout.splits[1].variation", "c"),
         ]);
         reader.Rollouts.ShouldBe([
-            """{"type":"everyone","variation":"a"}""",
-            """{"type":"everyone","variation":"a"}""",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"a"}}""",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"a"}}""",
         ]);
     }
 
@@ -390,7 +406,12 @@ public sealed class FlagDefinitionUpdateTests
     public void Update_ChangingTheKind_WhileAConfigIsOn_IsRejected()
     {
         FlagDefinition flag = Create();
-        flag.Configure(Production, true, "off", """{"type":"everyone","variation":"on"}""");
+        flag.Configure(
+            Production,
+            true,
+            "off",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+        );
 
         FlagDomainException thrown = Should.Throw<FlagDomainException>(() =>
             Update(flag, OnOffAsStrings)
@@ -424,7 +445,12 @@ public sealed class FlagDefinitionUpdateTests
     public void Update_KeepingTheKind_WhileAConfigIsOn_IsAllowed()
     {
         FlagDefinition flag = Create();
-        flag.Configure(Production, true, "off", """{"type":"everyone","variation":"on"}""");
+        flag.Configure(
+            Production,
+            true,
+            "off",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+        );
 
         Update(flag, name: "Renamed while on");
 

@@ -16,27 +16,31 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
         : base(factory) { }
 
     [Fact]
-    public async Task OpenApiDocument_DescribesTheRolloutAsOneOfFourTypesAsync()
+    public async Task OpenApiDocument_DescribesTheRolloutAsTheRulesTypeOnlyAsync()
     {
         using JsonDocument document = await OpenApiDocumentAsync();
         JsonElement schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
 
+        // #160 removed the everyone, percentage and roles types: the document no longer knows them.
         JsonElement rollout = schemas.GetProperty("Rollout");
         rollout
             .GetProperty("oneOf")
             .EnumerateArray()
             .Select(s => s.GetProperty("$ref").GetString())
-            .ShouldBe([
-                "#/components/schemas/RulesRollout",
-                "#/components/schemas/EveryoneRollout",
-                "#/components/schemas/PercentageRollout",
-                "#/components/schemas/RolesRollout",
-            ]);
-        rollout
-            .GetProperty("discriminator")
-            .GetProperty("propertyName")
-            .GetString()
-            .ShouldBe("type");
+            .ShouldBe(["#/components/schemas/RulesRollout"]);
+        JsonElement discriminator = rollout.GetProperty("discriminator");
+        discriminator.GetProperty("propertyName").GetString().ShouldBe("type");
+        discriminator
+            .GetProperty("mapping")
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(["rules"]);
+        schemas
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldNotContain(name =>
+                name == "EveryoneRollout" || name == "PercentageRollout" || name == "RolesRollout"
+            );
 
         foreach (
             string owner in new[] { "UpdateEnvironmentConfigRequest", "EnvironmentConfigResponse" }

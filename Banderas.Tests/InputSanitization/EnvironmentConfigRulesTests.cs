@@ -16,7 +16,8 @@ namespace Banderas.Tests.InputSanitization;
 [Trait("Category", "Unit")]
 public sealed class EnvironmentConfigRulesTests
 {
-    private const string OnForEveryone = """{"type":"everyone","variation":"on"}""";
+    private const string OnForEveryone =
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""";
 
     private static readonly Project Project = new("web-app", "Web App");
     private static readonly Environment Staging = new(Project, "staging", "Staging", false);
@@ -52,7 +53,9 @@ public sealed class EnvironmentConfigRulesTests
         EnvironmentConfig config = flag.GetConfig(Staging);
         config.IsOn.ShouldBeFalse();
         config.OffVariation.ShouldBe("off");
-        config.Rollout.ShouldBe("""{"type":"everyone","variation":"off"}""");
+        config.Rollout.ShouldBe(
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+        );
     }
 
     // ---------------------------------------------------------------- Success
@@ -64,7 +67,12 @@ public sealed class EnvironmentConfigRulesTests
 
         IReadOnlyDictionary<string, string[]> errors = Configure(
             flag,
-            """{ "otherwise": "off", "roles": ["beta"], "variation": "on", "type": "roles" }""",
+            """
+            { "fallthrough": { "variation": "off" },
+              "rules": [ { "serve": { "variation": "on" },
+                           "conditions": [ { "values": ["beta"], "operator": "in", "attribute": "roles" } ] } ],
+              "type": "rules" }
+            """,
             offVariation: "on"
         );
 
@@ -73,7 +81,7 @@ public sealed class EnvironmentConfigRulesTests
         config.IsOn.ShouldBeTrue();
         config.OffVariation.ShouldBe("on");
         config.Rollout.ShouldBe(
-            """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
     }
 
@@ -93,15 +101,20 @@ public sealed class EnvironmentConfigRulesTests
     // ---------------------------------------------------------------- The rollout on its own
 
     [Theory]
-    [InlineData("\"everyone\"", "'rollout' must be a JSON object with a 'type'.")]
+    [InlineData("\"rules\"", "'rollout' must be a JSON object with a 'type'.")]
     [InlineData("null", "'rollout' must be a JSON object with a 'type'.")]
+    // The types #160 converted to rules and removed: a request using one gets 400.
     [InlineData(
-        """{"type":"everyone","variation":"on","otherwise":"off"}""",
-        "'otherwise' isn't a field of a 'everyone' rollout."
+        """{"type":"everyone","variation":"on"}""",
+        "The rollout needs a 'type' of 'rules'."
     )]
     [InlineData(
-        """{"type":"percentage","percentage":101,"variation":"on","otherwise":"off"}""",
-        "'percentage' must be from 0 to 100, but it is 101."
+        """{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}""",
+        "The rollout needs a 'type' of 'rules'."
+    )]
+    [InlineData(
+        """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}""",
+        "The rollout needs a 'type' of 'rules'."
     )]
     public void TryConfigure_InvalidRollout_ReturnsARolloutError(string rollout, string error)
     {
@@ -162,14 +175,12 @@ public sealed class EnvironmentConfigRulesTests
     {
         IReadOnlyDictionary<string, string[]> errors = Configure(
             NewFlag(),
-            """{"type":"everyone","variation":"on","weight":1,"otherwise":"off"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"on"},"weight":1,"otherwise":"off"}"""
         );
 
-        errors["Rollout"]
-            .ShouldBe([
-                "'weight' isn't a field of a 'everyone' rollout.",
-                "'otherwise' isn't a field of a 'everyone' rollout.",
-            ]);
+        errors["Rollout.weight"].ShouldBe(["'weight' isn't a field of a 'rules' rollout."]);
+        errors["Rollout.otherwise"].ShouldBe(["'otherwise' isn't a field of a 'rules' rollout."]);
+        errors.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -204,19 +215,11 @@ public sealed class EnvironmentConfigRulesTests
     }
 
     [Theory]
-    // The older types report at "Rollout", as their other errors do, until #160 removes them; rules at the path.
-    [InlineData("""{"type":"everyone","variation":"maybe"}""", "variation", "maybe", "Rollout")]
     [InlineData(
-        """{"type":"percentage","percentage":50,"variation":"on","otherwise":"later"}""",
-        "otherwise",
+        """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"later","weight":50}]}}""",
+        "fallthrough.split[1].variation",
         "later",
-        "Rollout"
-    )]
-    [InlineData(
-        """{"type":"roles","roles":["beta"],"variation":"later","otherwise":"off"}""",
-        "variation",
-        "later",
-        "Rollout"
+        "Rollout.fallthrough.split[1].variation"
     )]
     [InlineData(
         """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["u-1"]}],"serve":{"variation":"on"}},{"conditions":[{"attribute":"roles","operator":"in","values":["qa"]}],"serve":{"variation":"later"}}],"fallthrough":{"variation":"off"}}""",
@@ -252,11 +255,11 @@ public sealed class EnvironmentConfigRulesTests
     {
         IReadOnlyDictionary<string, string[]> errors = Configure(
             NewFlag(),
-            """{"type":"everyone","variation":"later"}""",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"later"}}""",
             offVariation: "maybe"
         );
 
-        errors.Keys.ShouldBe(["OffVariation", "Rollout"], ignoreOrder: true);
+        errors.Keys.ShouldBe(["OffVariation", "Rollout.fallthrough.variation"], ignoreOrder: true);
     }
 
     /// <summary>

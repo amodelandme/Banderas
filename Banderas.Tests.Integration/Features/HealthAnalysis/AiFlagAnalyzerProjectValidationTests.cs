@@ -130,7 +130,7 @@ public sealed class AiFlagAnalyzerProjectValidationTests
         prompt.ShouldContain("\"OffVariation\":\"off\"", Case.Sensitive);
         // The rollout is sent as a JSON string, not re-parsed into the payload.
         prompt.ShouldContain(
-            "\"Rollout\":\"{\\u0022type\\u0022: \\u0022everyone\\u0022",
+            "\"Rollout\":\"{\\u0022type\\u0022: \\u0022rules\\u0022",
             Case.Sensitive
         );
     }
@@ -206,7 +206,7 @@ public sealed class AiFlagAnalyzerProjectValidationTests
                     "production",
                     IsOn: false,
                     OffVariation: "off",
-                    Rollout: """{"type": "everyone", "variation": "off"}"""
+                    Rollout: """{"type": "rules", "rules": [], "fallthrough": {"variation": "off"}}"""
                 ),
             ]
         );

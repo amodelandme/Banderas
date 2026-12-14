@@ -1,22 +1,19 @@
-using System.Reflection;
+using Banderas.Api.Infrastructure.Persistence.DataMigrations;
 using Banderas.Api.Infrastructure.Persistence.Migrations;
 using Banderas.Api.Shared;
 using Banderas.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Migrations;
 using Environment = Banderas.Domain.Entities.Environment;
 
 namespace Banderas.Api.Infrastructure.Persistence.Seeding;
 
 /// <summary>
 /// Creates the default Project and its three Environments wherever the schema is applied, so every
-/// install has them, not only Development. It runs through EF Core's seeding delegates: after
-/// <c>MigrateAsync</c> (async), and after <c>Migrate</c>, <c>dotnet ef database update</c> and
-/// migration bundles (sync). Demo Flags stay in the Development-only <see cref="DatabaseSeeder"/>.
+/// install has them, not only Development. It is the first of the <see cref="MigrationDataSteps"/>. Demo Flags
+/// stay in the Development-only <see cref="DatabaseSeeder"/>.
 /// </summary>
 /// <remarks>
-/// EF Core runs seeding after every migration operation, even when nothing was applied, and inside the
-/// migration lock. It only adds what is missing and never changes or deletes existing rows.
+/// It only adds what is missing and never changes or deletes existing rows.
 /// </remarks>
 public static class DefaultProjectSeeding
 {
@@ -29,35 +26,23 @@ public static class DefaultProjectSeeding
     ];
 
     /// <summary>The migration that creates the tables this seeding writes to.</summary>
-    private static readonly string RequiredMigrationId = MigrationId<AddProjectsAndEnvironments>();
+    private static readonly string RequiredMigrationId =
+        MigrationDataSteps.MigrationId<AddProjectsAndEnvironments>();
 
     /// <summary>The migration that creates the audit log, which this seeding also writes to once applied.</summary>
-    private static readonly string AuditMigrationId = MigrationId<AddAuditEntries>();
+    private static readonly string AuditMigrationId =
+        MigrationDataSteps.MigrationId<AddAuditEntries>();
 
-    /// <summary>Registers the default-Project seeding as both EF Core seeding delegates.</summary>
-    /// <returns>The same builder, so the generic builder's <c>Options</c> keep their type.</returns>
-    public static TBuilder UseDefaultProjectSeeding<TBuilder>(this TBuilder options)
-        where TBuilder : DbContextOptionsBuilder
-    {
-        ArgumentNullException.ThrowIfNull(options);
-
-        // EF Core tools and bundles call only the sync delegate. They have no synchronization context,
-        // so blocking on the async implementation is safe and keeps one copy of the logic.
-        options
-            .UseSeeding(
-                (context, _) =>
-                    SeedAsync((BanderasDbContext)context, CancellationToken.None)
-                        .GetAwaiter()
-                        .GetResult()
-            )
-            .UseAsyncSeeding((context, _, ct) => SeedAsync((BanderasDbContext)context, ct));
-        return options;
-    }
-
-    private static async Task SeedAsync(BanderasDbContext db, CancellationToken ct)
+    /// <summary>
+    /// Adds the default Project and Environments that are missing. One of <see cref="MigrationDataSteps"/>.
+    /// </summary>
+    internal static async Task SeedAsync(
+        BanderasDbContext db,
+        IReadOnlyCollection<string> applied,
+        CancellationToken ct
+    )
     {
         // Seeding also runs after a downgrade, possibly to before the tables existed.
-        List<string> applied = [.. await db.Database.GetAppliedMigrationsAsync(ct)];
         if (!applied.Contains(RequiredMigrationId))
         {
             return;
@@ -106,10 +91,6 @@ public static class DefaultProjectSeeding
 
         await db.SaveChangesAsync(ct);
     }
-
-    private static string MigrationId<TMigration>()
-        where TMigration : Migration =>
-        typeof(TMigration).GetCustomAttribute<MigrationAttribute>()!.Id;
 
     private static string Clean(string value) => InputSanitizer.Clean(value) ?? string.Empty;
 }

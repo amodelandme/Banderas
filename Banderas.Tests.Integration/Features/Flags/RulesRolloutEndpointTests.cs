@@ -553,7 +553,7 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
         entry.Environment.ShouldBe("staging");
         ShouldBeJson(
             entry.Changes.GetProperty("rollout"),
-            $$"""{"before":{"type":"everyone","variation":"control"},"after":{{QaThenStaff}}}"""
+            $$$"""{"before":{"type":"rules","rules":[],"fallthrough":{"variation":"control"}},"after":{{{QaThenStaff}}}}"""
         );
     }
 
