@@ -313,7 +313,7 @@ public sealed class FlagDefinitionTests
     [Fact]
     public void Create_GeneratesA32CharacterLowercaseHexSalt()
     {
-        Create().Salt.ShouldMatch("^[0-9a-f]{32}$");
+        Create().Salt.ShouldMatch(FlagSalt.Pattern);
     }
 
     [Fact]

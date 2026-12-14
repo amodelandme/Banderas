@@ -10,7 +10,7 @@ namespace Banderas.Domain.ValueObjects;
 public static partial class FlagKey
 {
     /// <summary>The key pattern, for messages and documentation.</summary>
-    public const string Pattern = "^[a-z0-9][a-z0-9._-]{0,99}$";
+    public const string Pattern = @"^[a-z0-9][a-z0-9._-]{0,99}\z";
 
     /// <summary>The longest key, in characters (the pattern's 1 + 99).</summary>
     public const int MaxLength = 100;

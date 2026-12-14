@@ -9,7 +9,7 @@ namespace Banderas.Domain.ValueObjects;
 public static partial class ScopeKey
 {
     /// <summary>The key pattern, for messages and documentation.</summary>
-    public const string Pattern = "^[a-z0-9][a-z0-9-]{0,49}$";
+    public const string Pattern = @"^[a-z0-9][a-z0-9-]{0,49}\z";
 
     /// <summary>The longest key, in characters (the pattern's 1 + 49).</summary>
     public const int MaxLength = 50;

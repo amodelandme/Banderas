@@ -15,7 +15,10 @@ public static partial class FlagSalt
     /// <summary>The length of the hex text, in characters.</summary>
     public const int Length = ByteCount * 2;
 
-    [GeneratedRegex("^[0-9a-f]{32}$", RegexOptions.CultureInvariant)]
+    /// <summary>The salt pattern: exactly <see cref="Length"/> lowercase hex characters.</summary>
+    public const string Pattern = @"^[0-9a-f]{32}\z";
+
+    [GeneratedRegex(Pattern, RegexOptions.CultureInvariant)]
     private static partial Regex SaltRegex();
 
     /// <summary>A new salt from <see cref="RandomNumberGenerator"/>.</summary>

@@ -2420,7 +2420,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "Permanent Flag Key, unique in the Project and never reused, even after archiving:\n`^[a-z0-9][a-z0-9._-]{0,99}$`. Dots allow namespacing, as in `checkout.new-header`."
+            "description": "Permanent Flag Key, unique in the Project and never reused, even after archiving:\n`^[a-z0-9][a-z0-9._-]{0,99}\\z`. Dots allow namespacing, as in `checkout.new-header`."
           },
           "name": {
             "type": "string",
@@ -3161,7 +3161,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "Human-facing label. Matches `^[a-z0-9\\-_]+$`, at most 50 characters."
+            "description": "Human-facing label. Matches `^[a-z0-9\\-_]+\\z`, at most 50 characters."
           },
           "kind": {
             "type": "string",

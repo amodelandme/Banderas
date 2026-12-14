@@ -65,8 +65,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 1. **Build Phase 4 — Targeting** from spec #154 and its tickets #155–#162. Designed on 14 December
    2026 (ADR-0013; Rollout, Rule, Condition, Attribute, Fallthrough and Split in `GLOSSARY.md`).
-   #155 (KI-010, every key pattern) and #156 (strict reading, ASCII role folding) start first; the
-   rest follow their blocking edges. The targeting guardrail below holds until #162.
+   #155 (KI-010, every key pattern anchored by `\z`) is done; #156 (strict reading, ASCII role
+   folding) is next, and the rest follow their blocking edges. The targeting guardrail below holds until #162.
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use
@@ -83,17 +83,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - The connection string must use the Docker Compose service name, not `localhost`. This is
   correct for the devcontainer. Don't change it.
 - **Long-term fix:** a full docker-compose devcontainer (Phase 7).
-
-### KI-010 — Variation keys accept a trailing newline
-
-- `Variation.KeyPattern` (`^[a-z0-9\-_]+$`) ends in `$`, which in .NET also matches before a final
-  `\n`. `Variation` and `VariationMenuRules` both use it, so a key like `"on\n"` is accepted.
-  `FlagTags.Pattern` already uses `\z`. Found in the #138 review.
-- **Fix:** change `$` to `\z` and add a test that `"on\n"` is a 400. The Phase 4 design widens it
-  to `FlagKey`, `ScopeKey` and `FlagSalt`, which also end in `$`, and makes it the first Phase 4
-  ticket, #155. First check stored Variations
-  for keys that end in a newline: `VariationListConverter` re-runs the `Variation` constructor on
-  read, so such a row would throw once the rule is tightened.
 
 ### KI-011 — Framework-written client errors skip the house ProblemDetails shape
 

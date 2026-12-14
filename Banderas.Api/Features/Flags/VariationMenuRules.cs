@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using FluentValidation;
@@ -12,11 +11,8 @@ namespace Banderas.Api.Features.Flags;
 /// <see cref="UpdateFlagDefinitionRequestValidator"/>. Null passes here; each caller decides whether
 /// the menu is required.
 /// </summary>
-internal static partial class VariationMenuRules
+internal static class VariationMenuRules
 {
-    [GeneratedRegex(Variation.KeyPattern, RegexOptions.CultureInvariant)]
-    private static partial Regex KeyRegex();
-
     /// <summary>
     /// Applies the seven DD-2 invariants to a variation menu collection. Each
     /// violation surfaces a field-level error on the <c>Variations</c> property.
@@ -75,7 +71,7 @@ internal static partial class VariationMenuRules
         {
             VariationRequest v = menu[i];
 
-            if (string.IsNullOrWhiteSpace(v.Key) || !KeyRegex().IsMatch(v.Key))
+            if (!Variation.IsValidKey(v.Key))
             {
                 return VariationValidationMessage.KeyInvalidCharacters(i);
             }

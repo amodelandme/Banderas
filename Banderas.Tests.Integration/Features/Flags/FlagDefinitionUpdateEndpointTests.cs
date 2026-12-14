@@ -383,6 +383,10 @@ public sealed class FlagDefinitionUpdateEndpointTests : IntegrationTestBase
         """{"name":"Ok","variations":[{"key":"on","kind":"Boolean","value":"yes"}]}""",
         "Variations"
     )]
+    [InlineData(
+        """{"name":"Ok","variations":[{"key":"on\n","kind":"Boolean","value":"true"}]}""",
+        "Variations"
+    )]
     [InlineData("""{"name":"Ok","tags":["no spaces allowed"]}""", "Tags[0]")]
     public async Task Put_InvalidInput_Returns400Async(string json, string field)
     {
