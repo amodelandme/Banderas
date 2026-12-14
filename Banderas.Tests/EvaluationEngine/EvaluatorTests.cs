@@ -169,6 +169,8 @@ public sealed class EvaluatorTests
 
     // Roles fold ASCII letters only, so every SDK language reproduces the match exactly (#156).
     [Theory]
+    [InlineData("admin", "Admin")]
+    [InlineData("zone", "ZONE")] // both ends of A–Z fold
     [InlineData("équipe", "équipe")]
     [InlineData("ÉQUIPE", "Équipe")]
     [InlineData("Admin-Ä", "admin-Ä")]
@@ -184,6 +186,7 @@ public sealed class EvaluatorTests
 
     [Theory]
     [InlineData("équipe", "ÉQUIPE")] // É/é aren't ASCII letters
+    [InlineData("ÉQUIPE", "équipe")]
     [InlineData("admin-ä", "admin-Ä")]
     [InlineData("ı", "I")] // Turkish dotless i
     [InlineData("kelvin", "\u212Aelvin")] // Kelvin sign, which OrdinalIgnoreCase folds to 'k'

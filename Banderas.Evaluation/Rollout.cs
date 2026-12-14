@@ -137,7 +137,11 @@ public abstract record Rollout
         ["roles"] = "'roles' (an array of strings), 'variation' and 'otherwise' (strings)",
     };
 
-    /// <summary>The fields each rollout type defines, <c>type</c> included, keyed by its <c>type</c>.</summary>
+    /// <summary>
+    /// The fields each rollout type defines, <c>type</c> included, keyed by its <c>type</c>: read from the
+    /// serializer's own metadata, so they can't drift from the records. Must stay declared after
+    /// <see cref="SerializerOptions"/>, because static fields are initialized in source order.
+    /// </summary>
     private static readonly Dictionary<string, HashSet<string>> KnownFieldsByType =
         SerializerOptions
             .GetTypeInfo(typeof(Rollout))
@@ -157,7 +161,7 @@ public abstract record Rollout
     /// Why a document the parser rejected isn't a rollout, without the parser's .NET type names: each field
     /// its type doesn't define, once each in document order, or else the one structural problem.
     /// </summary>
-    private static IReadOnlyList<string> DescribeMalformed(string json, string? path)
+    private static string[] DescribeMalformed(string json, string? path)
     {
         const string TypeRequired =
             "The rollout needs a 'type' of 'everyone', 'percentage' or 'roles'.";
@@ -174,6 +178,7 @@ public abstract record Rollout
             if (
                 !root.TryGetProperty("type", out JsonElement type)
                 || type.ValueKind != JsonValueKind.String
+                || !KnownFieldsByType.TryGetValue(type.GetString()!, out HashSet<string>? known)
                 || !FieldsByType.TryGetValue(type.GetString()!, out string? fields)
             )
             {
@@ -181,7 +186,6 @@ public abstract record Rollout
             }
 
             string typeName = type.GetString()!;
-            HashSet<string> known = KnownFieldsByType[typeName];
             string[] unknown =
             [
                 .. root.EnumerateObject()
@@ -311,7 +315,7 @@ public sealed record RolesRollout(
     /// <see cref="System.Text.Ascii.EqualsIgnoreCase(ReadOnlySpan{char}, ReadOnlySpan{char})"/>, which is
     /// false for any non-ASCII text, even identical text.
     /// </summary>
-    internal static bool AsciiEqualsIgnoreCase(string left, string right)
+    private static bool AsciiEqualsIgnoreCase(string left, string right)
     {
         if (left.Length != right.Length)
         {

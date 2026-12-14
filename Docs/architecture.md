@@ -439,8 +439,8 @@ anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), re
    hands them to the one configure operation, `Shared/EnvironmentConfigRules.TryConfigure`
    (#118). The seeder calls the same operation.
 3. `TryConfigure` rejects an Archived Flag (409), then parses the rollout once with the engine
-   and checks the 2,000-character cap, the engine's validation (unknown fields included), and that the Off Variation and every
-   Variation the rollout serves are in the menu. Any failure is a 400 with field errors.
+   and checks the 2,000-character cap, the engine's validation (unknown fields included), and
+   that the Off Variation and every Variation the rollout serves are in the menu. Any failure is a 400 with field errors.
 4. `FlagDefinition.Configure` replaces that one config; other Environments are untouched.
 
 ```

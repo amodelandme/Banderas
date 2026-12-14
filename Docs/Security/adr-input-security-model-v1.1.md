@@ -306,7 +306,7 @@ Rules enforced:
 - Maximum length bounds on all string inputs
 - Maximum count bounds on collection inputs
 - Regex allowlists on keys and tags (applied to the cleaned value via `Must()`)
-- Rollout structure validated by the engine, plus rejection of unknown fields
+- Rollout structure validated by the engine, which also rejects unknown fields (ADR-0013)
 
 ### 2. Input Sanitization — Two-Point Pattern
 `InputSanitizer` is a static class in `Banderas.Api/Shared/`.
