@@ -14,7 +14,8 @@ namespace Banderas.Tests.Integration.Features.Flags;
 /// <summary>
 /// <c>rules</c> rollouts over HTTP (#157): a config saves and evaluates with its Reason and Rule index; every
 /// write-side limit and structural rule gives a 400 at its field path; the production rule, the Variation-value
-/// rule (#148) and the menu-edit 409 (#118) cover Rule serves; the audit log records the whole document.
+/// rule (#148) and the menu-edit 409 (#118) cover Rule serves and Split entries (#158); the audit log records
+/// the whole document.
 /// </summary>
 [Collection("Integration")]
 [Trait("Category", "Integration")]
@@ -95,6 +96,77 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
         }
     }
 
+    /// <summary>
+    /// QA users get <c>vip</c> (Rule 0); staff get a Split in which <c>treatment</c> has every Bucket (Rule 1);
+    /// everyone else a Fallthrough Split in which <c>control</c> has every Bucket. The weights of 0 and 100 make
+    /// the result independent of the Flag's random salt; the golden vectors pin the thresholds.
+    /// </summary>
+    private static readonly string QaThenStaffSplit =
+        $$"""{"type":"rules","rules":[{{Rule(Condition("qa-1"))}},{{Rule(
+            """{"attribute":"roles","operator":"in","values":["staff"]}""",
+            Split(("vip", "0"), ("treatment", "100"))
+        )}}],"fallthrough":{{Split(("treatment", "0"), ("control", "100"))}}}""";
+
+    [Theory]
+    [InlineData("""{"userId":"qa-1","roles":["staff"]}""", "vip", "TargetingMatch", 0)]
+    [InlineData("""{"userId":"u-1","roles":["staff"]}""", "treatment", "Split", 1)]
+    [InlineData("""{"userId":"u-1"}""", "control", "Split", null)]
+    public async Task Evaluate_Splits_GiveReasonSplitAndTheRuleIndexAsync(
+        string context,
+        string variation,
+        string reason,
+        int? ruleIndex
+    )
+    {
+        await CreateFlagAsync();
+        (await PutConfigAsync("staging", QaThenStaffSplit)).StatusCode.ShouldBe(
+            HttpStatusCode.NoContent
+        );
+        using HttpClient sdk = await CreateSdkKeyClientAsync("staging");
+
+        JsonElement detail = await EvaluateAsync(sdk, context);
+
+        detail.GetProperty("variationKey").GetString().ShouldBe(variation);
+        detail.GetProperty("reason").GetString().ShouldBe(reason);
+        if (ruleIndex is null)
+        {
+            detail.GetProperty("ruleIndex").ValueKind.ShouldBe(JsonValueKind.Null);
+        }
+        else
+        {
+            detail.GetProperty("ruleIndex").GetInt32().ShouldBe(ruleIndex.Value);
+        }
+    }
+
+    [Fact]
+    public async Task Evaluate_ReachingASplitWithoutAUserId_GivesTargetingKeyMissingAsync()
+    {
+        await CreateFlagAsync();
+        (await PutConfigAsync("staging", QaThenStaffSplit)).EnsureSuccessStatusCode();
+        using HttpClient sdk = await CreateSdkKeyClientAsync("staging");
+
+        JsonElement detail = await EvaluateAsync(sdk, """{"roles":["staff"]}""");
+
+        detail.GetProperty("reason").GetString().ShouldBe("Error");
+        detail.GetProperty("errorCode").GetString().ShouldBe("TargetingKeyMissing");
+        detail.GetProperty("variationKey").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task PutConfig_Split_SavesTheDocumentAsWrittenAsync()
+    {
+        await CreateFlagAsync();
+
+        (await PutConfigAsync("staging", QaThenStaffSplit)).StatusCode.ShouldBe(
+            HttpStatusCode.NoContent
+        );
+
+        using JsonDocument body = await ReadRawJsonAsync(
+            await Client.GetAsync($"{FlagRoute}/environments/staging")
+        );
+        ShouldBeJson(body.RootElement.GetProperty("rollout"), QaThenStaffSplit);
+    }
+
     // ---------------------------------------------------------------- 400 at the field's path
 
     public static TheoryData<string, string, string> InvalidRollouts() =>
@@ -155,9 +227,34 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
                 "Rollout.rules[0].conditions[0].operator"
             },
             {
-                "a Split, not yet supported",
-                """{"type":"rules","rules":[],"fallthrough":{"split":[]}}""",
+                "Split weights adding up to 99.99",
+                FallthroughSplit(("control", "50"), ("treatment", "49.99")),
                 "Rollout.fallthrough.split"
+            },
+            {
+                "a Split weight with three decimal places",
+                FallthroughSplit(("control", "50.005"), ("treatment", "50")),
+                "Rollout.fallthrough.split[0].weight"
+            },
+            {
+                "a Split naming a Variation twice",
+                FallthroughSplit(("control", "50"), ("control", "50")),
+                "Rollout.fallthrough.split[1].variation"
+            },
+            {
+                "a Split with one entry",
+                FallthroughSplit(("control", "100")),
+                "Rollout.fallthrough.split"
+            },
+            {
+                "a Split in a Rule serving a Variation not in the menu",
+                Rules(Rule(Condition("u-1"), Split(("control", "50"), ("maybe", "50")))),
+                "Rollout.rules[0].serve.split[1].variation"
+            },
+            {
+                "a serve with both a Variation and a Split",
+                """{"type":"rules","rules":[],"fallthrough":{"variation":"control","split":[{"variation":"control","weight":50},{"variation":"vip","weight":50}]}}""",
+                "Rollout.fallthrough"
             },
             {
                 "a Rule serving a Variation not in the menu",
@@ -259,6 +356,56 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
             .ShouldBe(["staging rollout.rules[1].serve.variation treatment"]);
     }
 
+    [Fact]
+    public async Task UpdateFlag_EditorChangesTheValueOfAVariationAProductionSplitServes_Returns403Async()
+    {
+        // Only a Split entry serves "vip" in production, and with weight 0: it is still served by the config.
+        await CreateFlagAsync();
+        (
+            await PutConfigAsync(
+                "production",
+                $$"""{"type":"rules","rules":[],"fallthrough":{{Split(("control", "100"), ("vip", "0"))}}}"""
+            )
+        ).EnsureSuccessStatusCode();
+        using HttpClient editor = EditorClient();
+
+        HttpResponseMessage response = await editor.PutAsync(
+            FlagRoute,
+            Body(
+                $$"""{"name":"Button","variations":{{Menu.Replace("\\\"gold\\\"", "\\\"platinum\\\"", StringComparison.Ordinal)}}}"""
+            )
+        );
+
+        ProblemDetails problem = await ReadProblemDetailsAsync(response, HttpStatusCode.Forbidden);
+        problem.Detail.ShouldNotBeNull().ShouldEndWith("'vip' in 'production'.", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task UpdateFlag_RemovingAVariationASplitServes_Returns409NamingTheSplitPathsAsync()
+    {
+        await CreateFlagAsync();
+        (await PutConfigAsync("staging", QaThenStaffSplit)).EnsureSuccessStatusCode();
+
+        HttpResponseMessage response = await Client.PutAsync(
+            FlagRoute,
+            Body(
+                """{"name":"Button","variations":[{"key":"control","kind":"String","value":"\"grey\""},{"key":"vip","kind":"String","value":"\"gold\""}]}"""
+            )
+        );
+
+        await ReadProblemDetailsAsync(response, HttpStatusCode.Conflict);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        body.RootElement.GetProperty("variationsInUse")
+            .EnumerateArray()
+            .Select(use =>
+                $"{use.GetProperty("environment").GetString()} {use.GetProperty("field").GetString()} {use.GetProperty("variation").GetString()}"
+            )
+            .ShouldBe([
+                "staging rollout.rules[1].serve.split[1].variation treatment",
+                "staging rollout.fallthrough.split[0].variation treatment",
+            ]);
+    }
+
     // ---------------------------------------------------------------- Audit
 
     [Fact]
@@ -314,7 +461,17 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
         $$$"""{"type":"rules","rules":[{{{string.Join(",", rules.Where(r => r.Length > 0))}}}],"fallthrough":{"variation":"control"}}""";
 
     private static string Rule(string conditions, string serve = "vip") =>
-        $$$"""{"conditions":[{{{conditions}}}],"serve":{"variation":"{{{serve}}}"}}""";
+        $$$"""{"conditions":[{{{conditions}}}],"serve":{{{(serve.StartsWith('{') ? serve : $$"""{"variation":"{{serve}}"}""")}}}}""";
+
+    /// <summary>A serve that splits across <paramref name="entries"/> (weights as JSON numbers).</summary>
+    private static string Split(params (string Variation, string Weight)[] entries) =>
+        $$"""{"split":[{{string.Join(
+            ",",
+            entries.Select(e => $$"""{"variation":"{{e.Variation}}","weight":{{e.Weight}}}""")
+        )}}]}""";
+
+    private static string FallthroughSplit(params (string Variation, string Weight)[] entries) =>
+        $$"""{"type":"rules","rules":[],"fallthrough":{{Split(entries)}}}""";
 
     private static string Condition(params string[] userIds) =>
         $$"""{"attribute":"userId","operator":"in","values":{{JsonSerializer.Serialize(userIds)}}}""";
@@ -329,6 +486,17 @@ public sealed class RulesRolloutEndpointTests : IntegrationTestBase
 
     private Task<HttpResponseMessage> PutConfigAsync(string environment, string rollout) =>
         Client.PutAsync($"{FlagRoute}/environments/{environment}", Body(ConfigJson(rollout)));
+
+    private static async Task<JsonElement> EvaluateAsync(HttpClient sdk, string context)
+    {
+        HttpResponseMessage response = await sdk.PostAsync(
+            $"/api/v1/projects/default/environments/staging/flags/{FlagKey}/evaluate",
+            new StringContent(context, Encoding.UTF8, "application/json")
+        );
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return body.RootElement.Clone();
+    }
 
     private HttpClient EditorClient() =>
         CreateAnonymousClient().WithToken(TestAuthentication.CreateToken("Editor"));

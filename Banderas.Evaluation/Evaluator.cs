@@ -13,7 +13,8 @@ public static class Evaluator
     /// Order of checks: Key not in the Ruleset (FlagNotFound); Off Variation not in the menu, whether the
     /// Flag is on or off (ParseError); Flag off (Disabled); rollout missing, invalid or serving a Variation not in the menu,
     /// or a percentage rollout on a Flag without a salt (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides: a <c>rules</c> rollout
-    /// tests its Rules top to bottom, then serves its Fallthrough.
+    /// tests its Rules top to bottom, then serves its Fallthrough. A <c>rules</c> rollout checks the salt
+    /// (ParseError) and the user ID (TargetingKeyMissing) only when it reaches a Split.
     /// On every Error there is no Variation and no value: the caller applies its Default Value.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -84,23 +85,73 @@ public static class Evaluator
             );
         }
 
-        (string variationKey, EvaluationReason reason, int? ruleIndex) = parsed.Rollout switch
+        if (parsed.Rollout is RulesRollout rules)
         {
-            RulesRollout rules => rules.Decide(context),
-            EveryoneRollout everyone => (everyone.Variation, EvaluationReason.Default, null),
+            return ServeRules(flagKey, flag, rules, context);
+        }
+
+        (string variationKey, EvaluationReason reason) = parsed.Rollout switch
+        {
+            EveryoneRollout everyone => (everyone.Variation, EvaluationReason.Default),
             PercentageRollout percentage => Bucketing.IsIncluded(
                 Bucketing.GetBucket(flag.Key, flag.Salt, context.UserId!),
                 percentage.Percentage
             )
-                ? (percentage.Variation, EvaluationReason.Split, null)
-                : (percentage.Otherwise, EvaluationReason.Split, null),
+                ? (percentage.Variation, EvaluationReason.Split)
+                : (percentage.Otherwise, EvaluationReason.Split),
             RolesRollout roles => roles.Matches(context.Roles)
-                ? (roles.Variation, EvaluationReason.TargetingMatch, null)
-                : (roles.Otherwise, EvaluationReason.Default, null),
+                ? (roles.Variation, EvaluationReason.TargetingMatch)
+                : (roles.Otherwise, EvaluationReason.Default),
             _ => throw new UnreachableException(
                 $"Unknown rollout type {parsed.Rollout.GetType().Name}."
             ),
         };
+
+        // Rollout.Parse checked that every Variation the rollout serves is in the menu.
+        return EvaluationDetail.Served(flagKey, FindVariation(flag, variationKey)!, reason);
+    }
+
+    /// <summary>
+    /// Serves a valid <c>rules</c> rollout: the serve of the Rule that decided, or the Fallthrough. A Split needs
+    /// the Flag's salt (else ParseError) and the user ID (else TargetingKeyMissing), checked only when one is
+    /// reached, so a user an earlier Rule serves a Variation is unaffected.
+    /// </summary>
+    private static EvaluationDetail ServeRules(
+        string flagKey,
+        RulesetFlag flag,
+        RulesRollout rules,
+        EvaluationContext context
+    )
+    {
+        (Serve serve, int? ruleIndex) = rules.Decide(context);
+        string variationKey;
+        EvaluationReason reason;
+        if (serve.Split is null)
+        {
+            variationKey = serve.Variation!;
+            reason = ruleIndex is null ? EvaluationReason.Default : EvaluationReason.TargetingMatch;
+        }
+        else if (string.IsNullOrEmpty(flag.Salt))
+        {
+            return EvaluationDetail.Failed(
+                flagKey,
+                EvaluationErrorCode.ParseError,
+                "A Split needs the Flag's salt, and it has none."
+            );
+        }
+        else if (string.IsNullOrEmpty(context.UserId))
+        {
+            return EvaluationDetail.Failed(
+                flagKey,
+                EvaluationErrorCode.TargetingKeyMissing,
+                "A Split needs a user ID."
+            );
+        }
+        else
+        {
+            variationKey = serve.Choose(Bucketing.GetBucket(flag.Key, flag.Salt, context.UserId));
+            reason = EvaluationReason.Split;
+        }
 
         // Rollout.Parse checked that every Variation the rollout serves is in the menu.
         return EvaluationDetail.Served(

@@ -1,11 +1,13 @@
+using System.Diagnostics;
 using System.Text.Json.Serialization;
 
 namespace Banderas.Evaluation;
 
 /// <summary>
 /// An ordered list of <see cref="Rule"/>s, then a Fallthrough (spec #154, <c>rules-format.md</c>). The first
-/// Rule whose Conditions all hold serves its Variation, with Reason Targeting Match and that Rule's index;
-/// when none does, the Fallthrough serves its Variation, with Reason Default.
+/// Rule whose Conditions all hold decides, with that Rule's index; when none does, the Fallthrough decides.
+/// Serving one Variation gives Reason Targeting Match from a Rule and Default from the Fallthrough; a Split
+/// gives Reason Split from either.
 /// </summary>
 /// <param name="Rules">The Rules, tested top to bottom. May be empty.</param>
 /// <param name="Fallthrough">What a user who meets no Rule gets.</param>
@@ -18,33 +20,29 @@ public sealed record RulesRollout(
     [JsonIgnore] // Not inherited from the base declaration.
     public override IReadOnlyList<VariationReference> VariationReferences =>
         [
-            .. Rules.Select(
-                (rule, index) =>
-                    new VariationReference($"rules[{index}].serve.variation", rule.Serve.Variation)
-            ),
-            new("fallthrough.variation", Fallthrough.Variation),
+            .. Rules.SelectMany((rule, index) => rule.Serve.References($"rules[{index}].serve")),
+            .. Fallthrough.References("fallthrough"),
         ];
 
     private protected override bool ReportsFieldPaths => true;
 
     /// <summary>
-    /// The Variation a valid rollout serves to <paramref name="context"/>, why, and the index of the Rule that
-    /// decided (<see langword="null"/> for the Fallthrough).
+    /// What a valid rollout serves to <paramref name="context"/>: the serve of the first Rule whose Conditions
+    /// all hold, with that Rule's index, or else the Fallthrough, with <see langword="null"/>. A Split in the
+    /// serve is resolved by the caller, which has the Flag's Key and salt.
     /// </summary>
-    internal (string Variation, EvaluationReason Reason, int? RuleIndex) Decide(
-        EvaluationContext context
-    )
+    internal (Serve Serve, int? RuleIndex) Decide(EvaluationContext context)
     {
         for (int index = 0; index < Rules.Count; index++)
         {
             Rule rule = Rules[index];
             if (rule.Conditions.All(condition => condition.Matches(context)))
             {
-                return (rule.Serve.Variation, EvaluationReason.TargetingMatch, index);
+                return (rule.Serve, index);
             }
         }
 
-        return (Fallthrough.Variation, EvaluationReason.Default, null);
+        return (Fallthrough, null);
     }
 
     private protected override IEnumerable<RolloutError> Validate()
@@ -71,7 +69,7 @@ public sealed record RulesRollout(
     }
 }
 
-/// <summary>One Rule: when every Condition holds, it serves its Variation.</summary>
+/// <summary>One Rule: when every Condition holds, it serves its Variation or Split.</summary>
 /// <param name="Conditions">The Conditions, joined by AND. At least one.</param>
 /// <param name="Serve">What a user who meets the Rule gets.</param>
 public sealed record Rule(
@@ -194,15 +192,157 @@ public sealed record Condition(
     }
 }
 
-/// <summary>What a Rule or the Fallthrough serves: one Variation.</summary>
-/// <param name="Variation">The Variation key served. Must be in the Flag's menu.</param>
-public sealed record Serve([property: JsonPropertyName("variation")] string Variation)
+/// <summary>
+/// What a Rule or the Fallthrough serves: exactly one of <paramref name="Variation"/> (one Variation) or
+/// <paramref name="Split"/> (a weighted Split across several).
+/// </summary>
+/// <param name="Variation">The Variation key served to everyone who gets here. Must be in the Flag's menu.</param>
+/// <param name="Split">
+/// The entries of a weighted Split, in order: at least 2, weights from 0 to 100 with at most two decimal places
+/// adding up to exactly 100, no Variation twice. See <see cref="Choose"/>.
+/// </param>
+public sealed record Serve(
+    [property: JsonPropertyName("variation")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        string? Variation = null,
+    [property: JsonPropertyName("split")]
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<SplitEntry>? Split = null
+)
 {
+    /// <summary>The fewest entries in a Split.</summary>
+    public const int MinSplitEntries = 2;
+
+    /// <summary>What every Split's weights add up to: 100 percent.</summary>
+    public const decimal TotalWeight = 100m;
+
+    /// <summary>
+    /// The Variation a valid Split serves to a user in <paramref name="bucket"/>: the first entry whose running
+    /// total of weights, times 100, is above the Bucket (<see cref="Bucketing.IsIncluded"/>). An entry of weight
+    /// 0 is never chosen, and the last running total is 100, so every Bucket from 0 to 9,999 finds an entry.
+    /// </summary>
+    internal string Choose(int bucket)
+    {
+        decimal runningTotal = 0m;
+        foreach (SplitEntry entry in Split!)
+        {
+            runningTotal += entry.Weight;
+            if (Bucketing.IsIncluded(bucket, runningTotal))
+            {
+                return entry.Variation;
+            }
+        }
+
+        throw new UnreachableException("Rollout.Parse checked that the weights add up to 100.");
+    }
+
+    /// <summary>Every field of this serve that names a Variation, with its path.</summary>
+    internal IEnumerable<VariationReference> References(string path) =>
+        Split is null
+            ? [new($"{path}.variation", Variation!)]
+            : Split.Select(
+                (entry, index) =>
+                    new VariationReference($"{path}.split[{index}].variation", entry.Variation)
+            );
+
     internal IEnumerable<RolloutError> Validate(string path)
     {
-        if (string.IsNullOrWhiteSpace(Variation))
+        if ((Variation is null) == (Split is null))
         {
-            yield return new($"{path}.variation", $"'{path}.variation' must name a Variation.");
+            yield return new(
+                path,
+                $"'{path}' must have exactly one of 'variation' (one Variation) or 'split' (a weighted Split)."
+            );
+            yield break;
+        }
+
+        if (Split is null)
+        {
+            if (string.IsNullOrWhiteSpace(Variation))
+            {
+                yield return new($"{path}.variation", $"'{path}.variation' must name a Variation.");
+            }
+
+            yield break;
+        }
+
+        foreach (RolloutError error in ValidateSplit($"{path}.split"))
+        {
+            yield return error;
+        }
+    }
+
+    private IEnumerable<RolloutError> ValidateSplit(string path)
+    {
+        if (Split!.Count < MinSplitEntries)
+        {
+            yield return new(path, $"'{path}' must hold at least {MinSplitEntries} entries.");
+        }
+
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        bool weightsValid = true;
+        for (int index = 0; index < Split.Count; index++)
+        {
+            string entryPath = $"{path}[{index}]";
+            SplitEntry? entry = Split[index];
+            if (entry is null)
+            {
+                weightsValid = false;
+                yield return new(entryPath, $"'{entryPath}' must be a Split entry, not null.");
+                continue;
+            }
+
+            string variationPath = $"{entryPath}.variation";
+            if (string.IsNullOrWhiteSpace(entry.Variation))
+            {
+                yield return new(variationPath, $"'{variationPath}' must name a Variation.");
+            }
+            else if (!seen.Add(entry.Variation))
+            {
+                yield return new(
+                    variationPath,
+                    $"'{variationPath}' repeats Variation '{entry.Variation}': each Variation appears once in a Split."
+                );
+            }
+
+            string weightPath = $"{entryPath}.weight";
+            if (entry.Weight is < 0m or > TotalWeight)
+            {
+                weightsValid = false;
+                yield return new(
+                    weightPath,
+                    $"'{weightPath}' must be from 0 to 100, but it is {entry.Weight}."
+                );
+            }
+            else if (decimal.Round(entry.Weight, 2) != entry.Weight)
+            {
+                weightsValid = false;
+                yield return new(
+                    weightPath,
+                    $"'{weightPath}' allows at most two decimal places, but it is {entry.Weight}."
+                );
+            }
+        }
+
+        // The sum is reported only when every weight is valid: otherwise it repeats the error above.
+        if (weightsValid)
+        {
+            decimal total = Split.Sum(entry => entry.Weight);
+            if (total != TotalWeight)
+            {
+                yield return new(
+                    path,
+                    $"'{path}' weights must add up to exactly 100, but they add up to {total}."
+                );
+            }
         }
     }
 }
+
+/// <summary>One entry of a weighted Split.</summary>
+/// <param name="Variation">The Variation key served to the entry's share of users. Must be in the Flag's menu.</param>
+/// <param name="Weight">The entry's share, in percent: 0 to 100 with at most two decimal places.</param>
+public sealed record SplitEntry(
+    [property: JsonPropertyName("variation")] string Variation,
+    [property: JsonPropertyName("weight")] decimal Weight
+);

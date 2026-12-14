@@ -2,7 +2,7 @@
 
 This is the `rules` **Rollout**: how a **Flag** that is on picks a **Variation** for one user. The server's engine (`Banderas.Evaluation`) and every SDK must give the same result for the same Flag, Rollout and context. [`rules-golden-vectors.json`](rules-golden-vectors.json) in this folder checks that.
 
-The format is being built in steps (spec #154). This page describes what exists today: **Rules on `userId` and `roles` with `in` / `notIn`, each serving one Variation**. Other Attributes, the other operators and **Splits** come in later tickets; until then they are unknown to the format and give `ParseError`.
+The format is being built in steps (spec #154). This page describes what exists today: **Rules on `userId` and `roles` with `in` / `notIn`, each serving one Variation or a weighted Split**. Other Attributes and the other operators come in later tickets; until then they are unknown to the format and give `ParseError`.
 
 ## Document
 
@@ -14,7 +14,8 @@ The format is being built in steps (spec #154). This page describes what exists 
       "serve": { "variation": "vip" } },
     { "conditions": [ { "attribute": "roles", "operator": "in", "values": ["staff"] },
                       { "attribute": "userId", "operator": "notIn", "values": ["u-13"] } ],
-      "serve": { "variation": "treatment" } }
+      "serve": { "split": [ { "variation": "treatment", "weight": 50 },
+                            { "variation": "control", "weight": 50 } ] } }
   ],
   "fallthrough": { "variation": "control" }
 }
@@ -25,8 +26,11 @@ The format is being built in steps (spec #154). This page describes what exists 
 | `type` | `"rules"`. |
 | `rules` | An array of Rules, tested in order. May be empty. |
 | `rules[i].conditions` | At least one Condition. All must hold (AND). |
-| `rules[i].serve` | `{ "variation": key }`: the Variation served when the Rule applies. |
-| `fallthrough` | `{ "variation": key }`: the Variation served when no Rule applies. |
+| `rules[i].serve` | What the Rule serves when it applies: a serve (below). |
+| `fallthrough` | What is served when no Rule applies: a serve (below). |
+| serve | Exactly one of `{ "variation": key }` (one Variation) or `{ "split": [ … ] }` (a weighted Split). Both, or neither, is invalid. |
+| `split` | At least 2 entries `{ "variation": key, "weight": number }`, in order. No Variation twice. |
+| `split[k].weight` | A JSON number from 0 to 100 with at most two decimal places (`12.5`, `0.01`, `50.00`). The weights add up to exactly 100. 0 is allowed. |
 | `conditions[j].attribute` | `userId` or `roles`. |
 | `conditions[j].operator` | `in` or `notIn`. |
 | `conditions[j].values` | At least one string, none empty. |
@@ -40,7 +44,8 @@ There is no OR and no NOT: "A or B" is two Rules that serve the same Variation, 
 A reader that meets something it doesn't understand must not guess. Each of these makes the whole Flag evaluate to Reason `Error` with error code `ParseError`, so the application serves its own Default Value:
 
 - a field the format doesn't define, **anywhere** in the document (at the root, in a Rule, in a Condition, in a serve, in the Fallthrough);
-- an unknown `type`, Attribute or operator, or a serve of an unknown shape (such as `split`, until Splits exist);
+- an unknown `type`, Attribute or operator, or a serve with both or neither of `variation` and `split`;
+- a Split with fewer than 2 entries, a Variation twice, a weight below 0, above 100 or with more than two decimal places, or weights that don't add up to exactly 100;
 - a missing, `null` or wrongly typed field; an empty `conditions` or `values` list; an empty string value; a `null` Rule or Condition;
 - a serve naming a Variation that isn't in the menu.
 
@@ -68,14 +73,36 @@ Roles compare ordinally, except that each ASCII letter `A`–`Z` equals its lowe
 
 Both are false when the Attribute is missing.
 
+## Splits
+
+A Split divides users between its entries by their **Bucket**, the number from 0 to 9,999 that [`bucketing-formula.md`](bucketing-formula.md) computes from the Flag Key, the Flag's salt and the user ID. The formula is unchanged: Splits reuse it.
+
+Walk the entries in order, keeping a **running total** of their weights. The user gets **the first entry where `Bucket < runningTotal × 100`**. Compare exactly: as decimals or integers (`runningTotal × 100` is a whole number, because each weight has at most two decimal places), never as binary floating point.
+
+```
+split: [ { blue, 20 }, { green, 0 }, { red, 30 }, { yellow, 50 } ]
+running totals × 100:   2000       2000        5000        10000
+Buckets:              0–1999       none     2000–4999   5000–9999
+```
+
+- A Bucket exactly on a running total goes to the **next** entry: with `[ {blue, 90.28}, {green, 9.72} ]` Bucket 9028 gets `green`.
+- An entry of weight 0 is never served. Keep it in the Split to ramp a Variation down and back up without moving anyone else.
+- The last running total is 100, so every Bucket finds an entry.
+- Changing weights moves only users near the boundaries between neighbouring entries. **Reordering entries moves users**, even with the same weights: don't reorder a running experiment.
+- **Every Split on a Flag uses the same Bucket for a user.** Two Splits on one Flag (in two Rules, or a Rule and the Fallthrough) are not independent experiments: a user in the bottom 10% of one is in the bottom 10% of the other.
+- `{ "split": [ { v, p }, { o, 100 − p } ] }` serves exactly the users that a `percentage` rollout `{ p, v, o }` did.
+
+A Split needs the Flag's salt and the user's ID. They are checked **only when a Split is reached**: a user an earlier Rule serves a Variation never needs them.
+
 ## Evaluation order
 
 1. The Flag Key isn't known → `FlagNotFound`.
 2. The Off Variation isn't in the menu → `ParseError` (whether the Flag is on or off).
 3. The Flag is off → the Off Variation, Reason `Disabled`.
 4. The Rollout is missing or fails strict reading → `ParseError`.
-5. Test the Rules top to bottom. **The first Rule whose Conditions all hold decides**: its Variation, Reason `TargetingMatch`, `ruleIndex` = its 0-based position.
-6. No Rule applies → the Fallthrough's Variation, Reason `Default`, `ruleIndex` = `null`.
+5. Test the Rules top to bottom. **The first Rule whose Conditions all hold decides**, with `ruleIndex` = its 0-based position. When none does, the Fallthrough decides, with `ruleIndex` = `null`.
+6. What decided serves one Variation → that Variation, Reason `TargetingMatch` from a Rule or `Default` from the Fallthrough.
+7. What decided serves a Split → the Flag has no salt: `ParseError`; else the context has no user ID (absent or empty): `TargetingKeyMissing`; else the Split's entry for the user's Bucket, Reason `Split` (from a Rule or the Fallthrough alike).
 
 A Rule may serve the same Variation as the Fallthrough; it still reports `TargetingMatch` and its index.
 

@@ -2724,6 +2724,4831 @@
         "ruleIndex": null,
         "errorCode": "ParseError"
       }
+    },
+    {
+      "description": "Split threshold: Bucket 9028 equals running total 90.28 × 100, so the next entry -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.28
+            },
+            {
+              "variation": "green",
+              "weight": 9.72
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split threshold: Bucket 9028 is below running total 90.29 × 100, so the first entry -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.29
+            },
+            {
+              "variation": "green",
+              "weight": 9.71
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split threshold: Bucket 2039 equals the second running total (10 + 10.39) × 100, so the third entry -> red",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 10
+            },
+            {
+              "variation": "green",
+              "weight": 10.39
+            },
+            {
+              "variation": "red",
+              "weight": 79.61
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "red",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split threshold: Bucket 2039 is below the second running total 20.40 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 10
+            },
+            {
+              "variation": "green",
+              "weight": 10.4
+            },
+            {
+              "variation": "red",
+              "weight": 79.6
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split A/B/C: Bucket 2039 falls in the second of three entries -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 20
+            },
+            {
+              "variation": "green",
+              "weight": 30
+            },
+            {
+              "variation": "red",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split A/B/C: Bucket 8434 falls in the third of three entries -> red",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 20
+            },
+            {
+              "variation": "green",
+              "weight": 30
+            },
+            {
+              "variation": "red",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "red",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split weight 0: an entry of weight 0 at the user's exact threshold is skipped -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 27.03
+            },
+            {
+              "variation": "red",
+              "weight": 0
+            },
+            {
+              "variation": "green",
+              "weight": 72.97
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split weight 0: a first entry of weight 0 is never served -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "red",
+              "weight": 0
+            },
+            {
+              "variation": "blue",
+              "weight": 20.4
+            },
+            {
+              "variation": "green",
+              "weight": 79.6
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split weight 0: a last entry of weight 0 is never served, even at Bucket 9028 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            },
+            {
+              "variation": "red",
+              "weight": 0
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split weight 100: the only weighted entry serves everyone -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "red",
+              "weight": 0
+            },
+            {
+              "variation": "blue",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split weights with two decimal places -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 27.04
+            },
+            {
+              "variation": "green",
+              "weight": 72.96
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split inside Rule 0: Reason Split with that Rule's index",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 90.29
+                },
+                {
+                  "variation": "green",
+                  "weight": 9.71
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "user-123",
+        "roles": [
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split inside Rule 1: Reason Split and ruleIndex 1",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "qa-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 90.28
+                },
+                {
+                  "variation": "green",
+                  "weight": 9.72
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "user-123",
+        "roles": [
+          "beta"
+        ]
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": 1,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split inside a Rule the user doesn't meet: the Fallthrough serves with Reason Default",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "qa-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 90.28
+                },
+                {
+                  "variation": "green",
+                  "weight": 9.72
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "user-123",
+        "roles": [
+          "viewer"
+        ]
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Split in a Rule and the Fallthrough: the Fallthrough's Split gives ruleIndex null",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "qa-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 90.28
+                },
+                {
+                  "variation": "green",
+                  "weight": 9.72
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Splits on one Flag share the user's Bucket: Rule 1 and the Fallthrough pick by the same Bucket 9028",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "beta"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 90.28
+                },
+                {
+                  "variation": "green",
+                  "weight": 9.72
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.28
+            },
+            {
+              "variation": "green",
+              "weight": 9.72
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "no user ID: a Rule serving a Variation before the Split still decides",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          }
+        ],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "roles": [
+          "staff"
+        ]
+      },
+      "expected": {
+        "variationKey": "red",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "no user ID: reaching the Fallthrough's Split gives TargetingKeyMissing",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          }
+        ],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "roles": [
+          "viewer"
+        ]
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "TargetingKeyMissing"
+      }
+    },
+    {
+      "description": "empty user ID: reaching a Split gives TargetingKeyMissing",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": ""
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "TargetingKeyMissing"
+      }
+    },
+    {
+      "description": "no user ID: reaching a Rule's Split gives TargetingKeyMissing",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 50
+                },
+                {
+                  "variation": "green",
+                  "weight": 50
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "roles": [
+          "staff"
+        ]
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "TargetingKeyMissing"
+      }
+    },
+    {
+      "description": "no salt: a Rule serving a Variation before the Split still decides",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          }
+        ],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123",
+        "roles": [
+          "staff"
+        ]
+      },
+      "expected": {
+        "variationKey": "red",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "no salt: reaching a Split gives ParseError",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "roles",
+                "operator": "in",
+                "values": [
+                  "staff"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "red"
+            }
+          }
+        ],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123",
+        "roles": [
+          "viewer"
+        ]
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "no salt and no user ID: reaching a Split gives ParseError, checked first",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {},
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "percentage 0 for user-123 (Bucket 9028) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 0,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 0, green 100] for user-123 equals percentage 0 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 0
+            },
+            {
+              "variation": "green",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 0 for José.Müller (Bucket 2703) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 0,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 0, green 100] for José.Müller equals percentage 0 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 0
+            },
+            {
+              "variation": "green",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 0 for user-🚩 (Bucket 2039) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 0,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 0, green 100] for user-🚩 equals percentage 0 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 0
+            },
+            {
+              "variation": "green",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 0 for tenant:42 (Bucket 8434) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 0,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 0, green 100] for tenant:42 equals percentage 0 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 0
+            },
+            {
+              "variation": "green",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 20.39 for user-123 (Bucket 9028) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 20.39,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 20.39, green 79.61] for user-123 equals percentage 20.39 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 20.39
+            },
+            {
+              "variation": "green",
+              "weight": 79.61
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 20.39 for José.Müller (Bucket 2703) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 20.39,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 20.39, green 79.61] for José.Müller equals percentage 20.39 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 20.39
+            },
+            {
+              "variation": "green",
+              "weight": 79.61
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 20.39 for user-🚩 (Bucket 2039) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 20.39,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 20.39, green 79.61] for user-🚩 equals percentage 20.39 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 20.39
+            },
+            {
+              "variation": "green",
+              "weight": 79.61
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 20.39 for tenant:42 (Bucket 8434) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 20.39,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 20.39, green 79.61] for tenant:42 equals percentage 20.39 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 20.39
+            },
+            {
+              "variation": "green",
+              "weight": 79.61
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 27.04 for user-123 (Bucket 9028) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 27.04,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 27.04, green 72.96] for user-123 equals percentage 27.04 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 27.04
+            },
+            {
+              "variation": "green",
+              "weight": 72.96
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 27.04 for José.Müller (Bucket 2703) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 27.04,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 27.04, green 72.96] for José.Müller equals percentage 27.04 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 27.04
+            },
+            {
+              "variation": "green",
+              "weight": 72.96
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 27.04 for user-🚩 (Bucket 2039) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 27.04,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 27.04, green 72.96] for user-🚩 equals percentage 27.04 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 27.04
+            },
+            {
+              "variation": "green",
+              "weight": 72.96
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 27.04 for tenant:42 (Bucket 8434) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 27.04,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 27.04, green 72.96] for tenant:42 equals percentage 27.04 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 27.04
+            },
+            {
+              "variation": "green",
+              "weight": 72.96
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 50 for user-123 (Bucket 9028) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 50,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 50, green 50] for user-123 equals percentage 50 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 50 for José.Müller (Bucket 2703) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 50,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 50, green 50] for José.Müller equals percentage 50 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 50 for user-🚩 (Bucket 2039) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 50,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 50, green 50] for user-🚩 equals percentage 50 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 50 for tenant:42 (Bucket 8434) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 50,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 50, green 50] for tenant:42 equals percentage 50 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 90.28 for user-123 (Bucket 9028) -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 90.28,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 90.28, green 9.72] for user-123 equals percentage 90.28 -> green",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.28
+            },
+            {
+              "variation": "green",
+              "weight": 9.72
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "green",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 90.28 for José.Müller (Bucket 2703) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 90.28,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 90.28, green 9.72] for José.Müller equals percentage 90.28 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.28
+            },
+            {
+              "variation": "green",
+              "weight": 9.72
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 90.28 for user-🚩 (Bucket 2039) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 90.28,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 90.28, green 9.72] for user-🚩 equals percentage 90.28 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.28
+            },
+            {
+              "variation": "green",
+              "weight": 9.72
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 90.28 for tenant:42 (Bucket 8434) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 90.28,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 90.28, green 9.72] for tenant:42 equals percentage 90.28 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 90.28
+            },
+            {
+              "variation": "green",
+              "weight": 9.72
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 100 for user-123 (Bucket 9028) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 100,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 100, green 0] for user-123 equals percentage 100 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 100
+            },
+            {
+              "variation": "green",
+              "weight": 0
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 100 for José.Müller (Bucket 2703) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 100,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 100, green 0] for José.Müller equals percentage 100 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 100
+            },
+            {
+              "variation": "green",
+              "weight": 0
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "José.Müller"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 100 for user-🚩 (Bucket 2039) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 100,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 100, green 0] for user-🚩 equals percentage 100 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 100
+            },
+            {
+              "variation": "green",
+              "weight": 0
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-🚩"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "percentage 100 for tenant:42 (Bucket 8434) -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "percentage",
+        "percentage": 100,
+        "variation": "blue",
+        "otherwise": "green"
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "Fallthrough split [blue 100, green 0] for tenant:42 equals percentage 100 -> blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 100
+            },
+            {
+              "variation": "green",
+              "weight": 0
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "tenant:42"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "invalid Split: weights add up to 99.99",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 49.99
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: weights add up to 100.01",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50.01
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: a weight with three decimal places",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50.005
+            },
+            {
+              "variation": "green",
+              "weight": 49.995
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: a negative weight",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": -10
+            },
+            {
+              "variation": "green",
+              "weight": 110
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: a weight over 100",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 101
+            },
+            {
+              "variation": "green",
+              "weight": -1
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: a Variation twice",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "blue",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: one entry",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: no entries",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": []
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: a Variation not in the menu",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "purple",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: a weight as a string",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": "50"
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: an entry without a weight",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue"
+            },
+            {
+              "variation": "green",
+              "weight": 100
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split: an unknown field in an entry",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50,
+              "seed": 1
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid serve: both 'variation' and 'split'",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "blue",
+          "split": [
+            {
+              "variation": "blue",
+              "weight": 50
+            },
+            {
+              "variation": "green",
+              "weight": 50
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid serve: neither 'variation' nor 'split'",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {}
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "invalid Split in a Rule the user doesn't meet still fails the Flag",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "qa-1"
+                ]
+              }
+            ],
+            "serve": {
+              "split": [
+                {
+                  "variation": "blue",
+                  "weight": 50
+                },
+                {
+                  "variation": "green",
+                  "weight": 49
+                }
+              ]
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
     }
   ]
 }
