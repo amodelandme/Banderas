@@ -160,14 +160,22 @@ every endpoint, and `AnonymousEndpointTests` fails on any anonymous one but the 
 
 ## 🎯 Phase 4 — Targeting
 
-**Before the targeting spec:** #118. The Domain's list of Variations a config uses reads
-only `variation` and `otherwise`; rules that serve more Variations would let a menu edit
-remove one that is still served.
+**Before the targeting spec:** #118 (done). **Before the engine work:** KI-010, with every
+key pattern anchored by `\z`.
 
-* [ ] Attribute rules: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
-      `lessThan`
-* [ ] User targeting by ID
-* [ ] Weighted percentage splits across variations
+Design session: 14 December 2026. Decisions: ADR-0013; the spec issue records the rest.
+
+* [ ] One Rollout shape: ordered Rules (Conditions joined by AND, first match wins), then a
+      Fallthrough. A Rule or the Fallthrough serves a Variation or a Split
+* [ ] Attributes on the Evaluation context: string, number or boolean
+* [ ] Conditions: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
+      `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`
+* [ ] User targeting by ID and by role, as Conditions on the built-in `userId` and `roles`
+* [ ] Weighted Splits across Variations, on the frozen Bucket (no new bucketing ADR)
+* [ ] Readers reject unknown fields (ADR-0013)
+* [ ] `everyone`, `percentage` and `roles` converted to Rules by a migration, then removed
+* [ ] Health Analysis sends the model a summary of each Rollout, never Condition values
+* [ ] Language-neutral golden vectors and an SDK-author spec for Rules
 
 **Done when:** rules evaluate through the shared engine and are covered by golden tests, so
 the SDK ships with the complete Ruleset format.
@@ -184,7 +192,10 @@ ADR-0003 and ADR-0004.
       fail-closed policy is unit-tested once (code review, December 2026)
 * [ ] In-memory Ruleset per Environment on the server, invalidated on write
 * [ ] OFREP single and bulk evaluation endpoints behind Client Keys (recheck the OFREP spec
-      version first)
+      version first). Map the flat OFREP context to the user ID, roles and Attributes, and
+      decide whether unsupported values (arrays, objects, dates) are rejected or ignored
+* [ ] A `formatVersion` on the Ruleset, for diagnostics. Safety comes from readers rejecting
+      unknown fields (ADR-0013), not from the version
 * [ ] OpenFeature .NET provider: polling, last-known-good Ruleset, an internal data-source
       seam for future streaming
 * [ ] ASP.NET Core helpers and the `[RequireFlag("...")]` filter
@@ -251,11 +262,13 @@ remains a guardrail.
 
 The review of the Phase 2 code raised seven candidates. Three are tickets: #117 (before
 Phase 3), #118 (before the Phase 4 spec, with the "config in an Environment" lookup folded
-in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for a trigger:
+in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for a trigger, as
+does one candidate from the Phase 4 design (14 December 2026):
 
 | Candidate | Do it when |
 |---|---|
 | **Variation menu rules in one place.** `Features/Flags/VariationMenuRules` and `Domain/ValueObjects/Variation` + `VariationMenu` hold the same rules. They match today; drift would turn a 400 into a 409. Fix: the domain returns field errors, the validator translates them, as with `FlagName` | Any change to a Variation rule, or alongside #118 if its design pass picks the same "domain returns errors" pattern |
+| **Bucket by an Attribute other than the user ID** (Phase 4 design). A Split would hash, say, `companyId`, so a whole company gets one Variation. The formula doesn't change, but the SDK spec must say how a number becomes the hashed string, and what a missing Attribute gives | The first request for company-level (B2B) consistency. Until then, an app can send the company ID as the user ID for that Flag |
 | **Health Analysis Key remap inside the input builder.** `FlagHealthService` maps sanitized Keys back to stored Keys with `ToDictionary`. It's safe today, because `[REDACTED]` holds characters a Key can't, so no two Keys sanitize alike | Any change to `PromptSanitizer`'s replacement text or to the Flag Key pattern, or Phase 6's Health Analysis work |
 
 ---
@@ -278,6 +291,10 @@ in) and #119 (any time). The Ruleset builder is under Phase 5. The rest wait for
   validate Client Keys and forward Evaluation Summaries. Phase 5 should keep the Ruleset
   polling client and the OFREP adapter reusable outside `Banderas.Api` so this stays cheap
 * Natural-language rule drafting (as proposals only)
+* Segments: named, reusable groups of users that Rules refer to (Phase 4 design). Until then,
+  an app sends a shared fact as an Attribute, such as `isBeta`
+* Stable Rule IDs, so evaluation results and audit diffs survive reordering Rules (Phase 4
+  returns the Rule's position)
 * Organizations, teams and multi-tenancy (ADR-0002), including roles per Project (Phase 3 roles apply to the whole installation)
 * Experimentation: A/B analysis, real-time dashboards
 * Managed hosting offering

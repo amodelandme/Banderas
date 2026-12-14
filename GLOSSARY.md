@@ -21,7 +21,7 @@ A named switch that decides whether, and for whom, a feature is turned on.
 _Avoid_: Toggle, feature toggle, switch
 
 **Flag Key**:
-The permanent identifier of a **Flag**, fixed when the flag is created and unique within its **Project**, and never reused, even after the flag is archived. Code looks flags up by it, and rollouts use it to decide which users are in.
+The permanent identifier of a **Flag**, fixed when the flag is created and unique within its **Project**, and never reused, even after the flag is archived. Code looks flags up by it, and **Splits** use it to decide which users get which **Variation**.
 _Avoid_: Flag ID (that is the database identity), slug
 
 **Flag Name**:
@@ -93,8 +93,34 @@ The value the calling code supplies when it asks for a **Flag**, served when an 
 _Avoid_: Fallback value, safe value
 
 **Bucket**:
-The fixed slot, one of 10,000, that a user is assigned to for a given **Flag**. A percentage rollout serves users whose Bucket falls below its threshold.
+The fixed slot, one of 10,000, that a user is assigned to for a given **Flag**. A **Split** gives each of its **Variations** a run of consecutive Buckets.
 _Avoid_: Slot, partition, cohort
+
+### Targeting
+
+**Rollout**:
+How a **Flag** that is turned on picks a **Variation** in one **Environment**: an ordered list of **Rules**, then a **Fallthrough**.
+_Avoid_: Strategy, targeting config, rule set (the **Ruleset** holds every Flag's Rollout)
+
+**Rule**:
+One entry in a **Rollout**: **Conditions** that must all hold, and the **Variation** or **Split** served to users who meet them. The first Rule a user meets decides.
+_Avoid_: Targeting rule, clause, filter
+
+**Condition**:
+A test on one **Attribute** of the user, such as "country is NL or BE". A Condition on an Attribute the user doesn't have is never met.
+_Avoid_: Clause, constraint, predicate
+
+**Attribute**:
+A named fact about the user that an application sends with an **Evaluation**, such as country or plan. The user ID and the user's roles are built-in Attributes.
+_Avoid_: Property, trait, context field
+
+**Fallthrough**:
+What a **Rollout** serves to users who meet no **Rule**: a **Variation** or a **Split**.
+_Avoid_: Default rule, otherwise, catch-all (the **Default Value** is the caller's, served on Error)
+
+**Split**:
+A division of users across **Variations** by weight, using each user's **Bucket**, so a user keeps getting the same Variation while the weights stay the same.
+_Avoid_: Experiment, A/B test (Banderas doesn't analyse results), percentage rollout
 
 ### Access
 
@@ -112,7 +138,7 @@ _Avoid_: Public key, frontend key, browser key
 
 **Allowance**:
 How many requests one caller may still send before Banderas refuses them for a while. The caller is a person, an **SDK Key** or, with no valid credential, a client IP address. Each request uses one; it refills over time.
-_Avoid_: Bucket (a rollout slot), quota, partition
+_Avoid_: Bucket (a Split slot), quota, partition
 
 **Admin**:
 A person who can change anything in every **Project**, including **Environments** marked as production. Roles apply to the whole installation, not to one Project.
