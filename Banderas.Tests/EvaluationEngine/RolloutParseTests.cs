@@ -128,6 +128,39 @@ public sealed class RolloutParseTests
         error.ShouldEndWith("none of them null.", Case.Sensitive);
     }
 
+    [Theory]
+    [InlineData("""{"type":"everyone","variation":"on","bucketBy":"country"}""", "everyone")]
+    [InlineData(
+        """{"bucketBy":"country","type":"percentage","percentage":5,"variation":"on","otherwise":"off"}""",
+        "percentage"
+    )]
+    [InlineData(
+        """{"type":"roles","roles":["admin"],"variation":"on","otherwise":"off","bucketBy":{"a":1}}""",
+        "roles"
+    )]
+    public void Parse_WhenAFieldIsUnknown_ReportsItByName(string json, string type)
+    {
+        RolloutParseResult result = Rollout.Parse(json);
+
+        result.IsValid.ShouldBeFalse();
+        result
+            .Errors.ShouldHaveSingleItem()
+            .ShouldBe($"'bucketBy' isn't a field of a '{type}' rollout.");
+    }
+
+    [Fact]
+    public void Parse_WhenSeveralFieldsAreUnknown_ReportsEachOnceInDocumentOrder()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            """{"type":"everyone","weight":1,"variation":"on","otherwise":"off","weight":2}"""
+        );
+
+        result.Errors.ShouldBe([
+            "'weight' isn't a field of a 'everyone' rollout.",
+            "'otherwise' isn't a field of a 'everyone' rollout.",
+        ]);
+    }
+
     [Fact]
     public void Parse_WhenEveryoneVariationIsBlank_NamesTheField()
     {

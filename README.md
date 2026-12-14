@@ -163,7 +163,7 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 |---------|---------|
 | **Projects and Environments** | Every Flag belongs to a Project; Environments are per-Project data with an "is production" marker |
 | **Flag definition + per-Environment config** | One definition (Key, Name, description, tags, Variations, salt) and one config per Environment (on/off, Off Variation, rollout) |
-| **Rollouts** | `everyone`, `percentage` (0.01% steps, frozen SHA-256 bucketing) and `roles` (case-insensitive), each naming the Variations it serves |
+| **Rollouts** | `everyone`, `percentage` (0.01% steps, frozen SHA-256 bucketing) and `roles` (ASCII case-insensitive), each naming the Variations it serves |
 | **Evaluation Details** | Every evaluation returns the Variation, its value as real JSON, a Reason (`Disabled`, `Default`, `Split`, `TargetingMatch`, `Error`) and an error code |
 | **Input validation** | FluentValidation v12 with two-point sanitization (`InputSanitizer` + validators) on all write paths |
 | **Route parameter hardening** | `RouteParameterGuard` checks Project, Environment and Flag Key route values |

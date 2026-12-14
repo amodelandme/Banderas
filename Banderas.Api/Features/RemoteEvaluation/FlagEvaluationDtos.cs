@@ -16,7 +16,7 @@ namespace Banderas.Api.Features.RemoteEvaluation;
 /// </param>
 /// <param name="Roles">
 /// Optional. The user's roles, at most 50, each 1–100 characters. A <c>roles</c> rollout matches them
-/// case-insensitively.
+/// ASCII case-insensitively: <c>Admin</c> matches <c>admin</c>, but <c>É</c> doesn't match <c>é</c>.
 /// </param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record EvaluateFlagRequest(
@@ -32,7 +32,8 @@ public sealed record EvaluateFlagRequest(
 /// <see langword="null"/> on Reason Error.
 /// </param>
 /// <param name="Reason">
-/// Why: <c>Disabled</c>, <c>Split</c>, <c>TargetingMatch</c>, <c>Default</c> or <c>Error</c>.
+/// Why: <c>Disabled</c>, <c>Split</c>, <c>TargetingMatch</c> (a listed role matched, ASCII case-insensitively),
+/// <c>Default</c> or <c>Error</c>.
 /// </param>
 /// <param name="ErrorCode">
 /// Set only on Reason Error: <c>ParseError</c> or <c>TargetingKeyMissing</c>. (<c>FlagNotFound</c> is a 404.)

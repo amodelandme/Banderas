@@ -59,7 +59,8 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
         );
         schemas["RolesRollout"] = RolloutType(
             "roles",
-            "Serves `variation` to users with any listed role (case-insensitive), with Reason "
+            "Serves `variation` to users with any listed role (ASCII case-insensitive: `A–Z` equals "
+                + "`a–z`, nothing else folds), with Reason "
                 + "Targeting Match, and `otherwise` to everyone else, with Reason Default.",
             new Dictionary<string, IOpenApiSchema>
             {

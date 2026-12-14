@@ -5,7 +5,7 @@ namespace Banderas.Api.Features.Flags;
 
 /// <summary>
 /// Validates a config update's shape: every field present, and the rollout a JSON object. Every other rule
-/// (the rollout's length, the engine's validation, unknown fields, the menu) needs the rollout parsed or the
+/// (the rollout's length, the engine's validation including unknown fields, the menu) needs the rollout parsed or the
 /// stored Flag, so the one configure operation, <see cref="EnvironmentConfigRules.TryConfigure"/>, checks
 /// them, parsing the rollout once.
 /// </summary>

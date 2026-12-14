@@ -130,7 +130,12 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   is the canonical stored form. New behaviour arrives as new rule data in the Ruleset, never
   as server-only plug-ins, so the SDK can evaluate everything the server can.
 - **Inputs are used exactly as given.** The engine never trims or cleans the user ID or roles.
-  Role matching is case-insensitive.
+  Role matching is ASCII case-insensitive: `A–Z` equals `a–z` and nothing else folds, so
+  every future SDK language can reproduce it without Unicode case tables.
+- **Readers fail closed** (ADR-0013). A rollout with a field its type doesn't define is Reason
+  Error (`ParseError`), not skipped. Today the server is the only reader; the rule is in place
+  before Phase 5 freezes the engine into SDKs, so an SDK that later meets a newer field fails
+  closed rather than guessing. The management API's 400 for unknown fields is the same parse.
 - **Frozen bucketing** (ADR-0006). `Bucketing.GetBucket(flagKey, salt, userId)`: SHA-256 of the
   UTF-8 bytes of `{flagKey}:{salt}:{userId}`, bytes 0–3 read big-endian, modulo 10,000. A user
   is included when `bucket < percentage × 100` (a `decimal`, so `0.29%` is exact). The
@@ -325,8 +330,8 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 - **Rejected, never cleaned.** The SDK runs the same engine with no server to clean its input.
   If the server cleaned `" user-123 "` silently, the same user could land in different Buckets
   on the server and in the SDK. A 400 makes the caller fix the value once, everywhere.
-- **Never cleaned.** The rollout is validated with the engine (`Rollout.Parse`, plus
-  `EnvironmentConfigRules` for unknown fields and the 2,000-character cap) and stored as
+- **Never cleaned.** The rollout is validated with the engine (`Rollout.Parse`, which also
+  rejects unknown fields, plus `EnvironmentConfigRules` for the 2,000-character cap) and stored as
   `Rollout.ToJson()`. Variation keys that refer to the menu must match it exactly.
 - **Non-HTTP surfaces** (the seeder, future CLI or jobs) call `InputSanitizer` themselves.
   **AI prompts** have their own layer, `IPromptSanitizer`.
@@ -435,8 +440,8 @@ anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), re
    hands them to the one configure operation, `Shared/EnvironmentConfigRules.TryConfigure`
    (#118). The seeder calls the same operation.
 3. `TryConfigure` rejects an Archived Flag (409), then parses the rollout once with the engine
-   and checks the 2,000-character cap, unknown fields, and that the Off Variation and every
-   Variation the rollout serves are in the menu. Any failure is a 400 with field errors.
+   and checks the 2,000-character cap, the engine's validation (unknown fields included), and
+   that the Off Variation and every Variation the rollout serves are in the menu. Any failure is a 400 with field errors.
 4. `FlagDefinition.Configure` replaces that one config; other Environments are untouched.
 
 ```
@@ -520,7 +525,9 @@ The full model is in `Docs/Security/adr-input-security-model-v1.1.md`.
   - *Cost:* the engine can't reference Domain, so it has its own `VariationKind` and the
     server maps between them. New behaviour needs a Ruleset change, not a DI registration.
 - **Rollouts as one `jsonb` document per config.**
-  - *Benefit:* a new rollout type needs no schema migration; old SDKs ignore unknown fields.
+  - *Benefit:* a new rollout type needs no schema migration. Once SDKs ship
+    (Phase 5), they reject unknown fields (ADR-0013), so a Flag using a newer field will be Reason
+    Error on an older SDK until the app upgrades.
   - *Cost:* structure is enforced in code, not the database, and the Domain, which can't
     reference the engine, still needs to know which Variations a rollout serves (see below).
 - **The Domain asks the engine through a port it defines** (#118).

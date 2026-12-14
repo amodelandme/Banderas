@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Banderas.Evaluation;
 
@@ -19,11 +20,16 @@ public abstract record Rollout
 {
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
+        // Set so KnownFieldsByType can read the contract's field names from the same metadata.
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
         // Postgres jsonb reorders keys, so "type" may not come first.
         AllowOutOfOrderMetadataProperties = true,
         // A missing field is an error, not a silent 0 or null.
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
+        // A field the type doesn't define is an error, not skipped (ADR-0013): a reader that skipped a newer
+        // field that changes the outcome would serve the wrong Variation without an error.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
     private protected Rollout() { }
@@ -45,8 +51,9 @@ public abstract record Rollout
         ];
 
     /// <summary>
-    /// Parses and validates a rollout document: structure, known <c>type</c>, required fields, ranges,
-    /// non-empty roles, and a percentage from 0 to 100 with at most two decimal places. Never throws.
+    /// Parses and validates a rollout document: structure, known <c>type</c>, required fields, no field the
+    /// type doesn't define (ADR-0013), ranges, non-empty roles, and a percentage from 0 to 100 with at most two
+    /// decimal places. Field names are case-sensitive. Never throws.
     /// </summary>
     /// <param name="json">The rollout document as JSON text.</param>
     public static RolloutParseResult Parse(string? json)
@@ -130,8 +137,31 @@ public abstract record Rollout
         ["roles"] = "'roles' (an array of strings), 'variation' and 'otherwise' (strings)",
     };
 
-    /// <summary>Why a document the parser rejected isn't a rollout, without the parser's .NET type names.</summary>
-    private static string DescribeMalformed(string json, string? path)
+    /// <summary>
+    /// The fields each rollout type defines, <c>type</c> included, keyed by its <c>type</c>: read from the
+    /// serializer's own metadata, so they can't drift from the records. Must stay declared after
+    /// <see cref="SerializerOptions"/>, because static fields are initialized in source order.
+    /// </summary>
+    private static readonly Dictionary<string, HashSet<string>> KnownFieldsByType =
+        SerializerOptions
+            .GetTypeInfo(typeof(Rollout))
+            .PolymorphismOptions!.DerivedTypes.ToDictionary(
+                derived => (string)derived.TypeDiscriminator!,
+                derived => new HashSet<string>(
+                    SerializerOptions
+                        .GetTypeInfo(derived.DerivedType)
+                        .Properties.Select(property => property.Name)
+                        .Append("type"),
+                    StringComparer.Ordinal
+                ),
+                StringComparer.Ordinal
+            );
+
+    /// <summary>
+    /// Why a document the parser rejected isn't a rollout, without the parser's .NET type names: each field
+    /// its type doesn't define, once each in document order, or else the one structural problem.
+    /// </summary>
+    private static string[] DescribeMalformed(string json, string? path)
     {
         const string TypeRequired =
             "The rollout needs a 'type' of 'everyone', 'percentage' or 'roles'.";
@@ -142,24 +172,39 @@ public abstract record Rollout
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return "The rollout must be a JSON object.";
+                return ["The rollout must be a JSON object."];
             }
 
             if (
                 !root.TryGetProperty("type", out JsonElement type)
                 || type.ValueKind != JsonValueKind.String
+                || !KnownFieldsByType.TryGetValue(type.GetString()!, out HashSet<string>? known)
                 || !FieldsByType.TryGetValue(type.GetString()!, out string? fields)
             )
             {
-                return TypeRequired;
+                return [TypeRequired];
+            }
+
+            string typeName = type.GetString()!;
+            string[] unknown =
+            [
+                .. root.EnumerateObject()
+                    .Select(property => property.Name)
+                    .Where(name => !known.Contains(name))
+                    .Distinct(StringComparer.Ordinal)
+                    .Select(name => $"'{name}' isn't a field of a '{typeName}' rollout."),
+            ];
+            if (unknown.Length > 0)
+            {
+                return unknown;
             }
 
             string at = path is null or "$" ? string.Empty : $" Check {path}.";
-            return $"A '{type.GetString()}' rollout needs {fields}, none of them null.{at}";
+            return [$"A '{typeName}' rollout needs {fields}, none of them null.{at}"];
         }
         catch (JsonException)
         {
-            return "The rollout isn't valid JSON.";
+            return ["The rollout isn't valid JSON."];
         }
     }
 
@@ -233,7 +278,8 @@ public sealed record PercentageRollout(
 }
 
 /// <summary>
-/// Serves <paramref name="Variation"/> to users who have any of <paramref name="Roles"/> (case-insensitive),
+/// Serves <paramref name="Variation"/> to users who have any of <paramref name="Roles"/> (ASCII
+/// case-insensitive: see <see cref="Matches"/>),
 /// with Reason Targeting Match, and <paramref name="Otherwise"/> to everyone else, with Reason Default.
 /// </summary>
 /// <param name="Roles">The roles that match. Not empty.</param>
@@ -250,14 +296,44 @@ public sealed record RolesRollout(
     public override IReadOnlyList<VariationReference> VariationReferences =>
         [new("variation", Variation), new("otherwise", Otherwise)];
 
-    /// <summary>Whether any of the user's roles is listed. Case-insensitive, and otherwise exact.</summary>
+    /// <summary>
+    /// Whether any of the user's roles is listed. ASCII case-insensitive, and otherwise exact: <c>A–Z</c>
+    /// equals <c>a–z</c>, and every other character, <c>É</c> and <c>é</c> included, must be the same, so every
+    /// SDK language reproduces the match without its own Unicode case tables.
+    /// </summary>
     public bool Matches(IEnumerable<string> userRoles)
     {
         ArgumentNullException.ThrowIfNull(userRoles);
         return userRoles.Any(role =>
-            role is not null && Roles.Contains(role, StringComparer.OrdinalIgnoreCase)
+            role is not null && Roles.Any(listed => AsciiEqualsIgnoreCase(listed, role))
         );
     }
+
+    /// <summary>
+    /// Ordinal equality that also treats each ASCII letter as equal to its other case. Not
+    /// <see cref="StringComparer.OrdinalIgnoreCase"/>, which folds non-ASCII letters too, nor
+    /// <see cref="System.Text.Ascii.EqualsIgnoreCase(ReadOnlySpan{char}, ReadOnlySpan{char})"/>, which is
+    /// false for any non-ASCII text, even identical text.
+    /// </summary>
+    private static bool AsciiEqualsIgnoreCase(string left, string right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < left.Length; i++)
+        {
+            if (left[i] != right[i] && FoldAscii(left[i]) != FoldAscii(right[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static char FoldAscii(char c) => c is >= 'A' and <= 'Z' ? (char)(c + ('a' - 'A')) : c;
 
     private protected override IEnumerable<string> Validate()
     {
