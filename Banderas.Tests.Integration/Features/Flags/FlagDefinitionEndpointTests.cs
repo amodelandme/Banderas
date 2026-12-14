@@ -71,8 +71,13 @@ public sealed class FlagDefinitionEndpointTests : IntegrationTestBase
             config.GetProperty("isOn").GetBoolean().ShouldBeFalse();
             config.GetProperty("offVariation").GetString().ShouldBe(firstVariation);
             JsonElement rollout = config.GetProperty("rollout");
-            rollout.GetProperty("type").GetString().ShouldBe("everyone");
-            rollout.GetProperty("variation").GetString().ShouldBe(firstVariation);
+            rollout.GetProperty("type").GetString().ShouldBe("rules");
+            rollout.GetProperty("rules").GetArrayLength().ShouldBe(0);
+            rollout
+                .GetProperty("fallthrough")
+                .GetProperty("variation")
+                .GetString()
+                .ShouldBe(firstVariation);
         }
     }
 

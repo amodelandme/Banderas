@@ -77,7 +77,13 @@ public sealed class FlagDefinitionConfigLookupTests
     public void Configure_WhenTheFlagHasNoConfigThere_ThrowsABrokenInvariant()
     {
         Should.Throw<InvalidOperationException>(() =>
-            Create().Configure(Production, true, "off", """{"type":"everyone","variation":"on"}""")
+            Create()
+                .Configure(
+                    Production,
+                    true,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+                )
         );
     }
 }

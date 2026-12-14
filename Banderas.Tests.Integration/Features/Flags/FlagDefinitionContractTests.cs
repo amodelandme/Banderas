@@ -66,16 +66,14 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
     }
 
     [Theory]
-    [InlineData("""{"type":"everyone","variation":"treatment"}""", new[] { "type", "variation" })]
+    [InlineData("""{"type":"rules","rules":[],"fallthrough":{"variation":"treatment"}}""")]
     [InlineData(
-        """{"type":"percentage","percentage":12.34,"variation":"treatment","otherwise":"control"}""",
-        new[] { "type", "percentage", "variation", "otherwise" }
+        """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"treatment","weight":12.34},{"variation":"control","weight":87.66}]}}"""
     )]
     [InlineData(
-        """{"type":"roles","roles":["beta"],"variation":"treatment","otherwise":"control"}""",
-        new[] { "type", "roles", "variation", "otherwise" }
+        """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"treatment"}}],"fallthrough":{"variation":"control"}}"""
     )]
-    public async Task EnvironmentConfigResponse_ShapeAsync(string rollout, string[] rolloutFields)
+    public async Task EnvironmentConfigResponse_ShapeAsync(string rollout)
     {
         await CreateContractFlagAsync();
         const string Route = $"{FlagsRoute}/contract.flag/environments/staging";
@@ -100,16 +98,16 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         config.GetProperty("isOn").ValueKind.ShouldBe(JsonValueKind.True);
         config.GetProperty("offVariation").GetString().ShouldBe("control");
 
-        // The rollout round-trips as a JSON object with exactly its type's fields. Postgres jsonb
-        // reorders keys, so the order isn't part of the contract.
+        // The rollout round-trips as the JSON object sent, with exactly the rules fields. Postgres jsonb
+        // reorders keys, at every level, so the order isn't part of the contract.
         JsonElement stored = config.GetProperty("rollout");
         stored.ValueKind.ShouldBe(JsonValueKind.Object);
-        stored.EnumerateObject().Select(p => p.Name).ShouldBe(rolloutFields, ignoreOrder: true);
+        stored
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(["type", "rules", "fallthrough"], ignoreOrder: true);
         using JsonDocument sent = JsonDocument.Parse(rollout);
-        foreach (JsonProperty field in sent.RootElement.EnumerateObject())
-        {
-            stored.GetProperty(field.Name).GetRawText().ShouldBe(field.Value.GetRawText());
-        }
+        JsonElement.DeepEquals(stored, sent.RootElement).ShouldBeTrue(stored.GetRawText());
     }
 
     // Every rule the configure operation applies answers with this one shape: the menu checks, and since #118
@@ -118,12 +116,12 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
     // `rules` rollout is keyed by its path.
     [Theory]
     [InlineData(
-        """{"isOn":true,"offVariation":"nope","rollout":{"type":"everyone","variation":"control"}}""",
+        """{"isOn":true,"offVariation":"nope","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"control"}}}""",
         "OffVariation"
     )]
     [InlineData(
-        """{"isOn":true,"offVariation":"control","rollout":{"type":"everyone","variation":"nope"}}""",
-        "Rollout"
+        """{"isOn":true,"offVariation":"control","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"nope"}}}""",
+        "Rollout.fallthrough.variation"
     )]
     [InlineData(
         """{"isOn":true,"offVariation":"control","rollout":{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":[]}],"serve":{"variation":"control"}}],"fallthrough":{"variation":"control"}}}""",
@@ -134,7 +132,7 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         "Rollout"
     )]
     [InlineData(
-        """{"isOn":true,"offVariation":"control","rollout":{"type":"everyone","variation":"control","otherwise":"control"}}""",
+        """{"isOn":true,"offVariation":"control","rollout":{"type":"everyone","variation":"control"}}""",
         "Rollout"
     )]
     public async Task EnvironmentConfigRuleError_HasTheValidationProblemShapeAsync(
@@ -175,7 +173,7 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
     {
         await CreateContractFlagAsync();
 
-        // Every new config uses "control" as its Off Variation and in its everyone rollout.
+        // Every new config uses "control" as its Off Variation and in its rollout's Fallthrough.
         HttpResponseMessage response = await Client.PutAsync(
             $"{FlagsRoute}/contract.flag",
             new StringContent(
@@ -203,7 +201,7 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         use.GetProperty("environment").ValueKind.ShouldBe(JsonValueKind.String);
         uses.Select(u => u.GetProperty("field").GetString())
             .Distinct()
-            .ShouldBe(["offVariation", "rollout.variation"], ignoreOrder: true);
+            .ShouldBe(["offVariation", "rollout.fallthrough.variation"], ignoreOrder: true);
         uses.ShouldAllBe(u => u.GetProperty("variation").GetString() == "control");
     }
 
@@ -281,8 +279,9 @@ public sealed class FlagDefinitionContractTests : IntegrationTestBase
         rollout
             .EnumerateObject()
             .Select(p => p.Name)
-            .ShouldBe(["type", "variation"], ignoreOrder: true);
-        rollout.GetProperty("type").GetString().ShouldBe("everyone");
-        rollout.GetProperty("variation").GetString().ShouldBe("control");
+            .ShouldBe(["type", "rules", "fallthrough"], ignoreOrder: true);
+        rollout.GetProperty("type").GetString().ShouldBe("rules");
+        rollout.GetProperty("rules").GetArrayLength().ShouldBe(0);
+        rollout.GetProperty("fallthrough").GetProperty("variation").GetString().ShouldBe("control");
     }
 }

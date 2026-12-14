@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Banderas.Evaluation;
 
 /// <summary>The evaluation engine (ADR-0005). The server uses it now and the SDK will in Phase 5.</summary>
@@ -11,10 +9,9 @@ public static class Evaluator
     /// </summary>
     /// <remarks>
     /// Order of checks: Key not in the Ruleset (FlagNotFound); Off Variation not in the menu, whether the
-    /// Flag is on or off (ParseError); Flag off (Disabled); rollout missing, invalid or serving a Variation not in the menu,
-    /// or a percentage rollout on a Flag without a salt (ParseError); percentage rollout without a user ID (TargetingKeyMissing); then the rollout decides: a <c>rules</c> rollout
-    /// tests its Rules top to bottom, then serves its Fallthrough. A <c>rules</c> rollout checks the salt
-    /// (ParseError) and the user ID (TargetingKeyMissing) only when it reaches a Split.
+    /// Flag is on or off (ParseError); Flag off (Disabled); rollout missing, invalid or serving a Variation not in
+    /// the menu (ParseError); then the rollout decides: its Rules top to bottom, then its Fallthrough. The salt
+    /// (ParseError) and the user ID (TargetingKeyMissing) are checked only when a Split is reached.
     /// On every Error there is no Variation and no value: the caller applies its Default Value.
     /// </remarks>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -66,49 +63,8 @@ public static class Evaluator
             );
         }
 
-        // The salt is part of the Flag's config: without one, Bucketing has nothing to hash.
-        if (parsed.Rollout is PercentageRollout && string.IsNullOrEmpty(flag.Salt))
-        {
-            return EvaluationDetail.Failed(
-                flagKey,
-                EvaluationErrorCode.ParseError,
-                "A percentage rollout needs the Flag's salt, and it has none."
-            );
-        }
-
-        if (parsed.Rollout is PercentageRollout && string.IsNullOrEmpty(context.UserId))
-        {
-            return EvaluationDetail.Failed(
-                flagKey,
-                EvaluationErrorCode.TargetingKeyMissing,
-                "A percentage rollout needs a user ID."
-            );
-        }
-
-        if (parsed.Rollout is RulesRollout rules)
-        {
-            return ServeRules(flagKey, flag, rules, context);
-        }
-
-        (string variationKey, EvaluationReason reason) = parsed.Rollout switch
-        {
-            EveryoneRollout everyone => (everyone.Variation, EvaluationReason.Default),
-            PercentageRollout percentage => Bucketing.IsIncluded(
-                Bucketing.GetBucket(flag.Key, flag.Salt, context.UserId!),
-                percentage.Percentage
-            )
-                ? (percentage.Variation, EvaluationReason.Split)
-                : (percentage.Otherwise, EvaluationReason.Split),
-            RolesRollout roles => roles.Matches(context.Roles)
-                ? (roles.Variation, EvaluationReason.TargetingMatch)
-                : (roles.Otherwise, EvaluationReason.Default),
-            _ => throw new UnreachableException(
-                $"Unknown rollout type {parsed.Rollout.GetType().Name}."
-            ),
-        };
-
-        // Rollout.Parse checked that every Variation the rollout serves is in the menu.
-        return EvaluationDetail.Served(flagKey, FindVariation(flag, variationKey)!, reason);
+        // Rules is the one rollout type (#160).
+        return ServeRules(flagKey, flag, (RulesRollout)parsed.Rollout, context);
     }
 
     /// <summary>

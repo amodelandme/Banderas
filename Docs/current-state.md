@@ -84,7 +84,10 @@ Re-run after changing the engine or its tests, and update this table when the sc
    `ruleIndex`, write-side limits, `rules-format.md` and its golden vectors) is done; #158
    (weighted Splits in a Rule or the Fallthrough, Reason `Split`) is done; #159 (`attributes` on
    evaluate, string / number / boolean Attributes, the full operator set, Attribute-name and
-   value-type checks on configure) is done; the rest
+   value-type checks on configure) is done; #160 (every stored `everyone`, `percentage` and
+   `roles` rollout converted to `rules` by `LegacyRolloutConversion`, wherever migrations run,
+   with a `flag.config.migrated` Audit Entry each; the old types removed: they give 400 and
+   `ParseError`; new configs default to a Fallthrough) is done; the rest
    follow their blocking edges. The targeting guardrail below holds until #162.
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).

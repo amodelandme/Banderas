@@ -162,7 +162,7 @@ public sealed class FlagDefinitionUpdateEndpointTests : IntegrationTestBase
                 "production",
                 """
                 {"isOn":true,"offVariation":"off",
-                 "rollout":{"type":"percentage","percentage":50,"variation":"on","otherwise":"off"}}
+                 "rollout":{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"off","weight":50}]}}}
                 """
             )
         ).EnsureSuccessStatusCode();
@@ -244,14 +244,14 @@ public sealed class FlagDefinitionUpdateEndpointTests : IntegrationTestBase
                 "staging",
                 """
                 {"isOn":false,"offVariation":"off",
-                 "rollout":{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}}
+                 "rollout":{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}}
                 """
             )
         ).EnsureSuccessStatusCode();
         (
             await PutConfigAsync(
                 "production",
-                """{"isOn":false,"offVariation":"on","rollout":{"type":"everyone","variation":"on"}}"""
+                """{"isOn":false,"offVariation":"on","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}"""
             )
         ).EnsureSuccessStatusCode();
 
@@ -273,9 +273,9 @@ public sealed class FlagDefinitionUpdateEndpointTests : IntegrationTestBase
         ];
         uses.ShouldBe(
             [
-                "staging rollout.variation on",
+                "staging rollout.rules[0].serve.variation on",
                 "production offVariation on",
-                "production rollout.variation on",
+                "production rollout.fallthrough.variation on",
             ],
             ignoreOrder: true
         );
@@ -289,7 +289,7 @@ public sealed class FlagDefinitionUpdateEndpointTests : IntegrationTestBase
         (
             await PutConfigAsync(
                 "production",
-                """{"isOn":true,"offVariation":"off","rollout":{"type":"everyone","variation":"on"}}"""
+                """{"isOn":true,"offVariation":"off","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}"""
             )
         ).EnsureSuccessStatusCode();
 

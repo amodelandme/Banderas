@@ -14,7 +14,7 @@ internal static class TestRulesets
 
     public static RulesetFlag Flag(
         string key,
-        string? rollout = """{"type":"everyone","variation":"on"}""",
+        string? rollout = """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""",
         bool isOn = true,
         string offVariation = "off",
         IReadOnlyList<RulesetVariation>? variations = null,

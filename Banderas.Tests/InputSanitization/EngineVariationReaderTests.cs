@@ -18,17 +18,18 @@ public sealed class EngineVariationReaderTests
     public void ServedBy_NamesEachFieldAsTheConfigApiDoes()
     {
         IReadOnlyList<VariationReference> served = EngineVariationReader.Instance.ServedBy(
-            """{"type":"roles","roles":["beta"],"variation":"on","otherwise":"off"}"""
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
         );
 
         served.ShouldBe([
-            new VariationReference("rollout.variation", "on"),
-            new VariationReference("rollout.otherwise", "off"),
+            new VariationReference("rollout.rules[0].serve.variation", "on"),
+            new VariationReference("rollout.fallthrough.variation", "off"),
         ]);
     }
 
     [Theory]
     [InlineData("""{"type":"gradual","variation":"on"}""")]
+    [InlineData("""{"type":"everyone","variation":"on"}""")] // removed by #160
     [InlineData("not json")]
     public void ServedBy_WhenTheStoredRolloutDoesNotParse_ThrowsABrokenInvariant(string rollout)
     {

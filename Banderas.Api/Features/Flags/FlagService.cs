@@ -30,7 +30,7 @@ public sealed class FlagService
 
     /// <summary>
     /// Creates a Flag and gives it a config in every Environment of the Project: off, with the first
-    /// Variation as the Off Variation and an <c>everyone</c> rollout serving it.
+    /// Variation as the Off Variation and a rollout whose Fallthrough serves it, with no Rules.
     /// </summary>
     /// <exception cref="ProjectNotFoundException">No Project has this key.</exception>
     /// <exception cref="DuplicateFlagKeyException">

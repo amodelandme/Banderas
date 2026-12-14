@@ -29,8 +29,9 @@ public sealed class EnvironmentConfig
     public uint Version { get; private set; }
 
     /// <summary>
-    /// A config that starts off, with <paramref name="firstVariation"/> as its Off Variation and an
-    /// <c>everyone</c> rollout serving it, so creating it changes nothing any user sees.
+    /// A config that starts off, with <paramref name="firstVariation"/> as its Off Variation and a
+    /// <c>rules</c> rollout with no Rules whose Fallthrough serves it, so creating it changes nothing any user
+    /// sees.
     /// </summary>
     internal EnvironmentConfig(Guid flagDefinitionId, Guid environmentId, string firstVariation)
     {
@@ -38,7 +39,7 @@ public sealed class EnvironmentConfig
         EnvironmentId = environmentId;
         IsOn = false;
         OffVariation = firstVariation;
-        Rollout = EveryoneRollout(firstVariation);
+        Rollout = FallthroughOnly(firstVariation);
     }
 
     /// <summary>Replaces the whole config. <see cref="FlagDefinition.Configure"/> checks it against the menu first.</summary>
@@ -55,14 +56,22 @@ public sealed class EnvironmentConfig
         Rollout = string.Empty;
     }
 
-    private static string EveryoneRollout(string variation)
+    /// <summary>
+    /// <c>{"type":"rules","rules":[],"fallthrough":{"variation":…}}</c>: the engine's canonical form, written
+    /// here because the Domain references no engine.
+    /// </summary>
+    private static string FallthroughOnly(string variation)
     {
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream))
         {
             writer.WriteStartObject();
-            writer.WriteString("type", "everyone");
+            writer.WriteString("type", "rules");
+            writer.WriteStartArray("rules");
+            writer.WriteEndArray();
+            writer.WriteStartObject("fallthrough");
             writer.WriteString("variation", variation);
+            writer.WriteEndObject();
             writer.WriteEndObject();
         }
 

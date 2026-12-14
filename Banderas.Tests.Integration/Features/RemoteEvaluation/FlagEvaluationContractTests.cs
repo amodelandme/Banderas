@@ -36,8 +36,9 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
     [Fact]
     public async Task EvaluationDetail_Served_ShapeAsync()
     {
+        // The Fallthrough decides, so ruleIndex is present and null: EvaluationDetail_RuleMatch covers a number.
         await CreateContractFlagAsync(
-            """{"type":"roles","roles":["beta"],"variation":"treatment","otherwise":"control"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"treatment"}}"""
         );
 
         using JsonDocument body = await EvaluateAsync("""{"userId":"u-1","roles":["beta"]}""");
@@ -48,7 +49,7 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
         detail.GetProperty("variationKey").GetString().ShouldBe("treatment");
         detail.GetProperty("value").ValueKind.ShouldBe(JsonValueKind.String);
         detail.GetProperty("value").GetString().ShouldBe("green");
-        detail.GetProperty("reason").GetString().ShouldBe("TargetingMatch");
+        detail.GetProperty("reason").GetString().ShouldBe("Default");
         detail.GetProperty("errorCode").ValueKind.ShouldBe(JsonValueKind.Null);
         detail.GetProperty("errorMessage").ValueKind.ShouldBe(JsonValueKind.Null);
         detail.GetProperty("ruleIndex").ValueKind.ShouldBe(JsonValueKind.Null);
@@ -74,7 +75,7 @@ public sealed class FlagEvaluationContractTests : IntegrationTestBase
     public async Task EvaluationDetail_Error_ShapeAsync()
     {
         await CreateContractFlagAsync(
-            """{"type":"percentage","percentage":50,"variation":"treatment","otherwise":"control"}"""
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"treatment","weight":50},{"variation":"control","weight":50}]}}"""
         );
 
         using JsonDocument body = await EvaluateAsync("{}");

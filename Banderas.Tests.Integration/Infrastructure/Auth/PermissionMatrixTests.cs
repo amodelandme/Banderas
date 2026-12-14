@@ -34,7 +34,12 @@ public sealed class PermissionMatrixTests : IntegrationTestBase
     {
         isOn = true,
         offVariation = "off",
-        rollout = new { type = "everyone", variation = "on" },
+        rollout = new
+        {
+            type = "rules",
+            rules = Array.Empty<object>(),
+            fallthrough = new { variation = "on" },
+        },
     };
 
     /// <summary>

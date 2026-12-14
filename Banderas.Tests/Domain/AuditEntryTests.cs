@@ -19,6 +19,7 @@ public sealed class AuditEntryTests
             "flag.updated",
             "flag.archived",
             "flag.config.updated",
+            "flag.config.migrated",
             "sdk_key.created",
             "sdk_key.revoked",
         ];
@@ -31,6 +32,7 @@ public sealed class AuditEntryTests
             .ShouldBe([
                 "environment.created",
                 "flag.archived",
+                "flag.config.migrated",
                 "flag.config.updated",
                 "flag.created",
                 "flag.updated",

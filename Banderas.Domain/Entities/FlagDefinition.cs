@@ -105,7 +105,7 @@ public sealed class FlagDefinition
 
     /// <summary>
     /// Adds this Flag's config in a new <paramref name="environment"/>: off, with the first Variation as
-    /// the Off Variation and an <c>everyone</c> rollout serving it.
+    /// the Off Variation and a <c>rules</c> rollout whose Fallthrough serves it.
     /// </summary>
     /// <exception cref="FlagDomainException">
     /// The Flag is archived, the Environment belongs to another Project, or the Flag already has a config there.

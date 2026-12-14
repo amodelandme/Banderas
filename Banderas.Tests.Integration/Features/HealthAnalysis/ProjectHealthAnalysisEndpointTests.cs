@@ -76,7 +76,7 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
             await client.PutAsync(
                 $"{FlagsRoute}/dark-mode/environments/staging",
                 new StringContent(
-                    """{"isOn":true,"offVariation":"off","rollout":{"type":"percentage","percentage":25,"variation":"on","otherwise":"off"}}""",
+                    """{"isOn":true,"offVariation":"off","rollout":{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":25},{"variation":"off","weight":75}]}}}""",
                     Encoding.UTF8,
                     "application/json"
                 )
@@ -93,8 +93,13 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
         staging.IsOn.ShouldBeTrue();
         staging.OffVariation.ShouldBe("off");
         using JsonDocument rollout = JsonDocument.Parse(staging.Rollout);
-        rollout.RootElement.GetProperty("type").GetString().ShouldBe("percentage");
-        rollout.RootElement.GetProperty("percentage").GetDecimal().ShouldBe(25m);
+        rollout.RootElement.GetProperty("type").GetString().ShouldBe("rules");
+        rollout
+            .RootElement.GetProperty("fallthrough")
+            .GetProperty("split")[0]
+            .GetProperty("weight")
+            .GetDecimal()
+            .ShouldBe(25m);
     }
 
     [Fact]

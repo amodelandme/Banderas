@@ -53,11 +53,18 @@ public sealed class FlagDefinitionChangedVariationsTests
     public void ChangingAValueAnOnConfigServes_ListsItsUses()
     {
         FlagDefinition flag = Create();
-        flag.Configure(Production, true, "low", """{"type":"everyone","variation":"high"}""");
+        flag.Configure(
+            Production,
+            true,
+            "low",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"high"}}"""
+        );
 
         IReadOnlyList<VariationUsage> changed = ChangedIn(flag, With("high", "0"), Production);
 
-        changed.ShouldBe([new VariationUsage("production", "rollout.variation", "high")]);
+        changed.ShouldBe([
+            new VariationUsage("production", "rollout.fallthrough.variation", "high"),
+        ]);
     }
 
     [Fact]
@@ -65,7 +72,12 @@ public sealed class FlagDefinitionChangedVariationsTests
     {
         // An off config still serves its Off Variation, so its value is as live as an on config's.
         FlagDefinition flag = Create();
-        flag.Configure(Production, false, "none", """{"type":"everyone","variation":"high"}""");
+        flag.Configure(
+            Production,
+            false,
+            "none",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"high"}}"""
+        );
 
         IReadOnlyList<VariationUsage> changed = ChangedIn(flag, With("none", "5"), Production);
 
@@ -75,13 +87,13 @@ public sealed class FlagDefinitionChangedVariationsTests
     [Fact]
     public void OnlyTheEnvironmentsGiven_Count()
     {
-        // New configs use "low" (the first Variation) as Off Variation and in their everyone rollout.
+        // New configs use "low" (the first Variation) as Off Variation and in their rollout's Fallthrough.
         FlagDefinition flag = Create();
 
         ChangedIn(flag, With("low", "11"), Production)
             .ShouldBe([
                 new VariationUsage("production", "offVariation", "low"),
-                new VariationUsage("production", "rollout.variation", "low"),
+                new VariationUsage("production", "rollout.fallthrough.variation", "low"),
             ]);
         ChangedIn(flag, With("low", "11")).ShouldBeEmpty();
     }
@@ -100,7 +112,12 @@ public sealed class FlagDefinitionChangedVariationsTests
     public void ChangingAVariationNoGivenConfigUses_ListsNothing()
     {
         FlagDefinition flag = Create();
-        flag.Configure(Staging, true, "low", """{"type":"everyone","variation":"high"}""");
+        flag.Configure(
+            Staging,
+            true,
+            "low",
+            """{"type":"rules","rules":[],"fallthrough":{"variation":"high"}}"""
+        );
 
         ChangedIn(flag, With("high", "1000"), Production).ShouldBeEmpty();
     }
@@ -134,7 +151,7 @@ public sealed class FlagDefinitionChangedVariationsTests
         ChangedIn(flag, [new("cfg", VariationKind.Json, """{ "a": 1 }""")], Production)
             .ShouldBe([
                 new VariationUsage("production", "offVariation", "cfg"),
-                new VariationUsage("production", "rollout.variation", "cfg"),
+                new VariationUsage("production", "rollout.fallthrough.variation", "cfg"),
             ]);
     }
 

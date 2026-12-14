@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Banderas.Domain.Entities;
 using Banderas.Domain.Enums;
 using Banderas.Domain.Exceptions;
@@ -71,10 +70,9 @@ public sealed class FlagDefinitionTests
         {
             config.IsOn.ShouldBeFalse();
             config.OffVariation.ShouldBe("control");
-            using JsonDocument rollout = JsonDocument.Parse(config.Rollout);
-            rollout.RootElement.GetProperty("type").GetString().ShouldBe("everyone");
-            rollout.RootElement.GetProperty("variation").GetString().ShouldBe("control");
-            rollout.RootElement.EnumerateObject().Count().ShouldBe(2);
+            config.Rollout.ShouldBe(
+                """{"type":"rules","rules":[],"fallthrough":{"variation":"control"}}"""
+            );
         }
     }
 
@@ -368,7 +366,8 @@ public sealed class FlagDefinitionTests
 
     // ---------------------------------------------------------------- Configure (#89)
 
-    private const string RolloutServingOn = """{"type":"everyone","variation":"on"}""";
+    private const string RolloutServingOn =
+        """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}""";
 
     [Fact]
     public void Configure_ReplacesOnOffOffVariationAndRollout()
@@ -398,7 +397,9 @@ public sealed class FlagDefinitionTests
         {
             other.IsOn.ShouldBeFalse();
             other.OffVariation.ShouldBe("off");
-            other.Rollout.ShouldBe("""{"type":"everyone","variation":"off"}""");
+            other.Rollout.ShouldBe(
+                """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+            );
         }
     }
 

@@ -55,8 +55,8 @@ public sealed class DatabaseSeederAuditTests : IntegrationTestBase
         using JsonDocument expected = JsonDocument.Parse(
             """
             {"rollout": {
-              "before": {"type": "everyone", "variation": "off"},
-              "after": {"type": "everyone", "variation": "on"}
+              "before": {"type": "rules", "rules": [], "fallthrough": {"variation": "off"}},
+              "after": {"type": "rules", "rules": [], "fallthrough": {"variation": "on"}}
             }}
             """
         );

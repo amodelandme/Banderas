@@ -35,7 +35,10 @@ public sealed class AiFlagAnalyzer : IAiFlagAnalyzer
         description, tags, an ordered list of variations, timestamps) and its config in
         every environment of the project: whether it is on, the off variation served while
         it is off, and a rollout document that picks a variation while it is on. A rollout
-        has a "type" of "everyone", "percentage" or "roles".
+        has a "type" of "rules": an ordered list of "rules", each with "conditions" on user
+        attributes that must all hold and a "serve", then a "fallthrough" served to users
+        who meet no rule. A serve is one "variation" or a "split" of variations by
+        percentage "weight".
 
         Return a structured JSON health assessment. You must respond with valid JSON only —
         no markdown fences, no explanations, no preamble.

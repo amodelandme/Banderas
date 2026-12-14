@@ -129,7 +129,7 @@ model {
       }
 
       persistence = component 'Infrastructure/Persistence' {
-        description 'BanderasDbContext, ProjectRepository, FlagDefinitionRepository, AuditRepository and SdkKeyRepository (concrete; reads skip Archived Flags; GetRequired… find-or-throw; InProjectLockAsync = FOR NO KEY UPDATE on the Project row), migrations, DefaultProjectSeeding (UseSeeding) and DatabaseSeeder (Development demo Flags).'
+        description 'BanderasDbContext, ProjectRepository, FlagDefinitionRepository, AuditRepository and SdkKeyRepository (concrete; reads skip Archived Flags; GetRequired… find-or-throw; InProjectLockAsync = FOR NO KEY UPDATE on the Project row), migrations, the data steps run wherever migrations run (MigrationDataSteps via UseSeeding: DefaultProjectSeeding, then LegacyRolloutConversion, #160) and DatabaseSeeder (Development demo Flags).'
         technology 'EF Core 10 + Npgsql'
       }
     }
@@ -176,12 +176,12 @@ model {
       technology 'C# — net10.0, no NuGet dependencies'
 
       evaluator = component 'Evaluator' {
-        description 'Evaluate(Ruleset, flagKey, EvaluationContext) → EvaluationDetail (Variation, value, Reason, error code). Checks on/off itself. Never throws for bad data: unknown Key → FlagNotFound, bad config → ParseError, no user ID on a percentage rollout → TargetingKeyMissing. Uses inputs exactly as given.'
+        description 'Evaluate(Ruleset, flagKey, EvaluationContext) → EvaluationDetail (Variation, value, Reason, error code). Checks on/off itself. Never throws for bad data: unknown Key → FlagNotFound, bad config → ParseError, no user ID when a Split is reached → TargetingKeyMissing. Uses inputs exactly as given.'
         technology 'Static C#'
       }
 
       rollout = component 'Rollout' {
-        description 'Typed rollout records parsed from the JSON document by System.Text.Json polymorphism: EveryoneRollout, PercentageRollout, RolesRollout. Parse(json, menuKeys) reports every error; ToJson() is the stored canonical form.'
+        description 'Typed rollout records parsed from the JSON document by System.Text.Json polymorphism: RulesRollout (Rules, Conditions, serves, Splits), the one type since #160. Parse(json, menuKeys) reports every error at its path; ToJson() is the stored canonical form.'
         technology 'C# records'
       }
 
@@ -312,7 +312,7 @@ model {
     engine.evaluator -> engine.rollout 'Parses the config rollout' {
       technology 'In-process method call'
     }
-    engine.evaluator -> engine.bucketing 'GetBucket(flagKey, salt, userId) for percentage rollouts' {
+    engine.evaluator -> engine.bucketing 'GetBucket(flagKey, salt, userId) when a Split is reached' {
       technology 'In-process method call'
     }
 

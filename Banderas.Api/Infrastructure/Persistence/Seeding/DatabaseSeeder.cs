@@ -5,11 +5,14 @@ using Banderas.Domain.Enums;
 using Banderas.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using AttributeValue = Banderas.Evaluation.AttributeValue;
+using Condition = Banderas.Evaluation.Condition;
 using Environment = Banderas.Domain.Entities.Environment;
-using EveryoneRollout = Banderas.Evaluation.EveryoneRollout;
-using PercentageRollout = Banderas.Evaluation.PercentageRollout;
-using RolesRollout = Banderas.Evaluation.RolesRollout;
 using Rollout = Banderas.Evaluation.Rollout;
+using Rule = Banderas.Evaluation.Rule;
+using RulesRollout = Banderas.Evaluation.RulesRollout;
+using Serve = Banderas.Evaluation.Serve;
+using SplitEntry = Banderas.Evaluation.SplitEntry;
 
 namespace Banderas.Api.Infrastructure.Persistence.Seeding;
 
@@ -58,8 +61,8 @@ public sealed class DatabaseSeeder(
             ["squad-ui", "theme"],
             DefaultBooleanMenu(),
             [
-                new("development", true, "off", new EveryoneRollout("on")),
-                new("staging", true, "off", new EveryoneRollout("on")),
+                new("development", true, "off", ServeToEveryone("on")),
+                new("staging", true, "off", ServeToEveryone("on")),
             ]
         ),
         new(
@@ -69,8 +72,8 @@ public sealed class DatabaseSeeder(
             ["squad-analytics", "release-q2"],
             ThreeVariationDemoMenu(),
             [
-                new("development", true, "low", new PercentageRollout(30m, "high", "low")),
-                new("staging", true, "low", new PercentageRollout(50m, "high", "low")),
+                new("development", true, "low", SplitEveryone("high", 30m, "low")),
+                new("staging", true, "low", SplitEveryone("high", 50m, "low")),
             ]
         ),
         new(
@@ -79,7 +82,7 @@ public sealed class DatabaseSeeder(
             "Opt-in surface for admins and beta testers to preview unreleased features.",
             ["beta-program", "internal"],
             DefaultBooleanMenu(),
-            [new("development", true, "off", new RolesRollout(["Admin", "Beta"], "on", "off"))]
+            [new("development", true, "off", ServeToRoles(["Admin", "Beta"], "on", "off"))]
         ),
         new(
             "maintenance-mode",
@@ -88,9 +91,52 @@ public sealed class DatabaseSeeder(
             ["ops", "killswitch"],
             DefaultBooleanMenu(),
             // Off, but ready: turning it on serves "on" to everyone.
-            [new("development", false, "off", new EveryoneRollout("on"))]
+            [new("development", false, "off", ServeToEveryone("on"))]
         ),
     ];
+
+    /// <summary>No Rules: the Fallthrough serves <paramref name="variation"/> to everyone.</summary>
+    private static RulesRollout ServeToEveryone(string variation) =>
+        new([], new Serve(Variation: variation));
+
+    /// <summary>No Rules: the Fallthrough splits everyone, <paramref name="percentage"/>% to <paramref name="variation"/>.</summary>
+    private static RulesRollout SplitEveryone(
+        string variation,
+        decimal percentage,
+        string otherwise
+    ) =>
+        new(
+            [],
+            new Serve(
+                Split:
+                [
+                    new SplitEntry(variation, percentage),
+                    new SplitEntry(otherwise, 100m - percentage),
+                ]
+            )
+        );
+
+    /// <summary>One Rule, <c>roles in</c> <paramref name="roles"/>, serving <paramref name="variation"/>; the Fallthrough serves <paramref name="otherwise"/>.</summary>
+    private static RulesRollout ServeToRoles(
+        IReadOnlyList<string> roles,
+        string variation,
+        string otherwise
+    ) =>
+        new(
+            [
+                new Rule(
+                    [
+                        new Condition(
+                            Condition.RolesAttribute,
+                            Condition.InOperator,
+                            [.. roles.Select(AttributeValue.FromString)]
+                        ),
+                    ],
+                    new Serve(Variation: variation)
+                ),
+            ],
+            new Serve(Variation: otherwise)
+        );
 
     /// <summary>
     /// Inserts each demo Flag whose Key is free. With <paramref name="reset"/>, first deletes the seeded,

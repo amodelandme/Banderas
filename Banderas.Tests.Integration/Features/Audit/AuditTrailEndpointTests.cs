@@ -182,10 +182,16 @@ public sealed class AuditTrailEndpointTests : IntegrationTestBase
                     offVariation = "off",
                     rollout = new
                     {
-                        type = "percentage",
-                        percentage = 25,
-                        variation = "on",
-                        otherwise = "off",
+                        type = "rules",
+                        rules = Array.Empty<object>(),
+                        fallthrough = new
+                        {
+                            split = new object[]
+                            {
+                                new { variation = "on", weight = 25 },
+                                new { variation = "off", weight = 75 },
+                            },
+                        },
                     },
                 },
                 JsonOptions
@@ -204,8 +210,9 @@ public sealed class AuditTrailEndpointTests : IntegrationTestBase
             {
               "isOn": {"before": false, "after": true},
               "rollout": {
-                "before": {"type": "everyone", "variation": "off"},
-                "after": {"type": "percentage", "percentage": 25, "variation": "on", "otherwise": "off"}
+                "before": {"type": "rules", "rules": [], "fallthrough": {"variation": "off"}},
+                "after": {"type": "rules", "rules": [], "fallthrough": {"split": [
+                  {"variation": "on", "weight": 25}, {"variation": "off", "weight": 75}]}}
               }
             }
             """
@@ -265,7 +272,7 @@ public sealed class AuditTrailEndpointTests : IntegrationTestBase
                 "invalid config",
                 "PUT",
                 $"{FlagsRoute}/checkout.header/environments/staging",
-                """{"isOn":true,"offVariation":"missing","rollout":{"type":"everyone","variation":"on"}}""",
+                """{"isOn":true,"offVariation":"missing","rollout":{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}}""",
                 400
             },
             { "archive an archived Flag", "DELETE", $"{FlagsRoute}/checkout.archived", null, 409 },

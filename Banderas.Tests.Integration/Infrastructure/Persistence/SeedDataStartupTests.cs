@@ -52,36 +52,72 @@ public sealed class SeedDataStartupTests
                 ["development"] = new(
                     true,
                     "off",
-                    """{"type":"roles","roles":["Admin","Beta"],"variation":"on","otherwise":"off"}"""
+                    """{"type":"rules","rules":[{"conditions":[{"attribute":"roles","operator":"in","values":["Admin","Beta"]}],"serve":{"variation":"on"}}],"fallthrough":{"variation":"off"}}"""
                 ),
-                ["staging"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
-                ["production"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+                ["staging"] = new(
+                    false,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+                ),
+                ["production"] = new(
+                    false,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+                ),
             },
             ["dark-mode"] = new()
             {
-                ["development"] = new(true, "off", """{"type":"everyone","variation":"on"}"""),
-                ["staging"] = new(true, "off", """{"type":"everyone","variation":"on"}"""),
-                ["production"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+                ["development"] = new(
+                    true,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+                ),
+                ["staging"] = new(
+                    true,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+                ),
+                ["production"] = new(
+                    false,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+                ),
             },
             ["maintenance-mode"] = new()
             {
-                ["development"] = new(false, "off", """{"type":"everyone","variation":"on"}"""),
-                ["staging"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
-                ["production"] = new(false, "off", """{"type":"everyone","variation":"off"}"""),
+                ["development"] = new(
+                    false,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"on"}}"""
+                ),
+                ["staging"] = new(
+                    false,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+                ),
+                ["production"] = new(
+                    false,
+                    "off",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"off"}}"""
+                ),
             },
             ["new-dashboard"] = new()
             {
                 ["development"] = new(
                     true,
                     "low",
-                    """{"type":"percentage","percentage":30,"variation":"high","otherwise":"low"}"""
+                    """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"high","weight":30},{"variation":"low","weight":70}]}}"""
                 ),
                 ["staging"] = new(
                     true,
                     "low",
-                    """{"type":"percentage","percentage":50,"variation":"high","otherwise":"low"}"""
+                    """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"high","weight":50},{"variation":"low","weight":50}]}}"""
                 ),
-                ["production"] = new(false, "low", """{"type":"everyone","variation":"low"}"""),
+                ["production"] = new(
+                    false,
+                    "low",
+                    """{"type":"rules","rules":[],"fallthrough":{"variation":"low"}}"""
+                ),
             },
         };
 
@@ -261,7 +297,12 @@ public sealed class SeedDataStartupTests
                     {
                         isOn = false,
                         offVariation = "off",
-                        rollout = new { type = "everyone", variation = "off" },
+                        rollout = new
+                        {
+                            type = "rules",
+                            rules = Array.Empty<object>(),
+                            fallthrough = new { variation = "off" },
+                        },
                     }
                 )
             ).EnsureSuccessStatusCode();

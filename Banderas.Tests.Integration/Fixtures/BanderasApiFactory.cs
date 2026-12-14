@@ -1,6 +1,7 @@
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Api.Infrastructure.Http;
 using Banderas.Api.Infrastructure.Persistence;
+using Banderas.Api.Infrastructure.Persistence.DataMigrations;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Banderas.Tests.Helpers;
 using Microsoft.AspNetCore.Hosting;
@@ -92,7 +93,7 @@ public sealed class BanderasApiFactory : WebApplicationFactory<Program>, IAsyncL
             services.RemoveAll<BanderasDbContext>();
 
             services.AddDbContext<BanderasDbContext>(options =>
-                options.UseNpgsql(_postgres.GetConnectionString()).UseDefaultProjectSeeding()
+                options.UseNpgsql(_postgres.GetConnectionString()).UseMigrationDataSteps()
             );
 
             // Semantic Kernel and Azure OpenAI are not registered in Testing.

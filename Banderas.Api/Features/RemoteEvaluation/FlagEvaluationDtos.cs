@@ -11,11 +11,11 @@ namespace Banderas.Api.Features.RemoteEvaluation;
 /// its own.
 /// </summary>
 /// <param name="UserId">
-/// The user ID (the OpenFeature targeting key), at most 256 characters. Optional, but a percentage
-/// rollout without one gives Reason Error with error code <c>TargetingKeyMissing</c>.
+/// The user ID (the OpenFeature targeting key), at most 256 characters. Optional, but reaching a Split
+/// without one gives Reason Error with error code <c>TargetingKeyMissing</c>.
 /// </param>
 /// <param name="Roles">
-/// Optional. The user's roles, at most 50, each 1–100 characters. A <c>roles</c> rollout or Condition matches
+/// Optional. The user's roles, at most 50, each 1–100 characters. A <c>roles</c> Condition matches
 /// them ASCII case-insensitively: <c>Admin</c> matches <c>admin</c>, but <c>É</c> doesn't match <c>é</c>.
 /// </param>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

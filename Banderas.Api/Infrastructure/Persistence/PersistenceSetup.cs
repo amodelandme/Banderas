@@ -1,4 +1,5 @@
 using Banderas.Api.Infrastructure.Http;
+using Banderas.Api.Infrastructure.Persistence.DataMigrations;
 using Banderas.Api.Infrastructure.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +19,7 @@ public static class PersistenceSetup
         services.AddDbContext<BanderasDbContext>(options =>
             options
                 .UseNpgsql(configuration.GetConnectionString("DefaultConnection"))
-                .UseDefaultProjectSeeding()
+                .UseMigrationDataSteps()
         );
 
         services.AddScoped<ProjectRepository>();

@@ -26,7 +26,7 @@ public sealed class FlagServiceProductionRuleTests : IntegrationTestBase
 
     /// <summary>
     /// The menu the Flag is created with. New configs use <c>low</c>, the first Variation, as their Off
-    /// Variation and in their everyone rollout, in every Environment, production included.
+    /// Variation and in their rollout's Fallthrough, in every Environment, production included.
     /// </summary>
     private static readonly VariationRequest[] Limits =
     [
@@ -161,7 +161,12 @@ public sealed class FlagServiceProductionRuleTests : IntegrationTestBase
                 {
                     isOn,
                     offVariation = "low",
-                    rollout = new { type = "everyone", variation = serves },
+                    rollout = new
+                    {
+                        type = "rules",
+                        rules = Array.Empty<object>(),
+                        fallthrough = new { variation = serves },
+                    },
                 },
                 JsonOptions
             )
