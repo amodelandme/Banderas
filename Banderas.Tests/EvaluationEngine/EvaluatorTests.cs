@@ -387,6 +387,24 @@ public sealed class EvaluatorTests
         );
     }
 
+    [Theory]
+    [InlineData("", "user-123", "A Split needs the Flag's salt, and it has none.")]
+    [InlineData(TestRulesets.Salt, null, "A Split needs a user ID.")]
+    public void Evaluate_WhenASplitIsReachedWithoutItsInputs_SaysWhichIsMissing(
+        string salt,
+        string? userId,
+        string message
+    )
+    {
+        const string SplitRollout =
+            """{"type":"rules","rules":[],"fallthrough":{"split":[{"variation":"on","weight":50},{"variation":"off","weight":50}]}}""";
+        Ruleset ruleset = TestRulesets.With(
+            TestRulesets.Flag("checkout", rollout: SplitRollout, salt: salt)
+        );
+
+        Evaluator.Evaluate(ruleset, "checkout", new(userId)).ErrorMessage.ShouldBe(message);
+    }
+
     private static void ShouldBeError(EvaluationDetail detail, EvaluationErrorCode code)
     {
         detail.Reason.ShouldBe(EvaluationReason.Error);

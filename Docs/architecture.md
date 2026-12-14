@@ -118,14 +118,18 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   6. Rollout decides:  everyone → Default
                        percentage → Split (both sides)
                        roles → Targeting Match / Default
-  ⇒ EvaluationDetail { flagKey, variationKey?, value?, reason, errorCode?, errorMessage? }
+                       rules → first Rule met, else Fallthrough; what it serves:
+                         one Variation → Targeting Match (Rule) / Default (Fallthrough)
+                         a Split       → no salt: ParseError; no userId: TargetingKeyMissing;
+                                         else first entry with Bucket < runningTotal × 100 → Split
+  ⇒ EvaluationDetail { flagKey, variationKey?, value?, reason, errorCode?, errorMessage?, ruleIndex? }
 ```
 
 - **Never throws for bad data.** Every input, including a missing Key or a broken config,
   gives an Evaluation Detail. On Reason Error there is no Variation and no value: the caller
   serves its own **Default Value**. Reasons and error codes match OpenFeature (ADR-0004).
 - **Rollouts are data.** Each config's rollout is one self-describing JSON document with a
-  `type` discriminator (`everyone`, `percentage`, `roles`), read into typed records by
+  `type` discriminator (`rules`, and the older `everyone`, `percentage`, `roles`), read into typed records by
   System.Text.Json polymorphism. `Rollout.Parse` reports every error, and `Rollout.ToJson()`
   is the canonical stored form. New behaviour arrives as new rule data in the Ruleset, never
   as server-only plug-ins, so the SDK can evaluate everything the server can.
@@ -143,6 +147,12 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   Environment and a rename moves nobody. The golden vectors and the formula for SDK authors
   are in `Banderas.Tests/EvaluationEngine/` (`bucketing-golden-vectors.json`,
   `bucketing-formula.md`).
+- **Splits reuse the frozen formula** (#158). A weighted Split walks its entries keeping a
+  running total of weights and serves the first where `bucket < runningTotal × 100`, through
+  the unchanged `Bucketing.IsIncluded`. A two-way Split `[{v, p}, {o, 100 − p}]` is exactly the
+  old `percentage {p, v, o}`, so Splits needed no new bucketing ADR. Trade-off: every Split on a
+  Flag shares the user's Bucket, so two Splits on one Flag aren't independent experiments, and
+  reordering entries moves users (both documented in `rules-format.md`).
 - **Mutation-tested.** Stryker.NET runs on demand; the baseline is in `Docs/current-state.md`.
 
 ---

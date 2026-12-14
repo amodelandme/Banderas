@@ -58,14 +58,19 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
         using JsonDocument document = await OpenApiDocumentAsync();
         JsonElement schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
 
-        (string Schema, string[] Fields)[] expected =
+        (string Schema, string[] Fields, string[] Required)[] expected =
         [
-            ("RulesRollout", ["type", "rules", "fallthrough"]),
-            ("RolloutRule", ["conditions", "serve"]),
-            ("RolloutCondition", ["attribute", "operator", "values"]),
-            ("RolloutServe", ["variation"]),
+            ("RulesRollout", ["type", "rules", "fallthrough"], ["type", "rules", "fallthrough"]),
+            ("RolloutRule", ["conditions", "serve"], ["conditions", "serve"]),
+            (
+                "RolloutCondition",
+                ["attribute", "operator", "values"],
+                ["attribute", "operator", "values"]
+            ),
+            ("RolloutServe", ["variation", "split"], []),
+            ("RolloutSplitEntry", ["variation", "weight"], ["variation", "weight"]),
         ];
-        foreach ((string name, string[] fields) in expected)
+        foreach ((string name, string[] fields, string[] required) in expected)
         {
             JsonElement schema = schemas.GetProperty(name);
             schema
@@ -73,13 +78,35 @@ public sealed class RolloutOpenApiSchemaTests : IntegrationTestBase
                 .EnumerateObject()
                 .Select(p => p.Name)
                 .ShouldBe(fields, name);
-            schema
-                .GetProperty("required")
-                .EnumerateArray()
-                .Select(r => r.GetString())
-                .ShouldBe(fields, ignoreOrder: true, customMessage: name);
+            (
+                schema.TryGetProperty("required", out JsonElement listed)
+                    ? listed.EnumerateArray().Select(r => r.GetString()!).ToArray()
+                    : []
+            ).ShouldBe(required, ignoreOrder: true, customMessage: name);
             schema.GetProperty("additionalProperties").GetBoolean().ShouldBeFalse(name);
         }
+
+        // A serve is exactly one of the two shapes.
+        schemas
+            .GetProperty("RolloutServe")
+            .GetProperty("oneOf")
+            .EnumerateArray()
+            .Select(shape => shape.GetProperty("required").EnumerateArray().Single().GetString())
+            .ShouldBe(["variation", "split"]);
+        JsonElement split = schemas
+            .GetProperty("RolloutServe")
+            .GetProperty("properties")
+            .GetProperty("split");
+        split.GetProperty("minItems").GetInt32().ShouldBe(2);
+        JsonElement weight = schemas
+            .GetProperty("RolloutSplitEntry")
+            .GetProperty("properties")
+            .GetProperty("weight");
+        (
+            weight.GetProperty("minimum").GetDecimal(),
+            weight.GetProperty("maximum").GetDecimal(),
+            weight.GetProperty("multipleOf").GetDecimal()
+        ).ShouldBe((0m, 100m, 0.01m));
 
         JsonElement condition = schemas.GetProperty("RolloutCondition").GetProperty("properties");
         condition

@@ -4,8 +4,9 @@ namespace Banderas.Evaluation;
 
 /// <summary>
 /// An ordered list of <see cref="Rule"/>s, then a Fallthrough (spec #154, <c>rules-format.md</c>). The first
-/// Rule whose Conditions all hold serves its Variation, with Reason Targeting Match and that Rule's index;
-/// when none does, the Fallthrough serves its Variation, with Reason Default.
+/// Rule whose Conditions all hold decides, with that Rule's index; when none does, the Fallthrough decides.
+/// Serving one Variation gives Reason Targeting Match from a Rule and Default from the Fallthrough; a Split
+/// gives Reason Split from either.
 /// </summary>
 /// <param name="Rules">The Rules, tested top to bottom. May be empty.</param>
 /// <param name="Fallthrough">What a user who meets no Rule gets.</param>
@@ -18,33 +19,29 @@ public sealed record RulesRollout(
     [JsonIgnore] // Not inherited from the base declaration.
     public override IReadOnlyList<VariationReference> VariationReferences =>
         [
-            .. Rules.Select(
-                (rule, index) =>
-                    new VariationReference($"rules[{index}].serve.variation", rule.Serve.Variation)
-            ),
-            new("fallthrough.variation", Fallthrough.Variation),
+            .. Rules.SelectMany((rule, index) => rule.Serve.References($"rules[{index}].serve")),
+            .. Fallthrough.References("fallthrough"),
         ];
 
     private protected override bool ReportsFieldPaths => true;
 
     /// <summary>
-    /// The Variation a valid rollout serves to <paramref name="context"/>, why, and the index of the Rule that
-    /// decided (<see langword="null"/> for the Fallthrough).
+    /// What a valid rollout serves to <paramref name="context"/>: the serve of the first Rule whose Conditions
+    /// all hold, with that Rule's index, or else the Fallthrough, with <see langword="null"/>. A Split in the
+    /// serve is resolved by the caller, which has the Flag's Key and salt.
     /// </summary>
-    internal (string Variation, EvaluationReason Reason, int? RuleIndex) Decide(
-        EvaluationContext context
-    )
+    internal (Serve Serve, int? RuleIndex) Decide(EvaluationContext context)
     {
         for (int index = 0; index < Rules.Count; index++)
         {
             Rule rule = Rules[index];
             if (rule.Conditions.All(condition => condition.Matches(context)))
             {
-                return (rule.Serve.Variation, EvaluationReason.TargetingMatch, index);
+                return (rule.Serve, index);
             }
         }
 
-        return (Fallthrough.Variation, EvaluationReason.Default, null);
+        return (Fallthrough, null);
     }
 
     private protected override IEnumerable<RolloutError> Validate()
@@ -52,7 +49,9 @@ public sealed record RulesRollout(
         for (int index = 0; index < Rules.Count; index++)
         {
             string path = $"rules[{index}]";
-            if (Rules[index] is not { } rule)
+            // Not "is not { } rule" + continue: Stryker's mutants of that pattern don't compile (current-state.md).
+            Rule? rule = Rules[index];
+            if (rule is null)
             {
                 yield return new(path, $"'{path}' must be a Rule, not null.");
                 continue;
@@ -71,7 +70,7 @@ public sealed record RulesRollout(
     }
 }
 
-/// <summary>One Rule: when every Condition holds, it serves its Variation.</summary>
+/// <summary>One Rule: when every Condition holds, it serves its Variation or Split.</summary>
 /// <param name="Conditions">The Conditions, joined by AND. At least one.</param>
 /// <param name="Serve">What a user who meets the Rule gets.</param>
 public sealed record Rule(
@@ -190,19 +189,6 @@ public sealed record Condition(
                 string valuePath = $"{path}.values[{index}]";
                 yield return new(valuePath, $"'{valuePath}' must be a non-empty string.");
             }
-        }
-    }
-}
-
-/// <summary>What a Rule or the Fallthrough serves: one Variation.</summary>
-/// <param name="Variation">The Variation key served. Must be in the Flag's menu.</param>
-public sealed record Serve([property: JsonPropertyName("variation")] string Variation)
-{
-    internal IEnumerable<RolloutError> Validate(string path)
-    {
-        if (string.IsNullOrWhiteSpace(Variation))
-        {
-            yield return new($"{path}.variation", $"'{path}.variation' must name a Variation.");
         }
     }
 }

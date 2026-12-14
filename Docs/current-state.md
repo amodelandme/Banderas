@@ -55,12 +55,14 @@ Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
 | `ae52c45` (#95's new engine tests) | 98.44% | 126 | 1 | 1 |
 | #118 (`Rollout.VariationReferences`, `CheckMenu`), 2026-12-12 | 98.51% | 132 | 1 | 1 |
 | #156 (strict reading, ASCII role folding), 2026-12-14 | 98.16% | 160 | 2 | 1 |
-| #157 (`rules` rollouts, path-carrying errors), 2026-12-14 | **98.59%** | 279 | 2 | 2 |
+| #157 (`rules` rollouts, path-carrying errors), 2026-12-14 | 98.59% | 279 | 2 | 2 |
+| #158 (weighted Splits), 2026-12-14 | **98.37%** | 362 | 2 | 4 |
 
-The four mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
-(a null menu has already failed the Off Variation check), the `UnreachableException` message, and both
+The six mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
+(a null menu has already failed the Off Variation check), the `UnreachableException` message, both
 mutants of `path is null` in `Rollout.Relative` (the only parse failure without a path, a missing
-`type`, returns before `Relative` is called).
+`type`, returns before `Relative` is called), and both mutants of the `UnreachableException` after the
+loop in `Serve.Choose` (validated weights add up to 100, so every Bucket finds an entry first).
 Write `Validate` loops without `is not { } x` + `continue`: Stryker's mutants of that pattern don't
 compile, and its Safe Mode then drops every mutant in the method (the first #157 run scored 75%).
 Re-run after changing the engine or its tests, and update this table when the score moves.
@@ -73,7 +75,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
    2026 (ADR-0013; Rollout, Rule, Condition, Attribute, Fallthrough and Split in `GLOSSARY.md`).
    #155 (KI-010, every key pattern anchored by `\z`) is done; #156 (strict reading, ASCII role
    folding) is done; #157 (the `rules` tracer bullet: `userId` / `roles` with `in` / `notIn`,
-   `ruleIndex`, write-side limits, `rules-format.md` and its golden vectors) is done; the rest
+   `ruleIndex`, write-side limits, `rules-format.md` and its golden vectors) is done; #158
+   (weighted Splits in a Rule or the Fallthrough, Reason `Split`) is done; the rest
    follow their blocking edges. The targeting guardrail below holds until #162.
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).

@@ -33,15 +33,53 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
         document.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
         IDictionary<string, IOpenApiSchema> schemas = document.Components.Schemas;
 
+        schemas["RolloutSplitEntry"] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Object,
+            Description = "One entry of a weighted Split.",
+            Properties = new Dictionary<string, IOpenApiSchema>
+            {
+                ["variation"] = VariationKey("Served to the entry's share of users."),
+                ["weight"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Number,
+                    Minimum = "0",
+                    Maximum = "100",
+                    MultipleOf = 0.01m,
+                    Description =
+                        "The entry's share in percent: from 0 to 100, with at most two decimal places. "
+                        + "0 keeps the Variation in the Split while serving it to nobody.",
+                },
+            },
+            Required = new HashSet<string> { "variation", "weight" },
+            AdditionalPropertiesAllowed = false,
+        };
         schemas["RolloutServe"] = new OpenApiSchema
         {
             Type = JsonSchemaType.Object,
-            Description = "What a Rule or the Fallthrough serves: one Variation.",
+            Description =
+                "What a Rule or the Fallthrough serves: exactly one of `variation` (one Variation) or "
+                + "`split` (a weighted Split across several).",
             Properties = new Dictionary<string, IOpenApiSchema>
             {
                 ["variation"] = VariationKey("The Variation served."),
+                ["split"] = new OpenApiSchema
+                {
+                    Type = JsonSchemaType.Array,
+                    MinItems = 2,
+                    Items = new OpenApiSchemaReference("RolloutSplitEntry", document),
+                    Description =
+                        "At least 2 entries, no Variation twice, weights adding up to exactly 100. A user "
+                        + "gets the first entry whose running total of weights × 100 is above their Bucket "
+                        + "(0–9,999), so reordering the entries moves users. Every Split on a Flag uses the "
+                        + "same Bucket for a user. Reason Split; needs a user ID at evaluation.",
+                },
             },
-            Required = new HashSet<string> { "variation" },
+            OneOf =
+            [
+                new OpenApiSchema { Required = new HashSet<string> { "variation" } },
+                new OpenApiSchema { Required = new HashSet<string> { "split" } },
+            ],
             AdditionalPropertiesAllowed = false,
         };
         schemas["RolloutCondition"] = new OpenApiSchema
@@ -88,7 +126,7 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
         schemas["RolloutRule"] = new OpenApiSchema
         {
             Type = JsonSchemaType.Object,
-            Description = "Serves its Variation when every Condition holds (AND).",
+            Description = "Serves its Variation or Split when every Condition holds (AND).",
             Properties = new Dictionary<string, IOpenApiSchema>
             {
                 ["conditions"] = new OpenApiSchema
@@ -107,9 +145,10 @@ internal sealed class RolloutSchemaTransformer : IOpenApiDocumentTransformer
         };
         schemas["RulesRollout"] = RolloutType(
             "rules",
-            "Tests `rules` top to bottom: the first Rule whose Conditions all hold serves its Variation, "
-                + "with Reason TargetingMatch and its 0-based `ruleIndex`. When none does, `fallthrough` "
-                + "serves its Variation, with Reason Default and `ruleIndex` null. "
+            "Tests `rules` top to bottom: the first Rule whose Conditions all hold decides, with its 0-based "
+                + "`ruleIndex`. When none does, `fallthrough` decides, with `ruleIndex` null. One Variation "
+                + "gives Reason TargetingMatch from a Rule and Default from the Fallthrough; a Split gives "
+                + "Reason Split from either. "
                 + $"At most {EnvironmentConfigRules.MaxRolloutBytes} bytes of JSON. "
                 + "A field the format doesn't define, anywhere, is rejected.",
             new Dictionary<string, IOpenApiSchema>

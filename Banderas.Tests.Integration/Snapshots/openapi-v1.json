@@ -3051,21 +3051,60 @@
           }
         },
         "additionalProperties": false,
-        "description": "Serves its Variation when every Condition holds (AND)."
+        "description": "Serves its Variation or Split when every Condition holds (AND)."
       },
       "RolloutServe": {
+        "type": "object",
+        "oneOf": [
+          {
+            "required": [
+              "variation"
+            ]
+          },
+          {
+            "required": [
+              "split"
+            ]
+          }
+        ],
+        "properties": {
+          "variation": {
+            "type": "string",
+            "description": "The Variation served. A Variation key in the Flag's menu."
+          },
+          "split": {
+            "minItems": 2,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolloutSplitEntry"
+            },
+            "description": "At least 2 entries, no Variation twice, weights adding up to exactly 100. A user gets the first entry whose running total of weights × 100 is above their Bucket (0–9,999), so reordering the entries moves users. Every Split on a Flag uses the same Bucket for a user. Reason Split; needs a user ID at evaluation."
+          }
+        },
+        "additionalProperties": false,
+        "description": "What a Rule or the Fallthrough serves: exactly one of `variation` (one Variation) or `split` (a weighted Split across several)."
+      },
+      "RolloutSplitEntry": {
         "required": [
-          "variation"
+          "variation",
+          "weight"
         ],
         "type": "object",
         "properties": {
           "variation": {
             "type": "string",
-            "description": "The Variation served. A Variation key in the Flag's menu."
+            "description": "Served to the entry's share of users. A Variation key in the Flag's menu."
+          },
+          "weight": {
+            "multipleOf": 0.01,
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number",
+            "description": "The entry's share in percent: from 0 to 100, with at most two decimal places. 0 keeps the Variation in the Split while serving it to nobody."
           }
         },
         "additionalProperties": false,
-        "description": "What a Rule or the Fallthrough serves: one Variation."
+        "description": "One entry of a weighted Split."
       },
       "RulesRollout": {
         "required": [
@@ -3094,7 +3133,7 @@
           }
         },
         "additionalProperties": false,
-        "description": "Tests `rules` top to bottom: the first Rule whose Conditions all hold serves its Variation, with Reason TargetingMatch and its 0-based `ruleIndex`. When none does, `fallthrough` serves its Variation, with Reason Default and `ruleIndex` null. At most 32768 bytes of JSON. A field the format doesn't define, anywhere, is rejected."
+        "description": "Tests `rules` top to bottom: the first Rule whose Conditions all hold decides, with its 0-based `ruleIndex`. When none does, `fallthrough` decides, with `ruleIndex` null. One Variation gives Reason TargetingMatch from a Rule and Default from the Fallthrough; a Split gives Reason Split from either. At most 32768 bytes of JSON. A field the format doesn't define, anywhere, is rejected."
       },
       "SdkKeyResponse": {
         "required": [

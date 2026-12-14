@@ -289,9 +289,9 @@ public sealed class RolloutParseTests
         "'bucketBy' isn't a field of a 'rules' rollout."
     )]
     [InlineData(
-        """{"type":"rules","rules":[{"conditions":[],"serve":{"split":[]}}],"fallthrough":{"variation":"on"}}""",
-        "rules[0].serve.split",
-        "'split' isn't a field of 'rules[0].serve'."
+        """{"type":"rules","rules":[{"conditions":[],"serve":{"split":[{"variation":"on","weight":100,"seed":1}]}}],"fallthrough":{"variation":"on"}}""",
+        "rules[0].serve.split[0].seed",
+        "'seed' isn't a field of 'rules[0].serve.split[0]'."
     )]
     [InlineData(
         """{"type":"rules","rules":[],"fallthrough":{"variation":"on","weight":1}}""",
@@ -357,7 +357,7 @@ public sealed class RolloutParseTests
 
         error.Path.ShouldBeEmpty();
         error.Message.ShouldBe(
-            "A 'rules' rollout needs 'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation'), none of them null."
+            "A 'rules' rollout needs 'rules' (an array of Rules) and 'fallthrough' (an object with a 'variation' or a 'split'), none of them null."
         );
     }
 
@@ -540,4 +540,204 @@ public sealed class RolloutParseTests
 
         error.Path.ShouldBe(path);
     }
+
+    // ---------------------------------------------------------------- rules: Splits (#158)
+
+    private static string SplitOf(params (string Variation, string Weight)[] entries) =>
+        $$"""{"split":[{{string.Join(
+            ",",
+            entries.Select(e => $$"""{"variation":"{{e.Variation}}","weight":{{e.Weight}}}""")
+        )}}]}""";
+
+    [Fact]
+    public void Parse_WhenASplitIsValid_ReturnsItsEntriesInOrder()
+    {
+        RulesRollout rollout = Rollout
+            .Parse(Rules(RuleWith(UserIn, SplitOf(("b", "33.33"), ("a", "0"), ("c", "66.67")))))
+            .Rollout.ShouldBeOfType<RulesRollout>();
+
+        rollout
+            .Rules[0]
+            .Serve.Split.ShouldNotBeNull()
+            .ShouldBe([new("b", 33.33m), new("a", 0m), new("c", 66.67m)]);
+        rollout.Rules[0].Serve.Variation.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(
+        """{"variation":"on","split":[{"variation":"on","weight":50},{"variation":"off","weight":50}]}""",
+        "fallthrough",
+        "'fallthrough' must have exactly one of 'variation' (one Variation) or 'split' (a weighted Split)."
+    )]
+    [InlineData(
+        "{}",
+        "fallthrough",
+        "'fallthrough' must have exactly one of 'variation' (one Variation) or 'split' (a weighted Split)."
+    )]
+    [InlineData(
+        """{"variation":null}""",
+        "fallthrough",
+        "'fallthrough' must have exactly one of 'variation' (one Variation) or 'split' (a weighted Split)."
+    )]
+    [InlineData(
+        """{"split":[{"variation":"on","weight":100}]}""",
+        "fallthrough.split",
+        "'fallthrough.split' must hold at least 2 entries."
+    )]
+    [InlineData(
+        """{"split":[{"variation":"on","weight":50},{"variation":"off","weight":49.99}]}""",
+        "fallthrough.split",
+        "'fallthrough.split' weights must add up to exactly 100, but they add up to 99.99."
+    )]
+    [InlineData(
+        """{"split":[{"variation":"on","weight":50.005},{"variation":"off","weight":49.995}]}""",
+        "fallthrough.split[0].weight",
+        "'fallthrough.split[0].weight' allows at most two decimal places, but it is 50.005."
+    )]
+    [InlineData(
+        """{"split":[{"variation":"on","weight":-0.01},{"variation":"off","weight":100.01}]}""",
+        "fallthrough.split[0].weight",
+        "'fallthrough.split[0].weight' must be from 0 to 100, but it is -0.01."
+    )]
+    [InlineData(
+        """{"split":[{"variation":"on","weight":50},{"variation":"on","weight":50}]}""",
+        "fallthrough.split[1].variation",
+        "'fallthrough.split[1].variation' repeats Variation 'on': each Variation appears once in a Split."
+    )]
+    [InlineData(
+        """{"split":[{"variation":" ","weight":50},{"variation":"on","weight":50}]}""",
+        "fallthrough.split[0].variation",
+        "'fallthrough.split[0].variation' must name a Variation."
+    )]
+    [InlineData(
+        """{"split":[null,{"variation":"on","weight":100}]}""",
+        "fallthrough.split[0]",
+        "'fallthrough.split[0]' must be a Split entry, not null."
+    )]
+    public void Parse_WhenTheFallthroughSplitIsInvalid_ReportsTheFirstErrorAtItsPath(
+        string fallthrough,
+        string path,
+        string message
+    )
+    {
+        Rollout
+            .Parse($$"""{"type":"rules","rules":[],"fallthrough":{{fallthrough}}}""")
+            .FieldErrors[0]
+            .ShouldBe(new RolloutError(path, message));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"variation":null,"split":null}""")]
+    public void Parse_WhenAServeHasNeitherShape_ReportsOnlyThat(string fallthrough)
+    {
+        Rollout
+            .Parse($$"""{"type":"rules","rules":[],"fallthrough":{{fallthrough}}}""")
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["fallthrough"]);
+    }
+
+    [Fact]
+    public void Parse_WhenASplitWeightHasThreeDecimalPlaces_DoesNotAlsoReportTheSum()
+    {
+        Rollout
+            .Parse(Rules(RuleWith(UserIn, SplitOf(("on", "50.005"), ("off", "50")))))
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["rules[0].serve.split[0].weight"]);
+    }
+
+    [Fact]
+    public void Parse_WhenSplitWeightsAreInvalid_DoesNotAlsoReportTheirSum()
+    {
+        Rollout
+            .Parse(Rules(RuleWith(UserIn, SplitOf(("on", "101"), ("off", "0")))))
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["rules[0].serve.split[0].weight"]);
+    }
+
+    [Fact]
+    public void Parse_WhenASplitHasOneEntryOfTheWrongWeight_ReportsBothCountAndSum()
+    {
+        Rollout
+            .Parse(Rules(RuleWith(UserIn, SplitOf(("on", "50")))))
+            .FieldErrors.Select(e => e.Path)
+            .ShouldBe(["rules[0].serve.split", "rules[0].serve.split"]);
+    }
+
+    [Theory]
+    [InlineData("100", "0")]
+    [InlineData("0.01", "99.99")]
+    [InlineData("50.0", "50.00")]
+    public void Parse_AcceptsSplitWeightsAtTheEdges(string first, string second)
+    {
+        Rollout
+            .Parse(Rules(RuleWith(UserIn, SplitOf(("on", first), ("off", second)))))
+            .IsValid.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Parse_WithMenu_ReportsEachSplitEntryNotInTheMenuAtItsPath()
+    {
+        RolloutParseResult result = Rollout.Parse(
+            Rules(
+                RuleWith(UserIn, SplitOf(("on", "50"), ("blue", "50"))),
+                SplitOf(("green", "10"), ("off", "90"))
+            ),
+            ["on", "off"]
+        );
+
+        result.FieldErrors.ShouldBe([
+            new RolloutError(
+                "rules[0].serve.split[1].variation",
+                "'rules[0].serve.split[1].variation' serves Variation 'blue', which isn't in the Flag's menu."
+            ),
+            new RolloutError(
+                "fallthrough.split[0].variation",
+                "'fallthrough.split[0].variation' serves Variation 'green', which isn't in the Flag's menu."
+            ),
+        ]);
+    }
+
+    [Fact]
+    public void VariationReferences_OfSplits_ListEachEntryInDocumentOrder()
+    {
+        Rollout rollout = Rollout
+            .Parse(
+                Rules(
+                    RuleWith(UserIn, SplitOf(("b", "50"), ("a", "50"))),
+                    SplitOf(("a", "0"), ("off", "100"))
+                )
+            )
+            .Rollout.ShouldNotBeNull();
+
+        rollout
+            .VariationReferences.Select(r => $"{r.Path}={r.Key}")
+            .ShouldBe([
+                "rules[0].serve.split[0].variation=b",
+                "rules[0].serve.split[1].variation=a",
+                "fallthrough.split[0].variation=a",
+                "fallthrough.split[1].variation=off",
+            ]);
+        rollout.VariationKeys.ShouldBe(["b", "a", "off"]);
+    }
+
+    [Fact]
+    public void ToJson_OfASplit_WritesOnlyTheSplitAndKeepsEntryOrder()
+    {
+        string json = Rollout
+            .Parse(
+                Rules(
+                    RuleWith(UserIn, SplitOf(("b", "50.5"), ("a", "49.5"))),
+                    """{"variation":"off"}"""
+                )
+            )
+            .Rollout.ShouldNotBeNull()
+            .ToJson();
+
+        json.ShouldBe(
+            """{"type":"rules","rules":[{"conditions":[{"attribute":"userId","operator":"in","values":["a"]}],"serve":{"split":[{"variation":"b","weight":50.5},{"variation":"a","weight":49.5}]}}],"fallthrough":{"variation":"off"}}"""
+        );
+    }
+
+    private const string UserIn = """{"attribute":"userId","operator":"in","values":["a"]}""";
 }
