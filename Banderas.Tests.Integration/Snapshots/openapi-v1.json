@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Banderas API",
-    "description": "Azure-native, .NET-first feature flag evaluation service. Supports percentage rollouts, role-based targeting, and deterministic user bucketing. Includes AI-assisted flag health analysis.",
+    "description": "Azure-native, .NET-first feature flag evaluation service. Supports targeting Rules on user Attributes, weighted Splits, and deterministic user bucketing. Includes AI-assisted flag health analysis.",
     "contact": {
       "name": "Banderas",
       "url": "https://github.com/amodelandme/Banderas"

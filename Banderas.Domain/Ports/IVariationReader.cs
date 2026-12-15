@@ -18,8 +18,8 @@ public interface IVariationReader
 
 /// <summary>One field of a config's rollout that names a Variation.</summary>
 /// <param name="Field">
-/// The field, named as the API names it: <c>rollout.variation</c>, <c>rollout.otherwise</c>, and later paths
-/// such as <c>rollout.splits[1].variation</c>.
+/// The field, named as the API names it, such as <c>rollout.fallthrough.variation</c> or
+/// <c>rollout.rules[1].serve.split[0].variation</c>.
 /// </param>
 /// <param name="Variation">The Variation key the field holds.</param>
 public sealed record VariationReference(string Field, string Variation);

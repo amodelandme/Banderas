@@ -24,8 +24,8 @@
 #   • Boolean: "true" / "false".   • Number: "42".
 #   • String: "\"red-button\"" (with the JSON quotes; raw "red-button" is a 400).
 #   • Json: "{\"theme\":\"dark\"}".
-# The first Variation in the menu is the safe default: every new environment config is off
-# and serves it.
+# The first Variation in the menu is the safe default: every new environment config is off,
+# with no Rules and a Fallthrough serving it.
 #
 # Every error is a ProblemDetails (application/problem+json): 401 for a missing or bad credential,
 # 403 when the credential is valid but not allowed, 429 with Retry-After past a rate limit.
@@ -227,6 +227,98 @@ Content-Type: application/json
 
 {
   "userId": "onboarding-user-42"
+}
+
+# =========================
+# Targeting with Rules (Phase 4; format: Banderas.Tests/EvaluationEngine/rules-format.md)
+# =========================
+
+### Target it: QA accounts always get "on"; Dutch and Belgian teams of 50+ seats get a 50/50 Split;
+###   everyone else gets "off". The first Rule whose Conditions all hold decides.
+PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isOn": true,
+  "offVariation": "off",
+  "rollout": {
+    "type": "rules",
+    "rules": [
+      { "conditions": [ { "attribute": "userId", "operator": "in", "values": ["qa-1", "qa-2"] } ],
+        "serve": { "variation": "on" } },
+      { "conditions": [ { "attribute": "country", "operator": "in", "values": ["NL", "BE"] },
+                        { "attribute": "seats", "operator": "greaterThanOrEqual", "values": [50] } ],
+        "serve": { "split": [ { "variation": "on", "weight": 50 }, { "variation": "off", "weight": 50 } ] } }
+    ],
+    "fallthrough": { "variation": "off" }
+  }
+}
+
+### A QA account → "on", Reason TargetingMatch, ruleIndex 0
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{flagKey}}/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
+Content-Type: application/json
+
+{
+  "userId": "qa-1"
+}
+
+### A Dutch team of 50 seats → "on" or "off", Reason Split, ruleIndex 1
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{flagKey}}/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42",
+  "attributes": { "country": "NL", "seats": 50, "isBeta": true }
+}
+
+### 49.99 seats is below the boundary → the Fallthrough "off", Reason Default, ruleIndex null
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{flagKey}}/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42",
+  "attributes": { "country": "NL", "seats": 49.99 }
+}
+
+### userId inside attributes → 400: it's a top-level field
+POST {{host}}/api/v1/projects/{{project}}/environments/{{environment}}/flags/{{flagKey}}/evaluate
+Authorization: Bearer {{createKey.response.body.$.key}}
+Content-Type: application/json
+
+{
+  "userId": "onboarding-user-42",
+  "attributes": { "userId": "someone-else" }
+}
+
+### A string operator on a number → 400 keyed by its path (Rollout.rules[0].conditions[0].values[0])
+PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isOn": true,
+  "offVariation": "off",
+  "rollout": {
+    "type": "rules",
+    "rules": [ { "conditions": [ { "attribute": "seats", "operator": "startsWith", "values": [50] } ],
+                 "serve": { "variation": "on" } } ],
+    "fallthrough": { "variation": "off" }
+  }
+}
+
+### A removed rollout type → 400: `rules` is the only type (#160)
+PUT {{host}}/api/v1/projects/{{project}}/flags/{{flagKey}}/environments/{{environment}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "isOn": true,
+  "offVariation": "off",
+  "rollout": { "type": "everyone", "variation": "on" }
 }
 
 # =========================

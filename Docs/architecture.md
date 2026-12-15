@@ -85,9 +85,9 @@ Project (key, name) ──1:n── Environment (key, name, isProduction)
   and never accepted in a request.
 - **`EnvironmentConfig`** holds a Flag's state in one Environment. Configs are created
   eagerly: creating a Flag adds one in every Environment, creating an Environment adds one for
-  every non-archived Flag. A new config is off, serves the first Variation, and has an
-  `everyone` rollout serving it, so the first Variation in the menu is every new config's Off
-  Variation: operators put their "off" value first.
+  every non-archived Flag. A new config is off, its Off Variation is the first Variation, and its rollout is
+  `{ "type": "rules", "rules": [], "fallthrough": { "variation": <first> } }`, so creating a Flag
+  changes nothing any user sees: operators put their "off" value first.
 - **Mutations are named by concern:** `UpdateDefinition` (Name, description, tags, Variations),
   `Configure` (one Environment's config), `AddDefaultConfig`, `Archive`. Each guards against an
   Archived Flag (`FlagDomainException`, 409). Archiving is terminal and retires the Flag in every
@@ -109,31 +109,46 @@ The one implementation of rollout logic, for the server now and the SDK in Phase
 (ADR-0005).
 
 ```text
-Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
+Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles) { Attributes })
   1. Key not in Ruleset            → Error / FlagNotFound      (archived Flags are never in one)
   2. Off Variation not in menu     → Error / ParseError        (checked whether on or off)
-  3. Flag off                      → Off Variation, Disabled
-  4. Rollout invalid / bad Variation, or percentage without salt → Error / ParseError
-  5. Percentage rollout, no userId → Error / TargetingKeyMissing
-  6. Rollout decides:  everyone → Default
-                       percentage → Split (both sides)
-                       roles → Targeting Match / Default
-                       rules → first Rule met, else Fallthrough; what it serves:
-                         one Variation → Targeting Match (Rule) / Default (Fallthrough)
-                         a Split       → no salt: ParseError; no userId: TargetingKeyMissing;
-                                         else first entry with Bucket < runningTotal × 100 → Split
+  3. Flag off                      → Off Variation, Disabled   (the rollout isn't read)
+  4. Rollout missing, invalid, or serving a Variation not in the menu → Error / ParseError
+  5. Rules top to bottom: the first whose Conditions all hold decides (ruleIndex = its position);
+     none → the Fallthrough decides (ruleIndex = null). What it serves:
+       one Variation → TargetingMatch (Rule) / Default (Fallthrough)
+       a Split       → no salt: ParseError; no userId: TargetingKeyMissing;
+                       else the first entry with Bucket < runningTotal × 100 → Split
   ⇒ EvaluationDetail { flagKey, variationKey?, value?, reason, errorCode?, errorMessage?, ruleIndex? }
+
+  Rollout                      { type: "rules", rules: [Rule…], fallthrough: serve }
+    Rule                       { conditions: [Condition…] (all must hold), serve }
+      Condition                { attribute, operator, values }  in · notIn · startsWith · endsWith ·
+                                                                contains · greaterThan(OrEqual) · lessThan(OrEqual)
+    serve                      { variation } | { split: [{ variation, weight }…] }  (weights add up to 100)
 ```
 
 - **Never throws for bad data.** Every input, including a missing Key or a broken config,
   gives an Evaluation Detail. On Reason Error there is no Variation and no value: the caller
   serves its own **Default Value**. Reasons and error codes match OpenFeature (ADR-0004).
 - **Rollouts are data.** Each config's rollout is one self-describing JSON document with a
-  `type` discriminator (`rules`, and the older `everyone`, `percentage`, `roles`), read into typed records by
-  System.Text.Json polymorphism. `Rollout.Parse` reports every error, and `Rollout.ToJson()`
+  `type` discriminator, read into typed records by System.Text.Json polymorphism. `rules` is the
+  only type (spec #154): the Phase 2 types `everyone`, `percentage` and `roles` were converted to
+  equivalent `rules` documents and removed (#160), so the SDK ships one format. The format, for SDK
+  authors, is `Banderas.Tests/EvaluationEngine/rules-format.md`, checked by
+  `rules-golden-vectors.json`. `Rollout.Parse` reports every error, and `Rollout.ToJson()`
   is the canonical stored form. New behaviour arrives as new rule data in the Ruleset, never
   as server-only plug-ins, so the SDK can evaluate everything the server can.
-- **Inputs are used exactly as given.** The engine never trims or cleans the user ID or roles.
+- **Conditions test Attributes.** `userId` and `roles` are built in; any other Attribute is a
+  string, number or boolean the application sends. Strings compare ordinally and
+  case-sensitively, numbers as exact `decimal`s (`0.3` equals `0.30`), with no type coercion. A
+  Condition on a missing or wrong-typed Attribute is false, `notIn` included, and never an error.
+  There is no OR or NOT: OR is two Rules, NOT is `notIn`.
+- **Limits are the writer's, never the engine's.** The engine accepts any well-formed document;
+  the management API enforces the size and count limits (below), so raising one later doesn't
+  break installed SDKs.
+- **Inputs are used exactly as given.** The engine never trims or cleans the user ID, roles or
+  Attributes.
   Role matching is ASCII case-insensitive: `A–Z` equals `a–z` and nothing else folds, so
   every future SDK language can reproduce it without Unicode case tables.
 - **Readers fail closed** (ADR-0013). A rollout with a field its type doesn't define is Reason
@@ -141,8 +156,8 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
   before Phase 5 freezes the engine into SDKs, so an SDK that later meets a newer field fails
   closed rather than guessing. The management API's 400 for unknown fields is the same parse.
 - **Frozen bucketing** (ADR-0006). `Bucketing.GetBucket(flagKey, salt, userId)`: SHA-256 of the
-  UTF-8 bytes of `{flagKey}:{salt}:{userId}`, bytes 0–3 read big-endian, modulo 10,000. A user
-  is included when `bucket < percentage × 100` (a `decimal`, so `0.29%` is exact). The
+  UTF-8 bytes of `{flagKey}:{salt}:{userId}`, bytes 0–3 read big-endian, modulo 10,000. Splits
+  compare the Bucket with `runningTotal × 100` as a `decimal`, so `0.29%` is exact. The
   Environment and the Flag Name aren't inputs, so a user has the same Bucket in every
   Environment and a rename moves nobody. The golden vectors and the formula for SDK authors
   are in `Banderas.Tests/EvaluationEngine/` (`bucketing-golden-vectors.json`,
@@ -150,7 +165,8 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles))
 - **Splits reuse the frozen formula** (#158). A weighted Split walks its entries keeping a
   running total of weights and serves the first where `bucket < runningTotal × 100`, through
   the unchanged `Bucketing.IsIncluded`. A two-way Split `[{v, p}, {o, 100 − p}]` is exactly the
-  old `percentage {p, v, o}`, so Splits needed no new bucketing ADR. Trade-off: every Split on a
+  removed `percentage {p, v, o}`, so Splits needed no new bucketing ADR and #160's conversion moved
+  nobody. Trade-off: every Split on a
   Flag shares the user's Bucket, so two Splits on one Flag aren't independent experiments, and
   reordering entries moves users (both documented in `rules-format.md`).
 - **Mutation-tested.** Stryker.NET runs on demand; the baseline is in `Docs/current-state.md`.
@@ -329,7 +345,7 @@ data-dependent rule must go in the service.
 
 ```text
 Names, descriptions, tags, new keys:   validator checks Clean(value) ─▶ service cleans again ─▶ stored
-User ID, roles (evaluate):             validator: Clean(value) != value ─▶ 400   else ─▶ engine, unchanged
+User ID, roles, Attributes (evaluate): validator: Clean(value) != value ─▶ 400   else ─▶ engine, unchanged
 Rollout JSON, menu Variation keys:     validated, never cleaned
 ```
 
@@ -357,9 +373,10 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 | Description | 500 chars |
 | Tags | 20 entries × 50 chars, `^[a-z0-9_-]+\z` after lowercasing |
 | Variations | 1–20 per Flag, one kind; key `^[a-z0-9\-_]+\z` ≤ 50 chars; value ≤ 2,000 chars |
-| Rollout | 32 KB (32,768 bytes) of JSON; `rules`: ≤ 50 Rules, ≤ 10 Conditions per Rule, ≤ 500 values per Condition, values 1–256 chars (writer only, never the engine); percentage 0–100 with at most two decimals; roles non-empty |
+| Rollout | 32 KB (32,768 bytes) of JSON; `rules`: ≤ 50 Rules, ≤ 10 Conditions per Rule, ≤ 500 values per Condition, values 1–256 chars; Attribute names 1–100 chars `^[A-Za-z_][A-Za-z0-9_.-]*\z`; Split weights 0–100 with at most two decimals, adding up to 100 (writer only, never the engine) |
 | `userId` | 256 chars, optional |
 | `roles` | 50 entries × 1–100 chars, optional |
+| `attributes` | 50 entries, optional; names as in a Rollout, never `userId` or `roles`; values a string (≤ 256 chars, rejected if cleaning would change it), a number that fits a `decimal`, or a boolean |
 
 ### Persistence (`Infrastructure/Persistence`)
 
@@ -424,7 +441,7 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 
 ```text
 FlagEvaluationController ─ RouteParameterGuard, EvaluateFlagRequestValidator (reject uncleaned) ─▶ 400
-        │ EvaluationContext(userId, roles), unchanged
+        │ EvaluationContext(userId, roles) { Attributes }, unchanged
         ▼
 FlagEvaluationService ─ Project / Environment unknown ─▶ 404
         │ Ruleset { the Flag + this Environment's config }   (missing config → on, no rollout)
@@ -433,7 +450,7 @@ Evaluator.Evaluate ─▶ Evaluation Detail ─▶ log + telemetry (user ID as a
         │
         ▼
 ErrorCode FlagNotFound ─▶ 404 ProblemDetails { errorCode: "FlagNotFound" }
-anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), reason, errorCode, errorMessage }
+anything else          ─▶ 200 { flagKey, variationKey, value (real JSON), reason, errorCode, errorMessage, ruleIndex }
 ```
 
 - On Reason Error the response has no Variation and no value: the calling application serves

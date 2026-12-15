@@ -9,11 +9,31 @@
 
 ## Status
 
-**Phase 3 — Two Security Planes is complete** (spec #122, sub-issues #123–#128, plus #140, #141,
-#145 and #148). Phases 0, 1, 1.5, 2 and 3 are done; **Phase 4 — Targeting** is next. The roadmap was
-re-sequenced after the December 2026 architecture review (ADR-0001 to ADR-0009).
+**Phase 4 — Targeting is complete** (spec #154, tickets #155–#162). Phases 0, 1, 1.5, 2, 3 and 4 are
+done; **Phase 5 — Delivery to Apps** is next. The roadmap was re-sequenced after the December 2026
+architecture review (ADR-0001 to ADR-0009).
 
-Phase 3 delivered (details: `Docs/architecture.md`, "Security planes"; threat model:
+Phase 4 delivered (details: `Docs/architecture.md`, "Evaluation engine"; the format for SDK authors:
+`Banderas.Tests/EvaluationEngine/rules-format.md`, pinned by `rules-golden-vectors.json`):
+
+- **One Rollout format, `rules`:** an ordered list of Rules (Conditions joined by AND, the first Rule
+  met decides), then a Fallthrough. A Rule or the Fallthrough serves one Variation or a weighted
+  Split (#157, #158). The result carries `ruleIndex`; Reasons are `TargetingMatch`, `Split` and
+  `Default`.
+- **Attributes:** evaluate takes string, number or boolean `attributes` beside `userId` and
+  `roles`, rejected (never cleaned) when invalid; nine operators; numbers compared as exact
+  decimals; roles folded for ASCII letters only (#156, #159).
+- **Strict reading** (ADR-0013): an unknown field or operator anywhere is `ParseError` (#156).
+- **Migration:** every stored `everyone`, `percentage` and `roles` rollout converted to `rules` with
+  a `flag.config.migrated` Audit Entry each, then the old types removed: they give 400 (#160).
+  Splits reuse the frozen bucketing, so nobody moved.
+- **Write-side limits** published in OpenAPI: 32 KB, 50 Rules, 10 Conditions per Rule, 500 values per
+  Condition, 256 characters per value, Attribute-name pattern. The engine enforces none.
+- **Health Analysis** sends a structural `RolloutSummary`, never Condition values (#161).
+- Breaking change to the management API before v1.0: old rollout types are a 400 (release note).
+
+Phase 3 — Two Security Planes (spec #122, sub-issues #123–#128, plus #140, #141, #145 and #148)
+delivered (details: `Docs/architecture.md`, "Security planes"; threat model:
 `Docs/Security/adr-input-security-model-v1.1.md`):
 
 - **People** log in with a JWT from any OIDC provider (ADR-0008) and act by role, Viewer, Editor or
@@ -58,7 +78,8 @@ Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
 | #157 (`rules` rollouts, path-carrying errors), 2026-12-14 | 98.59% | 279 | 2 | 2 |
 | #158 (weighted Splits), 2026-12-14 | 98.37% | 362 | 2 | 4 |
 | #159 (Attributes, the full operator set, exact numbers), 2026-12-14 | 97.56% | 480 | 7 | 5 |
-| #160 (old rollout types removed), 2026-12-14 | **97.35%** | 404 | 7 | 4 |
+| #160 (old rollout types removed), 2026-12-14 | 97.35% | 404 | 7 | 4 |
+| #162 (Phase 4 close: 11 more golden vectors, no engine change), 2026-12-15 | **97.35%** | 404 | 7 | 4 |
 
 The eleven mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
 (a null menu has already failed the Off Variation check), both
@@ -78,19 +99,10 @@ Re-run after changing the engine or its tests, and update this table when the sc
 
 ## Next tasks
 
-1. **Build Phase 4 — Targeting** from spec #154 and its tickets #155–#162. Designed on 14 December
-   2026 (ADR-0013; Rollout, Rule, Condition, Attribute, Fallthrough and Split in `GLOSSARY.md`).
-   #155 (KI-010, every key pattern anchored by `\z`) is done; #156 (strict reading, ASCII role
-   folding) is done; #157 (the `rules` tracer bullet: `userId` / `roles` with `in` / `notIn`,
-   `ruleIndex`, write-side limits, `rules-format.md` and its golden vectors) is done; #158
-   (weighted Splits in a Rule or the Fallthrough, Reason `Split`) is done; #159 (`attributes` on
-   evaluate, string / number / boolean Attributes, the full operator set, Attribute-name and
-   value-type checks on configure) is done; #160 (every stored `everyone`, `percentage` and
-   `roles` rollout converted to `rules` by `LegacyRolloutConversion`, wherever migrations run,
-   with a `flag.config.migrated` Audit Entry each; the old types removed: they give 400 and
-   `ParseError`; new configs default to a Fallthrough) is done; #161 (Health Analysis sends a
-   structural `RolloutSummary` of each rollout, never its Condition values) is done; #162 (docs
-   sweep) is next. The targeting guardrail below holds until #162.
+1. **Spec Phase 5 — Delivery to Apps** (`Docs/roadmap.md`; ADR-0003, ADR-0004): the Ruleset
+   endpoint, the in-memory Ruleset, OFREP and the OpenFeature .NET provider. The SDK ships
+   `rules-format.md` as it stands, so settle the OFREP context mapping and `formatVersion` in that
+   spec. Fix KI-011 and KI-013 before a generated client or SDK promises one error shape.
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use
@@ -134,6 +146,18 @@ Re-run after changing the engine or its tests, and update this table when the sc
   addresses change, so trust its subnet rather than single addresses). Then check that a 429 from one
   client IP leaves another alone.
 
+### KI-013 — Validator 400s and service 400s have different bodies
+
+- A request a validator rejects (any controller's `ValidationProblem(...)`, for example evaluate with
+  `"userId": " x "`) gets `application/problem+json` with only `title`, `status` and `errors`. A
+  `BanderasValidationException` 400 (for example a rollout `TryConfigure` rejects) also has `type`,
+  `detail` and `instance`, written by `ProblemResponses`. `.claude/rules/api.md` says they share one
+  shape. Found running the smoke requests for #162.
+- **Impact:** low. Both carry `errors` keyed by field; a client that reads `detail` or `type` gets
+  nothing from the more common one.
+- **Fix:** answer validator failures through `ProblemResponses` (or throw
+  `BanderasValidationException`), and assert every member on one validator 400 per route family.
+
 ---
 
 ## Guardrails — not now
@@ -144,8 +168,10 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - No anonymous endpoint besides the two health probes (`AnonymousEndpointTests`), and no JWT on the
   evaluate route: the two security planes never share a route (ADR-0007)
 - No auditing of evaluations or Health Analysis; no audit purge endpoint (retention: threat model)
-- No targeting rules (Phase 4) until a targeting spec is approved
-- No SDK, Ruleset or OFREP endpoints (Phase 5)
+- No SDK, Ruleset or OFREP endpoints until a Phase 5 spec is approved
+- No Segments, bucketing by an Attribute other than the user ID, stable Rule IDs, OR / NOT / nested
+  logic, datetime or array Attributes, type coercion, or case-insensitive Attribute strings (#154
+  "Out of Scope")
 - No caching beyond the in-memory Ruleset planned for Phase 5; no Redis before v1.0
 - No UI work (Phase 8)
 - No AI action that changes a flag (ADR-0009)

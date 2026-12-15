@@ -104,7 +104,7 @@ model {
       }
 
       remoteEvaluation = component 'Features/RemoteEvaluation' {
-        description 'FlagEvaluationController + FlagEvaluationService. SDK Key only (policy SdkKey), the only route with CORS. Rejects (400) a user ID or role that cleaning would change, builds a Ruleset for one Flag in one Environment, calls the engine, logs a hashed user ID and tracks flag.evaluated.v1 through ITelemetryService. FlagNotFound → 404 with errorCode.'
+        description 'FlagEvaluationController + FlagEvaluationService. SDK Key only (policy SdkKey), the only route with CORS. Rejects (400) a user ID, role or string Attribute that cleaning would change and an invalid Attribute name or type, builds a Ruleset for one Flag in one Environment, calls the engine, logs a hashed user ID and tracks flag.evaluated.v1 through ITelemetryService. FlagNotFound → 404 with errorCode.'
         technology 'Controller + concrete service'
       }
 
@@ -165,7 +165,7 @@ model {
       }
 
       environmentConfig = component 'EnvironmentConfig' {
-        description 'Owned by FlagDefinition, one per Environment: IsOn, Off Variation, rollout JSON ({"type": everyone | percentage | roles}), its own xmin version. Starts off, serving the first Variation.'
+        description 'Owned by FlagDefinition, one per Environment: IsOn, Off Variation, rollout JSON ({"type": "rules"}: Rules, then a Fallthrough), its own xmin version. Starts off, its Off Variation and Fallthrough the first Variation.'
         technology 'C# entity'
       }
     }
@@ -176,7 +176,7 @@ model {
       technology 'C# — net10.0, no NuGet dependencies'
 
       evaluator = component 'Evaluator' {
-        description 'Evaluate(Ruleset, flagKey, EvaluationContext) → EvaluationDetail (Variation, value, Reason, error code). Checks on/off itself. Never throws for bad data: unknown Key → FlagNotFound, bad config → ParseError, no user ID when a Split is reached → TargetingKeyMissing. Uses inputs exactly as given.'
+        description 'Evaluate(Ruleset, flagKey, EvaluationContext) → EvaluationDetail (Variation, value, Reason, error code, ruleIndex). Checks on/off itself; the first Rule whose Conditions all hold decides, else the Fallthrough. Never throws for bad data: unknown Key → FlagNotFound, bad config → ParseError, no user ID when a Split is reached → TargetingKeyMissing. Uses inputs exactly as given.'
         technology 'Static C#'
       }
 
@@ -186,7 +186,7 @@ model {
       }
 
       bucketing = component 'Bucketing' {
-        description 'Frozen (ADR-0006): SHA-256 of UTF-8 "{flagKey}:{salt}:{userId}", bytes 0–3 big-endian, mod 10,000. Included when bucket < percentage × 100. Pinned by golden test vectors every SDK must pass.'
+        description 'Frozen (ADR-0006): SHA-256 of UTF-8 "{flagKey}:{salt}:{userId}", bytes 0–3 big-endian, mod 10,000. A Split serves the first entry with bucket < runningTotal × 100. Pinned by golden test vectors every SDK must pass.'
         technology 'SHA-256 + BinaryPrimitives'
       }
     }
@@ -441,7 +441,7 @@ views {
     title 'Banderas — Evaluation Request Flow'
     description 'POST /api/v1/projects/{project}/environments/{environment}/flags/{key}/evaluate'
 
-    sdkClient -> banderas.api.http '1. POST …/evaluate { userId, roles }, Authorization: Bearer bnd_…'
+    sdkClient -> banderas.api.http '1. POST …/evaluate { userId, roles, attributes }, Authorization: Bearer bnd_…'
     banderas.api.http -> banderas.api.auth '2. SdkKey scheme authenticates (refuses nothing yet)'
     banderas.api.auth -> banderas.api.persistence '3. sdk_keys by SHA-256 (no cache)'
     banderas.api.http -> banderas.api.auth '4. Rate limit by key or IP (429); then authorize: no, unknown or revoked key → 401, key for another Project or Environment → 403'
@@ -451,7 +451,7 @@ views {
     banderas.api.persistence -> banderas.db '8. SELECT flag_definitions + environment_configs'
     banderas.api.remoteEvaluation -> banderas.engine.evaluator '9. Evaluate(Ruleset{this Flag, this Environment}, key, context)'
     banderas.engine.evaluator -> banderas.engine.rollout '10. Parse the rollout against the menu'
-    banderas.engine.evaluator -> banderas.engine.bucketing '11. Percentage: GetBucket(key, salt, userId)'
+    banderas.engine.evaluator -> banderas.engine.bucketing '11. Split reached: GetBucket(key, salt, userId)'
     banderas.api.remoteEvaluation -> azureAppInsights '12. flag.evaluated.v1 (Reason, Variation, error code)'
   }
 }

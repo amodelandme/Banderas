@@ -13054,6 +13054,1232 @@
         "ruleIndex": null,
         "errorCode": "ParseError"
       }
+    },
+    {
+      "description": "a Flag Key the Ruleset doesn't hold is FlagNotFound",
+      "evaluatedKey": "no-such-flag",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "FlagNotFound"
+      }
+    },
+    {
+      "description": "an Off Variation not in the menu is ParseError when the Flag is on",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "gone",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "an Off Variation not in the menu is ParseError when the Flag is off too",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": false,
+        "offVariation": "gone",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a Flag that is off never reads its Rollout, so a broken one still gives Disabled",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": false,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "variation": "gone"
+        },
+        "extra": 1
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Disabled",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "a missing Rollout is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": null,
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a Rollout without a type is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "rules": [],
+        "fallthrough": {
+          "variation": "on"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a null Condition is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              null
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "reordering a Split's entries moves users: [green 9.72, blue 90.28] sends Bucket 9028 to blue",
+      "flag": {
+        "key": "new-dashboard",
+        "salt": "8f3a1c0e5b7d9f2468ace0135796bdf0",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "blue",
+            "kind": "string",
+            "value": "blue"
+          },
+          {
+            "key": "green",
+            "kind": "string",
+            "value": "green"
+          },
+          {
+            "key": "red",
+            "kind": "string",
+            "value": "red"
+          },
+          {
+            "key": "off",
+            "kind": "string",
+            "value": "off"
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "split": [
+            {
+              "variation": "green",
+              "weight": 9.72
+            },
+            {
+              "variation": "blue",
+              "weight": 90.28
+            }
+          ]
+        }
+      },
+      "context": {
+        "userId": "user-123"
+      },
+      "expected": {
+        "variationKey": "blue",
+        "reason": "Split",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "the engine enforces no limits: a string value over the server's 256 characters still matches",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "note",
+                "operator": "in",
+                "values": [
+                  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "attributes": {
+          "note": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "the engine enforces no limits: an Attribute name the server wouldn't accept still works",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "9 lives",
+                "operator": "in",
+                "values": [
+                  true
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "attributes": {
+          "9 lives": true
+        }
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 0,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "the engine enforces no limits: a 51st Rule decides",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-100"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-101"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-102"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-103"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-104"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-105"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-106"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-107"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-108"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-109"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-110"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-111"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-112"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-113"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-114"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-115"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-116"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-117"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-118"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-119"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-120"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-121"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-122"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-123"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-124"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-125"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-126"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-127"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-128"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-129"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-130"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-131"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-132"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-133"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-134"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-135"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-136"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-137"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-138"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-139"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-140"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-141"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-142"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-143"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-144"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-145"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-146"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-147"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-148"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-149"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "off"
+            }
+          },
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "u-1"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": "on",
+        "reason": "TargetingMatch",
+        "ruleIndex": 50,
+        "errorCode": null
+      }
     }
   ]
 }

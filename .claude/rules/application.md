@@ -34,7 +34,7 @@ Layout and reasons: ADR-0010.
 - FluentValidation v12 has no `.Transform()`. Validate cleaned values inside `Must()` lambdas, then clean again in the service before persisting (Names, descriptions, tags, new keys).
 - Reuse the shared rule sets: `ScopeRequestRules` (Project and Environment key and Name), `FlagMetadataRules` (Name, description, tags; the limits and tag pattern are the Domain's `FlagName`, `FlagDescription` and `FlagTags`), `VariationMenuRules`.
 - A config is written only through `Shared/EnvironmentConfigRules.TryConfigure` (HTTP path and seeder alike): it rejects an Archived Flag, parses the rollout once with the engine, adds the 32 KB size limit (UTF-8 bytes) and the rejection of fields the format doesn't define anywhere, then the `rules` count and length limits and the Attribute-name rule (the writer's, never the engine's; errors keyed by path such as `Rollout.rules[2].conditions[0].values`), checks the Off Variation and served Variations against the menu, then calls `FlagDefinition.Configure` with `Rollout.ToJson()`. It returns field errors; `FlagConfigService` throws them as `BanderasValidationException`. `UpdateEnvironmentConfigRequestValidator` checks only that the fields are present and the rollout is a JSON object. The rollout is never sanitized.
-- Variation keys that refer to the menu (Off Variation, rollout `variation` / `otherwise`) match exactly and case-sensitively, uncleaned.
+- Variation keys that refer to the menu (Off Variation, every `variation` in a rollout serve or Split) match exactly and case-sensitively, uncleaned.
 
 ## DTOs
 
