@@ -92,14 +92,82 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
         EnvironmentConfigHealthInput staging = sent.Environments[1];
         staging.IsOn.ShouldBeTrue();
         staging.OffVariation.ShouldBe("off");
-        using JsonDocument rollout = JsonDocument.Parse(staging.Rollout);
-        rollout.RootElement.GetProperty("type").GetString().ShouldBe("rules");
-        rollout
-            .RootElement.GetProperty("fallthrough")
-            .GetProperty("split")[0]
-            .GetProperty("weight")
-            .GetDecimal()
-            .ShouldBe(25m);
+        staging.Rollout.IsValid.ShouldBeTrue();
+        staging.Rollout.Rules.ShouldBeEmpty();
+        staging
+            .Rollout.Fallthrough.ShouldNotBeNull()
+            .Split.ShouldNotBeNull()
+            .ShouldBe([new SplitEntrySummary("on", 25m), new SplitEntrySummary("off", 75m)]);
+    }
+
+    [Fact]
+    public async Task PostHealthAnalysis_RuleValues_NeverReachTheAnalyzerButTheStructureDoesAsync()
+    {
+        // #161: Condition values are personal data (user IDs, email domains, customer names). Only the
+        // Rollout's structure reaches the model.
+        CapturingAiFlagAnalyzer capturer = new();
+        using HttpClient client = CreateClientWithAnalyzer(capturer);
+        await CreateFlagAsync(client, "checkout.new-flow");
+        (
+            await client.PutAsync(
+                $"{FlagsRoute}/checkout.new-flow/environments/production",
+                new StringContent(
+                    """
+                    {"isOn": true, "offVariation": "off", "rollout": {"type": "rules", "rules": [
+                      {"conditions": [{"attribute": "userId", "operator": "in",
+                                       "values": ["u-alice-1987", "u-bob-2024", "qa-carol-77"]}],
+                       "serve": {"variation": "on"}},
+                      {"conditions": [{"attribute": "email", "operator": "endsWith", "values": ["@initech.example"]},
+                                      {"attribute": "customerName", "operator": "in", "values": ["Globex Corporation"]},
+                                      {"attribute": "seats", "operator": "greaterThanOrEqual", "values": [7319]}],
+                       "serve": {"split": [{"variation": "on", "weight": 30}, {"variation": "off", "weight": 70}]}}],
+                      "fallthrough": {"variation": "off"}}}
+                    """,
+                    Encoding.UTF8,
+                    "application/json"
+                )
+            )
+        ).EnsureSuccessStatusCode();
+
+        (await client.PostAsJsonAsync(HealthRoute(), new { })).EnsureSuccessStatusCode();
+
+        // What reached the analyzer, and the prompt the real analyzer would build from it.
+        IReadOnlyList<FlagHealthInput> sent = capturer.CapturedFlags!;
+        string reached =
+            JsonSerializer.Serialize(sent)
+            + AiFlagAnalyzer.BuildProjectPrompt(sent, stalenessThresholdDays: 30);
+        foreach (
+            string value in new[]
+            {
+                "u-alice-1987",
+                "u-bob-2024",
+                "qa-carol-77",
+                "initech",
+                "Globex",
+                "7319",
+            }
+        )
+        {
+            reached.ShouldNotContain(value, Case.Insensitive);
+        }
+
+        RolloutSummary production = sent.ShouldHaveSingleItem().Environments[2].Rollout;
+        production.IsValid.ShouldBeTrue();
+        production.Rules.Count.ShouldBe(2);
+        production.Rules[0].Conditions.ShouldBe([new ConditionSummary("userId", "in", 3)]);
+        production.Rules[0].Serve.Variation.ShouldBe("on");
+        production
+            .Rules[1]
+            .Conditions.ShouldBe([
+                new ConditionSummary("email", "endsWith", 1),
+                new ConditionSummary("customerName", "in", 1),
+                new ConditionSummary("seats", "greaterThanOrEqual", 1),
+            ]);
+        production
+            .Rules[1]
+            .Serve.Split.ShouldNotBeNull()
+            .ShouldBe([new SplitEntrySummary("on", 30m), new SplitEntrySummary("off", 70m)]);
+        production.Fallthrough.ShouldBe(new ServeSummary("off", null));
     }
 
     [Fact]

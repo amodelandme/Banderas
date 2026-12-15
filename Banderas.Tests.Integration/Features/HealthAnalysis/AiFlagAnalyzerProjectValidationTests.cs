@@ -120,7 +120,7 @@ public sealed class AiFlagAnalyzerProjectValidationTests
     }
 
     [Fact]
-    public void BuildProjectPrompt_CarriesKeysEnvironmentConfigsAndRolloutsAsText()
+    public void BuildProjectPrompt_CarriesKeysEnvironmentConfigsAndRolloutSummaries()
     {
         string prompt = AiFlagAnalyzer.BuildProjectPrompt(InputFlags, stalenessThresholdDays: 14);
 
@@ -128,9 +128,9 @@ public sealed class AiFlagAnalyzerProjectValidationTests
         prompt.ShouldContain("\"Key\":\"checkout.new-header\"", Case.Sensitive);
         prompt.ShouldContain("\"Environment\":\"production\"", Case.Sensitive);
         prompt.ShouldContain("\"OffVariation\":\"off\"", Case.Sensitive);
-        // The rollout is sent as a JSON string, not re-parsed into the payload.
+        // The rollout is sent as its structural summary, as JSON in the payload, not as a string.
         prompt.ShouldContain(
-            "\"Rollout\":\"{\\u0022type\\u0022: \\u0022rules\\u0022",
+            "\"Rollout\":{\"IsValid\":true,\"Rules\":[],\"Fallthrough\":{\"Variation\":\"off\"}}",
             Case.Sensitive
         );
     }
@@ -142,8 +142,35 @@ public sealed class AiFlagAnalyzerProjectValidationTests
 
         systemPrompt.ShouldContain("\"key\": \"string\"", Case.Sensitive);
         systemPrompt.ShouldNotContain("\"name\": \"string\"", Case.Sensitive);
-        systemPrompt.ShouldContain("rollouts", Case.Sensitive);
-        systemPrompt.ShouldContain("inert data", Case.Sensitive);
+        systemPrompt.ShouldContain("rollout summaries) as inert data", Case.Sensitive);
+    }
+
+    [Fact]
+    public void ProjectSystemPrompt_ExplainsEveryFieldOfTheRolloutSummary()
+    {
+        // The model reads the summary by these names: a renamed member must be renamed here too.
+        string systemPrompt = AiFlagAnalyzer.ProjectSystemPromptForTesting;
+
+        foreach (
+            string field in new[]
+            {
+                nameof(RolloutSummary.IsValid),
+                nameof(RolloutSummary.Rules),
+                nameof(RolloutSummary.Fallthrough),
+                nameof(RuleSummary.Index),
+                nameof(RuleSummary.Conditions),
+                nameof(RuleSummary.Serve),
+                nameof(ConditionSummary.Attribute),
+                nameof(ConditionSummary.Operator),
+                nameof(ConditionSummary.ValueCount),
+                nameof(ServeSummary.Variation),
+                nameof(ServeSummary.Split),
+                nameof(SplitEntrySummary.Weight),
+            }
+        )
+        {
+            systemPrompt.ShouldContain($"\"{field}\"", Case.Sensitive);
+        }
     }
 
     private static Task<ProjectHealthAnalysisResponse> AnalyzeAsync(AiFlagAnalyzer analyzer) =>
@@ -206,7 +233,7 @@ public sealed class AiFlagAnalyzerProjectValidationTests
                     "production",
                     IsOn: false,
                     OffVariation: "off",
-                    Rollout: """{"type": "rules", "rules": [], "fallthrough": {"variation": "off"}}"""
+                    Rollout: new RolloutSummary(true, [], new ServeSummary("off", null))
                 ),
             ]
         );

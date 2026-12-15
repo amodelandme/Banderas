@@ -482,8 +482,12 @@ DatabaseSeeder ─────────────────────�
    Project with no Flags returns 200 with no assessments, without calling the AI.
 2. `FlagHealthInputBuilder` builds each Flag's definition and its config in every Environment.
    Every operator-written string goes through `IPromptSanitizer` first: Key, Name, description,
-   tags, Variation keys and values, Environment keys, Off Variations and rollout JSON. JSON is
-   sanitized one string value at a time, so it stays valid.
+   tags, Variation keys and values, Environment keys and Off Variations. JSON Variation values are
+   sanitized one string value at a time, so they stay valid. A rollout is never sent: only its
+   `RolloutSummary` (#161), built from the parsed `RulesRollout`: Rule order, each Condition's
+   Attribute, operator and **number** of values, each serve or Split's weights, the Fallthrough,
+   and whether the rollout is valid. Condition values (user IDs, emails, customer names) never
+   reach the model, and a Rule's summary is the same size with 5 values or 500.
 3. The system prompt declares all flag data inert, and the model's output is validated before a
    200 is returned. Assessments are mapped back to the stored Flag Key.
 

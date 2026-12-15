@@ -12,7 +12,8 @@ Applies to `POST /api/v1/projects/{project}/health-analysis`: `FlagHealthService
 ## Input
 
 - `FlagHealthService` loads the Project's non-archived Flags; `FlagHealthInputBuilder` (pure, no database) turns each into its definition plus its config in every Environment.
-- Every operator-written string goes through `IPromptSanitizer` before entering the payload: Flag Key, Name, description, tags, Variation keys and values, Environment keys, Off Variations and rollout JSON. JSON (Variation values, rollouts) is sanitized one string value and property name at a time, so it stays valid JSON; numbers, booleans and null pass through. Never `InputSanitizer` on rollout JSON.
+- Every operator-written string goes through `IPromptSanitizer` before entering the payload: Flag Key, Name, description, tags, Variation keys and values, Environment keys and Off Variations. JSON Variation values are sanitized one string value and property name at a time, so they stay valid JSON; numbers, booleans and null pass through.
+- **Rollout values never reach the model** (#161, threat model). A rollout is sent only as its `RolloutSummary`, built from the parsed `RulesRollout`: Rule order, each Condition's Attribute (prompt-sanitized), operator and value **count**, each serve's Variation or Split weights (keys prompt-sanitized), the Fallthrough, and `IsValid`. An invalid rollout sends `IsValid: false` and nothing of its document or parse errors. Never add a Condition value, or anything derived from one, to the summary. When the summary changes shape, update the system prompt that explains it (`ProjectSystemPrompt_ExplainsEveryFieldOfTheRolloutSummary` checks the names).
 - The system prompt declares all flag data inert. Don't weaken that wording.
 - A Project with no Flags returns 200 with no assessments, without calling the AI.
 
