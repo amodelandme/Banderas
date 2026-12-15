@@ -189,7 +189,7 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 |---------|---------|
 | **Rules** | An ordered list of Rules, then a Fallthrough; the first Rule whose Conditions all hold decides, and its position comes back as `ruleIndex` |
 | **Attributes** | Apps send string, number or boolean `attributes` on evaluate; operators `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan(OrEqual)`, `lessThan(OrEqual)`; numbers compared as exact decimals |
-| **Weighted Splits** | A/B/C tests by weight (0.01% steps) in a Rule or the Fallthrough; existing users keep their Bucket |
+| **Weighted Splits** | Two or more Variations by weight (0.01% steps), in a Rule or the Fallthrough; existing users keep their Bucket |
 | **Strict reading** | An unknown field or operator fails the Flag closed (ADR-0013), so an old SDK never guesses |
 | **One format** | Stored `everyone`, `percentage` and `roles` rollouts converted to Rules with an Audit Entry each, then removed |
 | **Private Health Analysis** | The AI model sees a structural summary of each Rollout, never Condition values |

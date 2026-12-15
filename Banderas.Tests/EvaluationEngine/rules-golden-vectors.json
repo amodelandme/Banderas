@@ -14280,6 +14280,457 @@
         "ruleIndex": 50,
         "errorCode": null
       }
+    },
+    {
+      "description": "no Unicode normalization: an NFD user ID doesn't equal the NFC value",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": [
+                  "José"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "José"
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "no Unicode normalization: an NFD string Attribute doesn't equal the NFC value",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "name",
+                "operator": "in",
+                "values": [
+                  "José"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1",
+        "attributes": {
+          "name": "José"
+        }
+      },
+      "expected": {
+        "variationKey": "off",
+        "reason": "Default",
+        "ruleIndex": null,
+        "errorCode": null
+      }
+    },
+    {
+      "description": "a null required field is ParseError: fallthrough null",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": null
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a null required field is ParseError: conditions null",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": null,
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a null required field is ParseError: values null",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "userId",
+                "operator": "in",
+                "values": null
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a wrongly typed required field is ParseError: rules as an object",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": {},
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "a wrongly typed required field is ParseError: an Attribute name as a number",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": 1,
+                "operator": "in",
+                "values": [
+                  "x"
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "field names are case-sensitive: Rules isn't rules",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "Rules": [],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "field names are case-sensitive: Variation isn't variation",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [],
+        "fallthrough": {
+          "Variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
+    },
+    {
+      "description": "endsWith with a number is ParseError",
+      "flag": {
+        "key": "checkout",
+        "salt": "0123456789abcdef0123456789abcdef",
+        "isOn": true,
+        "offVariation": "off",
+        "variations": [
+          {
+            "key": "on",
+            "kind": "boolean",
+            "value": true
+          },
+          {
+            "key": "off",
+            "kind": "boolean",
+            "value": false
+          }
+        ]
+      },
+      "rollout": {
+        "type": "rules",
+        "rules": [
+          {
+            "conditions": [
+              {
+                "attribute": "email",
+                "operator": "endsWith",
+                "values": [
+                  5
+                ]
+              }
+            ],
+            "serve": {
+              "variation": "on"
+            }
+          }
+        ],
+        "fallthrough": {
+          "variation": "off"
+        }
+      },
+      "context": {
+        "userId": "u-1"
+      },
+      "expected": {
+        "variationKey": null,
+        "reason": "Error",
+        "ruleIndex": null,
+        "errorCode": "ParseError"
+      }
     }
   ]
 }

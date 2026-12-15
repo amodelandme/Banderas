@@ -373,7 +373,7 @@ Rollout JSON, menu Variation keys:     validated, never cleaned
 | Description | 500 chars |
 | Tags | 20 entries × 50 chars, `^[a-z0-9_-]+\z` after lowercasing |
 | Variations | 1–20 per Flag, one kind; key `^[a-z0-9\-_]+\z` ≤ 50 chars; value ≤ 2,000 chars |
-| Rollout | 32 KB (32,768 bytes) of JSON; `rules`: ≤ 50 Rules, ≤ 10 Conditions per Rule, ≤ 500 values per Condition, values 1–256 chars; Attribute names 1–100 chars `^[A-Za-z_][A-Za-z0-9_.-]*\z`; Split weights 0–100 with at most two decimals, adding up to 100 (writer only, never the engine) |
+| Rollout | 32 KB (32,768 bytes) of JSON; `rules`: ≤ 50 Rules, ≤ 10 Conditions per Rule, ≤ 500 values per Condition, values 1–256 chars; Attribute names 1–100 chars `^[A-Za-z_][A-Za-z0-9_.-]*\z` (these are the writer's only, never the engine's); Split weights 0–100 with at most two decimals, adding up to 100 (checked by the engine too) |
 | `userId` | 256 chars, optional |
 | `roles` | 50 entries × 1–100 chars, optional |
 | `attributes` | 50 entries, optional; names as in a Rollout, never `userId` or `roles`; values a string (≤ 256 chars, rejected if cleaning would change it), a number that fits a `decimal`, or a boolean |

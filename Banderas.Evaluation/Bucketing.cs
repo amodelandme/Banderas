@@ -40,12 +40,13 @@ public static class Bucketing
     }
 
     /// <summary>
-    /// Decides whether a Bucket falls inside a percentage rollout: included when
+    /// Decides whether a Bucket falls below a threshold: included when
     /// <c>bucket &lt; percentage × 100</c>. Percentage 0 includes nobody and 100 includes everybody.
+    /// A Split calls it with each entry's running total of weights (<c>Serve.Choose</c>).
     /// </summary>
     /// <param name="bucket">A Bucket from <see cref="GetBucket"/>.</param>
     /// <param name="percentage">
-    /// The rollout percentage, 0 to 100 with at most two decimal places (for example 0.01 or 12.5).
+    /// The threshold in percent, 0 to 100 with at most two decimal places (for example 0.01 or 12.5).
     /// <see cref="decimal"/> keeps the threshold exact: no binary floating-point rounding.
     /// </param>
     public static bool IsIncluded(int bucket, decimal percentage) => bucket < percentage * 100m;

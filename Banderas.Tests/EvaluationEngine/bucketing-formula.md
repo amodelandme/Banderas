@@ -36,7 +36,7 @@ So percentage `0` includes nobody, `100` includes everybody, `0.01` includes onl
 
 A Split applies this rule once per entry, with the **running total** of its weights as the percentage: the user gets the first entry that includes them ([`rules-format.md`](rules-format.md), "Splits"). A two-way Split `[{v, p}, {o, 100 − p}]` serves `v` exactly to the users included at `p`.
 
-Compare exactly, in decimal or integer arithmetic, never in binary floating point: in a `double`, `0.29 × 100` is `28.999999999999996`, which would exclude Bucket 28. Because a valid percentage has at most two decimal places, `percentage × 100` is always a whole number from 0 to 10,000. Parse the percentage into that whole number of hundredths and compare it with the Bucket as integers. The server rejects any other weight when the rollout is saved, so the engine never sees one.
+Compare exactly, in decimal or integer arithmetic, never in binary floating point: in a `double`, `0.29 × 100` is `28.999999999999996`, which would exclude Bucket 28. Because a valid percentage has at most two decimal places, `percentage × 100` is always a whole number from 0 to 10,000. Parse the percentage into that whole number of hundredths and compare it with the Bucket as integers. Any other weight fails the Rollout: the server rejects it when the rollout is saved, and a reader treats it as `ParseError`.
 
 ## Worked example
 

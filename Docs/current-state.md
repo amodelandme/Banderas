@@ -79,7 +79,7 @@ Stryker.NET 5.2.0 on `Banderas.Evaluation`, 2026-12-09:
 | #158 (weighted Splits), 2026-12-14 | 98.37% | 362 | 2 | 4 |
 | #159 (Attributes, the full operator set, exact numbers), 2026-12-14 | 97.56% | 480 | 7 | 5 |
 | #160 (old rollout types removed), 2026-12-14 | 97.35% | 404 | 7 | 4 |
-| #162 (Phase 4 close: 11 more golden vectors, no engine change), 2026-12-15 | **97.35%** | 404 | 7 | 4 |
+| #162 (Phase 4 close: 21 more golden vectors, no engine change), 2026-12-15 | **97.35%** | 404 | 7 | 4 |
 
 The eleven mutants left are equivalent, so no test can kill them: `Evaluator.cs` `flag.Variations ?? []`
 (a null menu has already failed the Off Variation check), both
