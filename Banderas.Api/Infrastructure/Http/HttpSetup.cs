@@ -26,7 +26,15 @@ public static class HttpSetup
                 // A body the parser rejects gives a generic message under the field's path ("$.salt"). The
                 // parser's own message names internal .NET types (input security model §6).
                 options.AllowInputFormatterExceptionMessages = false;
-            });
+            })
+            // The parser's automatic 400 gets the same members as every other validation 400 (KI-013), and no
+            // traceId.
+            .ConfigureApiBehaviorOptions(options =>
+                options.InvalidModelStateResponseFactory = context =>
+                    ProblemResponses.ToResult(
+                        ProblemResponses.Validation(context.HttpContext, context.ModelState)
+                    )
+            );
 
         services.AddCorsPolicies();
         services.AddTrustedForwardedHeaders();

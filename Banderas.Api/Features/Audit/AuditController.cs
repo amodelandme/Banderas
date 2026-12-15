@@ -1,4 +1,5 @@
 using Banderas.Api.Infrastructure.Auth;
+using Banderas.Api.Infrastructure.Http;
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Authorization;
@@ -45,7 +46,7 @@ public sealed class AuditController : ControllerBase
         ValidationResult validation = await _validator.ValidateAsync(query, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         return Ok(await _service.GetEntriesAsync(query, ct));

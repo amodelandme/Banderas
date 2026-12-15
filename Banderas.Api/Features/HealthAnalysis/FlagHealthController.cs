@@ -64,7 +64,7 @@ public sealed class FlagHealthController : ControllerBase
         ValidationResult validation = await _validator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         return Ok(await _service.AnalyzeAsync(project, request, ct));

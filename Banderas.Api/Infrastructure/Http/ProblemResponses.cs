@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 
 namespace Banderas.Api.Infrastructure.Http;
 
@@ -11,6 +12,12 @@ namespace Banderas.Api.Infrastructure.Http;
 public static class ProblemResponses
 {
     public const string ContentType = "application/problem+json";
+
+    /// <summary>The <c>type</c> of every validation 400: RFC 9110's 400 Bad Request.</summary>
+    public const string ValidationType = "https://tools.ietf.org/html/rfc9110#section-15.5.1";
+
+    /// <summary>The <c>detail</c> of every validation 400; the messages are in <c>errors</c>.</summary>
+    public const string ValidationDetail = "One or more validation errors occurred.";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -33,6 +40,28 @@ public static class ProblemResponses
             Instance = context.Request.Path,
         };
 
+    /// <summary>
+    /// A 400 with errors per request field: a validator's (<c>validation.ToDictionary()</c>) or a
+    /// <c>BanderasValidationException</c>'s. Every validation 400 has the same members: type, title, status,
+    /// detail, instance, errors (KI-013).
+    /// </summary>
+    public static ValidationProblemDetails Validation(
+        HttpContext context,
+        IDictionary<string, string[]> errors
+    ) => Complete(context, new ValidationProblemDetails(errors));
+
+    /// <summary>The JSON parser's 400 (a body it rejects, such as an unknown field), in the same shape.</summary>
+    public static ValidationProblemDetails Validation(
+        HttpContext context,
+        ModelStateDictionary modelState
+    ) => Complete(context, new ValidationProblemDetails(modelState));
+
+    /// <summary>A controller's answer to a failed validator: <see cref="Validation(HttpContext, IDictionary{string, string[]})"/> as a result.</summary>
+    public static ObjectResult ValidationResult(
+        HttpContext context,
+        IDictionary<string, string[]> errors
+    ) => ToResult(Validation(context, errors));
+
     /// <summary>Wraps a ProblemDetails in a controller result with its status and content type.</summary>
     public static ObjectResult ToResult(ProblemDetails problem) =>
         new(problem) { StatusCode = problem.Status, ContentTypes = { ContentType } };
@@ -47,6 +76,18 @@ public static class ProblemResponses
         await context.Response.WriteAsync(
             JsonSerializer.Serialize(problem, problem.GetType(), JsonOptions)
         );
+    }
+
+    private static ValidationProblemDetails Complete(
+        HttpContext context,
+        ValidationProblemDetails problem
+    )
+    {
+        problem.Type = ValidationType;
+        problem.Status = StatusCodes.Status400BadRequest;
+        problem.Detail = ValidationDetail;
+        problem.Instance = context.Request.Path;
+        return problem;
     }
 
     private static string TitleFor(int statusCode) =>

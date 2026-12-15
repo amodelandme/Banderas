@@ -78,7 +78,7 @@ public sealed class FlagsController : ControllerBase
         ValidationResult validation = await _createValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         FlagDefinitionResponse created = await _flags.CreateFlagAsync(project, request, caller, ct);
@@ -180,7 +180,7 @@ public sealed class FlagsController : ControllerBase
         ValidationResult validation = await _updateValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         await _flags.UpdateFlagAsync(project, key, request, caller, ct);
@@ -308,7 +308,7 @@ public sealed class FlagsController : ControllerBase
         ValidationResult validation = await _configValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         await _configs.UpdateConfigAsync(project, key, environment, request, caller, ct);

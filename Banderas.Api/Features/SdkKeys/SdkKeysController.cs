@@ -65,7 +65,7 @@ public sealed class SdkKeysController : ControllerBase
         ValidationResult validation = await _validator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         CreatedSdkKeyResponse created = await _service.CreateAsync(

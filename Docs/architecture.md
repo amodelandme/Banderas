@@ -200,7 +200,10 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles) { Attribut
 ### HTTP plumbing (`Infrastructure/Http`)
 
 - Thin controllers. Mutating actions call `IValidator<T>.ValidateAsync()` manually at the top:
-  an invalid request returns `400 ValidationProblemDetails` before any service code runs.
+  an invalid request returns `400 ValidationProblemDetails` before any service code runs. Every
+  validation 400 (a validator's, a `BanderasValidationException`'s, the JSON parser's) is built by
+  `ProblemResponses.Validation`, so all three have the same members: `type`, `title`, `status`,
+  `detail`, `instance`, `errors` (KI-013).
 - `RouteParameterGuard` checks `{project}`, `{environment}` and `{key}` against their key
   patterns (400).
 - `UseExceptionHandler`, first in the pipeline, maps exceptions to RFC 9457 ProblemDetails

@@ -53,6 +53,81 @@ public sealed class ErrorResponseTests : IntegrationTestBase
             .ShouldBe("The Off Variation 'maybe' isn't in the Flag's menu.");
     }
 
+    // KI-013: a validator's 400 and the JSON parser's 400 have the same members as the service's above.
+    [Fact]
+    public async Task ManagementValidatorFailure_Returns400ValidationProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.PostAsync(
+            FlagsRoute,
+            Json(
+                """{"key":"Not_A_Key","name":"x","variations":[{"key":"off","kind":"Boolean","value":"false"}]}"""
+            )
+        );
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            title: "One or more validation errors occurred.",
+            detail: "One or more validation errors occurred.",
+            instance: FlagsRoute,
+            "errors"
+        );
+        body.RootElement.GetProperty("errors")
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(["Key"]);
+    }
+
+    [Fact]
+    public async Task EvaluateValidatorFailure_Returns400ValidationProblemDetailsAsync()
+    {
+        await CreateFlagAsync(Client, "dark-mode");
+        using HttpClient app = await CreateSdkKeyClientAsync("development");
+        string route = "/api/v1/projects/default/environments/development/flags/dark-mode/evaluate";
+
+        HttpResponseMessage response = await app.PostAsync(route, Json("""{"userId":" x "}"""));
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            title: "One or more validation errors occurred.",
+            detail: "One or more validation errors occurred.",
+            instance: route,
+            "errors"
+        );
+        body.RootElement.GetProperty("errors")
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldBe(["UserId"]);
+    }
+
+    [Fact]
+    public async Task JsonParserFailure_Returns400ValidationProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.PostAsync(
+            FlagsRoute,
+            Json(
+                """{"key":"dark-mode","name":"x","salt":"abc","variations":[{"key":"off","kind":"Boolean","value":"false"}]}"""
+            )
+        );
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            title: "One or more validation errors occurred.",
+            detail: "One or more validation errors occurred.",
+            instance: FlagsRoute,
+            "errors"
+        );
+        body.RootElement.GetProperty("errors")
+            .EnumerateObject()
+            .Select(p => p.Name)
+            .ShouldContain("$.salt");
+    }
+
     [Fact]
     public async Task ValidationExceptionWithoutFieldErrors_Returns400ProblemDetailsAsync()
     {
