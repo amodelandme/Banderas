@@ -62,6 +62,26 @@ public static class ProblemResponses
         IDictionary<string, string[]> errors
     ) => ToResult(Validation(context, errors));
 
+    /// <summary>
+    /// The answer to an error the framework raises before any action runs, which carries no message of its own:
+    /// MVC's 415 and the empty 404 and 405 routing leaves (KI-011). The same members as every other error, with
+    /// a detail that says what to change.
+    /// </summary>
+    public static ProblemDetails ForFrameworkError(HttpContext context, int statusCode) =>
+        Create(
+            context,
+            statusCode,
+            statusCode switch
+            {
+                StatusCodes.Status404NotFound => "No route matches this path.",
+                StatusCodes.Status405MethodNotAllowed =>
+                    $"This route doesn't accept {context.Request.Method}.",
+                StatusCodes.Status415UnsupportedMediaType =>
+                    "Send the request body as JSON, with Content-Type: application/json.",
+                _ => "The request failed.",
+            }
+        );
+
     /// <summary>Wraps a ProblemDetails in a controller result with its status and content type.</summary>
     public static ObjectResult ToResult(ProblemDetails problem) =>
         new(problem) { StatusCode = problem.Status, ContentTypes = { ContentType } };
@@ -97,7 +117,9 @@ public static class ProblemResponses
             StatusCodes.Status401Unauthorized => "Unauthorized",
             StatusCodes.Status403Forbidden => "Forbidden",
             StatusCodes.Status404NotFound => "Not Found",
+            StatusCodes.Status405MethodNotAllowed => "Method Not Allowed",
             StatusCodes.Status409Conflict => "Conflict",
+            StatusCodes.Status415UnsupportedMediaType => "Unsupported Media Type",
             StatusCodes.Status429TooManyRequests => "Too Many Requests",
             _ => "An error occurred",
         };

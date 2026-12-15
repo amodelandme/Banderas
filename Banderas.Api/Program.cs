@@ -38,6 +38,9 @@ WebApplication app = builder.Build();
 // Must be first: it wraps the entire pipeline.
 app.UseExceptionHandler(ExceptionHandling.CreateOptions());
 
+// An error response with no body yet (routing's 404 and 405) gets a ProblemDetails on the way out (KI-011).
+app.UseProblemStatusCodePages();
+
 // Before anything reads the client IP or scheme: HTTPS redirection, and the rate limiter's no-credential allowance.
 app.UseForwardedHeaders();
 
