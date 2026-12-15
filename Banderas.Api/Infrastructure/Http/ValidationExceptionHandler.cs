@@ -25,13 +25,10 @@ internal sealed class ValidationExceptionHandler : IExceptionHandler
 
         await ProblemResponses.WriteAsync(
             httpContext,
-            new ValidationProblemDetails(validation.Errors.ToDictionary(e => e.Key, e => e.Value))
-            {
-                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                Status = validation.StatusCode,
-                Detail = validation.Message,
-                Instance = httpContext.Request.Path,
-            }
+            ProblemResponses.Validation(
+                httpContext,
+                validation.Errors.ToDictionary(e => e.Key, e => e.Value)
+            )
         );
 
         return true;

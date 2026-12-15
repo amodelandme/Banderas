@@ -56,7 +56,7 @@ public sealed class ProjectsController : ControllerBase
         ValidationResult validation = await _createProjectValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         ProjectResponse created = await _service.CreateProjectAsync(request, caller, ct);
@@ -129,7 +129,7 @@ public sealed class ProjectsController : ControllerBase
         ValidationResult validation = await _createEnvironmentValidator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         EnvironmentResponse created = await _service.CreateEnvironmentAsync(

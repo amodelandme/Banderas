@@ -21,7 +21,7 @@ Rules to enforce:
 4. Validators are registered with explicit `AddScoped<IValidator<T>, TValidator>()` in the
    feature's `Add…Feature()` method.
    Do not suggest `AddValidatorsFromAssemblyContaining` — it is not used in this project.
-5. Controllers call `ValidateAsync()` manually and return `ValidationProblem()` on failure.
+5. Controllers call `ValidateAsync()` manually and return `ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary())` on failure, never `ValidationProblem()`, which drops `type`, `detail` and `instance`.
    `FluentValidation.AspNetCore` and `AddFluentValidationAutoValidation()` are not used.
 6. All async methods must propagate `CancellationToken` through every call site, including
    repository calls and external service calls.

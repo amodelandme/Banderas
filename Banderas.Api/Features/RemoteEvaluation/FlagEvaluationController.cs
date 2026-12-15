@@ -81,7 +81,7 @@ public sealed class FlagEvaluationController : ControllerBase
         ValidationResult validation = await _validator.ValidateAsync(request, ct);
         if (!validation.IsValid)
         {
-            return ValidationProblem(new ValidationProblemDetails(validation.ToDictionary()));
+            return ProblemResponses.ValidationResult(HttpContext, validation.ToDictionary());
         }
 
         FlagEvaluationResponse detail = await _service.EvaluateAsync(

@@ -359,7 +359,8 @@ so a server-owned field such as the salt can't be set.
 - ASP.NET Core default body limit (28.6MB) as backstop
 
 ### 6. Structured Error Responses
-`ValidationProblemDetails` (RFC 9110 compliant) for all `400` responses; every
+`ValidationProblemDetails` (RFC 9110 compliant) for all `400` responses, with the
+same members whichever check failed (`ProblemResponses.Validation`, KI-013); every
 other error, 401, 403 and 429 included, is a ProblemDetails of one shape
 (`type`, `title`, `status`, `detail`, `instance`), declared in OpenAPI. No
 stack traces, connection strings, or entity names in HTTP responses.

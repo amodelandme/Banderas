@@ -102,7 +102,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 1. **Spec Phase 5 — Delivery to Apps** (`Docs/roadmap.md`; ADR-0003, ADR-0004): the Ruleset
    endpoint, the in-memory Ruleset, OFREP and the OpenFeature .NET provider. The SDK ships
    `rules-format.md` as it stands, so settle the OFREP context mapping and `formatVersion` in that
-   spec. Fix KI-011 and KI-013 before a generated client or SDK promises one error shape.
+   spec. Fix KI-011 before a generated client or SDK promises one error shape (KI-013, the
+   validator 400s' missing members, is fixed).
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use
@@ -145,18 +146,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
   `ForwardedHeaders__KnownNetworks__0` to the ingress subnet in CIDR notation (Container Apps' ingress
   addresses change, so trust its subnet rather than single addresses). Then check that a 429 from one
   client IP leaves another alone.
-
-### KI-013 — Validator 400s and service 400s have different bodies
-
-- A request a validator rejects (any controller's `ValidationProblem(...)`, for example evaluate with
-  `"userId": " x "`) gets `application/problem+json` with only `title`, `status` and `errors`. A
-  `BanderasValidationException` 400 (for example a rollout `TryConfigure` rejects) also has `type`,
-  `detail` and `instance`, written by `ProblemResponses`. `.claude/rules/api.md` says they share one
-  shape. Found running the smoke requests for #162.
-- **Impact:** low. Both carry `errors` keyed by field; a client that reads `detail` or `type` gets
-  nothing from the more common one.
-- **Fix:** answer validator failures through `ProblemResponses` (or throw
-  `BanderasValidationException`), and assert every member on one validator 400 per route family.
 
 ---
 
