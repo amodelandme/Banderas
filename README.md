@@ -9,7 +9,7 @@ with AI-assisted flag analysis and a first-class .NET SDK as core product featur
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com)
 [![CI](https://img.shields.io/github/actions/workflow/status/amodelandme/Banderas/ci.yml?label=CI&logo=github)](https://github.com/amodelandme/Banderas/actions)
 [![Tests](https://img.shields.io/badge/Tests-604%20passing-brightgreen?logo=github)](#testing)
-[![Phase](https://img.shields.io/badge/Phase-3%20Complete-brightgreen)](#️-roadmap)
+[![Phase](https://img.shields.io/badge/Phase-4%20Complete-brightgreen)](#️-roadmap)
 
 ---
 
@@ -148,7 +148,7 @@ Every error returns an `application/problem+json` response conforming to RFC 945
 A Flag Key is unique in its Project, enforced by a plain unique index on `(Project, Key)` that includes archived rows. Archiving is terminal and soft: the Flag leaves every list and GET, but its Key stays taken, so old code calling that Key can never read an unrelated new Flag. Concurrent creates that slip past the application check hit the index, and Postgres error `23505` becomes a `409`.
 
 ### Frozen, Deterministic Bucketing
-Percentage rollouts hash the Flag Key, the Flag's server-generated salt and the user ID with SHA-256 into one of 10,000 Buckets (0.01% steps). The formula is frozen and pinned by golden test vectors every SDK must pass. Renaming a Flag never changes a user's Bucket, and a user gets the same Bucket in every Environment.
+Weighted Splits hash the Flag Key, the Flag's server-generated salt and the user ID with SHA-256 into one of 10,000 Buckets (0.01% steps). The formula is frozen and pinned by golden test vectors every SDK must pass. Renaming a Flag never changes a user's Bucket, and a user gets the same Bucket in every Environment.
 
 ### Endpoint-Scoped AI Availability
 Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpoint` registers `UnavailableAiFlagAnalyzer`, so non-AI endpoints still start and only `POST /api/v1/projects/{project}/health-analysis` returns the documented `503`.
@@ -163,8 +163,8 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 |---------|---------|
 | **Projects and Environments** | Every Flag belongs to a Project; Environments are per-Project data with an "is production" marker |
 | **Flag definition + per-Environment config** | One definition (Key, Name, description, tags, Variations, salt) and one config per Environment (on/off, Off Variation, rollout) |
-| **Rollouts** | `everyone`, `percentage` (0.01% steps, frozen SHA-256 bucketing) and `roles` (ASCII case-insensitive), each naming the Variations it serves |
-| **Evaluation Details** | Every evaluation returns the Variation, its value as real JSON, a Reason (`Disabled`, `Default`, `Split`, `TargetingMatch`, `Error`) and an error code |
+| **Rollouts** | One `rules` format: ordered Rules on `userId`, `roles` and any Attribute the app sends, then a Fallthrough; each serves one Variation or a weighted Split (0.01% steps, frozen SHA-256 bucketing) |
+| **Evaluation Details** | Every evaluation returns the Variation, its value as real JSON, a Reason (`Disabled`, `Default`, `Split`, `TargetingMatch`, `Error`), an error code and the `ruleIndex` of the Rule that decided |
 | **Input validation** | FluentValidation v12 with two-point sanitization (`InputSanitizer` + validators) on all write paths |
 | **Route parameter hardening** | `RouteParameterGuard` checks Project, Environment and Flag Key route values |
 | **Key uniqueness** | Flag Keys are unique per Project and never reused, enforced by a unique index that includes archived rows |
@@ -183,7 +183,19 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 | **AI response contract validation** | `AiFlagAnalyzer` validates model output before returning — full flag coverage, allowed status values, non-empty summary |
 | **Archived state terminal enforcement** | Every definition and config change to an archived Flag is rejected with 409 |
 
-### ✅ Recently Completed (Phase 3 — Two Security Planes)
+### ✅ Recently Completed (Phase 4 — Targeting)
+
+| Feature | Details |
+|---------|---------|
+| **Rules** | An ordered list of Rules, then a Fallthrough; the first Rule whose Conditions all hold decides, and its position comes back as `ruleIndex` |
+| **Attributes** | Apps send string, number or boolean `attributes` on evaluate; operators `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan(OrEqual)`, `lessThan(OrEqual)`; numbers compared as exact decimals |
+| **Weighted Splits** | Two or more Variations by weight (0.01% steps), in a Rule or the Fallthrough; existing users keep their Bucket |
+| **Strict reading** | An unknown field or operator fails the Flag closed (ADR-0013), so an old SDK never guesses |
+| **One format** | Stored `everyone`, `percentage` and `roles` rollouts converted to Rules with an Audit Entry each, then removed |
+| **Private Health Analysis** | The AI model sees a structural summary of each Rollout, never Condition values |
+| **SDK spec** | `rules-format.md` plus language-neutral golden vectors every SDK must pass |
+
+### ✅ Phase 3 — Two Security Planes
 
 | Feature | Details |
 |---------|---------|
@@ -208,7 +220,6 @@ Azure OpenAI integration is behind `IAiFlagAnalyzer`. Missing `AzureOpenAI:Endpo
 
 | Phase | Feature |
 |-------|---------|
-| **4** | Targeting rules, user targeting, weighted splits |
 | **5** | OpenFeature .NET provider with local evaluation; OFREP endpoints for browser and mobile |
 | **6** | Flag-debt AI and a Roslyn cleanup CLI |
 | **7** | v1.0 on Azure: `azd` + Bicep, CD, load test, public image |
@@ -352,7 +363,8 @@ POST /api/v1/projects/default/environments/production/flags/checkout.new-header/
 Authorization: Bearer bnd_srv_…
 {
   "userId": "user-123",
-  "roles": ["beta-tester"]
+  "roles": ["beta-tester"],
+  "attributes": { "country": "NL", "seats": 50, "isBeta": true }
 }
 ```
 
@@ -363,11 +375,12 @@ Authorization: Bearer bnd_srv_…
   "value": true,
   "reason": "Split",
   "errorCode": null,
-  "errorMessage": null
+  "errorMessage": null,
+  "ruleIndex": null
 }
 ```
 
-A broken config gives `200` with reason `Error`, an error code and no value: the caller serves its own default value.
+`ruleIndex` is the 0-based position of the Rule that decided, or `null` when the Fallthrough did. A broken config gives `200` with reason `Error`, an error code and no value: the caller serves its own default value.
 
 ### AI Flag Health
 
@@ -540,7 +553,7 @@ Phase 1  ✅  MVP Completion — validation, CI, error handling, tests, telemetr
 Phase 1.5 ✅  Azure Foundation + AI — Key Vault, App Insights, AI analysis endpoint
 Phase 2  ✅  Model Reset & Shared Engine — projects, flag Key, aggregate split, Banderas.Evaluation
 Phase 3  ✅  Two Security Planes — OIDC/Entra for people, SDK keys for apps, rate limits, audit
-Phase 4      Targeting — attribute rules, user targeting, weighted splits
+Phase 4  ✅  Targeting — attribute rules, user targeting, weighted splits
 Phase 5  ⭐  Delivery to Apps — OpenFeature provider, Ruleset sync, OFREP, NuGet
 Phase 6      Insight & AI — evaluation debugging, flag-debt AI, Roslyn cleanup CLI
 Phase 7  🚀  v1.0 on Azure — azd + Bicep, CD, load test, public image, launch
@@ -593,6 +606,16 @@ Phase 8      Admin UI
 - [x] Rate limits per person, key and client IP (#127)
 - [x] `401`, `403` and `429` as ProblemDetails, declared in OpenAPI (#140, #145)
 - [x] No endpoint anonymous except `/health/live` and `/health/ready`
+
+### Phase 4 Definition of Done
+
+- [x] Key patterns anchored by `\z` (#155); strict reading of rollouts (ADR-0013, #156)
+- [x] `rules` rollouts: Rules, Conditions, Fallthrough, `ruleIndex` (#157)
+- [x] Weighted Splits in a Rule or the Fallthrough (#158)
+- [x] `attributes` on evaluate and the full operator set (#159)
+- [x] Old rollout types converted to Rules and removed (#160)
+- [x] Health Analysis sends a structural summary, never Condition values (#161)
+- [x] Docs sweep and mutation baseline (#162)
 
 ---
 

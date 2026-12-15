@@ -1,6 +1,6 @@
 # Bucketing formula (frozen)
 
-This is how Banderas puts a user in a **Bucket** for a percentage rollout. The server's evaluation engine (`Banderas.Evaluation.Bucketing`) and every SDK must produce the same Bucket for the same inputs. [`bucketing-golden-vectors.json`](bucketing-golden-vectors.json) in this folder checks that.
+This is how Banderas puts a user in a **Bucket** for a weighted **Split** ([`rules-format.md`](rules-format.md)). The server's evaluation engine (`Banderas.Evaluation.Bucketing`) and every SDK must produce the same Bucket for the same inputs. [`bucketing-golden-vectors.json`](bucketing-golden-vectors.json) in this folder checks that.
 
 The formula is frozen by [ADR-0006](../../Docs/Decisions/adr/0006-frozen-bucketing-formula.md). Changing any step below needs a new ADR and a versioned bucketing scheme, because a change moves users between Buckets in every rollout.
 
@@ -26,7 +26,7 @@ The **Environment** is not an input, so a user is in the same Bucket in every En
 
 ## Threshold rule
 
-A rollout percentage is a decimal from 0 to 100 with at most two decimal places. A user is **included** when:
+A threshold `percentage` is a decimal from 0 to 100 with at most two decimal places. A user is **included** when:
 
 ```
 bucket < percentage × 100
@@ -34,7 +34,9 @@ bucket < percentage × 100
 
 So percentage `0` includes nobody, `100` includes everybody, `0.01` includes only Bucket 0, and `12.5` includes Buckets 0–1,249.
 
-Compare exactly, in decimal or integer arithmetic, never in binary floating point: in a `double`, `0.29 × 100` is `28.999999999999996`, which would exclude Bucket 28. Because a valid percentage has at most two decimal places, `percentage × 100` is always a whole number from 0 to 10,000. Parse the percentage into that whole number of hundredths and compare it with the Bucket as integers. The server rejects any other percentage when the rollout is saved, so the engine never sees one.
+A Split applies this rule once per entry, with the **running total** of its weights as the percentage: the user gets the first entry that includes them ([`rules-format.md`](rules-format.md), "Splits"). A two-way Split `[{v, p}, {o, 100 − p}]` serves `v` exactly to the users included at `p`.
+
+Compare exactly, in decimal or integer arithmetic, never in binary floating point: in a `double`, `0.29 × 100` is `28.999999999999996`, which would exclude Bucket 28. Because a valid percentage has at most two decimal places, `percentage × 100` is always a whole number from 0 to 10,000. Parse the percentage into that whole number of hundredths and compare it with the Bucket as integers. Any other weight fails the Rollout: the server rejects it when the rollout is saved, and a reader treats it as `ParseError`.
 
 ## Worked example
 

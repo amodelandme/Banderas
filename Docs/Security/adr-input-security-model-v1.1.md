@@ -169,6 +169,7 @@ against its key pattern (400) before any service code runs.
 |---|---|---|
 | `userId` | Log injection, oversized value, server and SDK hashing different bytes | Optional, max 256 chars. **Rejected (400) if `InputSanitizer.Clean(value) != value`**, never cleaned. Logged only as an 8-character SHA-256 fingerprint |
 | `roles` | Oversized array, injection via role strings | Optional, max 50 entries, each 1–100 chars, **rejected (400) if cleaning would change it** |
+| `attributes` (#159) | Oversized map, personal data in logs, server and SDK comparing different values, numbers that round | Optional, at most 50; names 1–100 chars `^[A-Za-z_][A-Za-z0-9_.-]*\z`, never `userId` or `roles` (400 points to the top-level field); values a string (≤ 256 chars, **rejected (400) if cleaning would change it**), a number that fits a `decimal` exactly, or a boolean; `null`, arrays and objects are 400. Passed to the engine unchanged; never logged, audited or sent to the AI model |
 | Unknown fields (e.g. `defaultValue`) | Mass assignment, silent typos | 400 |
 | `Authorization` | Anonymous use, a key for one Environment reading another, a person's JWT used as an app | **SdkKey scheme only (#126):** no key, an unknown or revoked key, or a JWT → 401; a key for another Project or Environment (or one that doesn't exist) → 403 |
 
@@ -327,7 +328,7 @@ two-point pattern no longer applies to evaluation. `EvaluateFlagRequestValidator
 rejects a user ID or role that `InputSanitizer.Clean()` would change (leading or
 trailing whitespace, control characters), and `FlagEvaluationService` passes the
 values to the engine (`Banderas.Evaluation`) exactly as sent. Reason: the engine
-hashes the user ID for percentage rollouts, and the SDK (Phase 5) runs the same
+hashes the user ID for Splits (and, since Phase 4, tests Attributes exactly as sent), and the SDK (Phase 5) runs the same
 engine in-process with no server to clean its inputs. If the server cleaned
 silently, the same user could land in different Buckets on the server and in the
 SDK. Rejecting makes the caller fix the value once, everywhere. Other inputs

@@ -2,7 +2,7 @@
 
 This is the `rules` **Rollout**: how a **Flag** that is on picks a **Variation** for one user. The server's engine (`Banderas.Evaluation`) and every SDK must give the same result for the same Flag, Rollout and context. [`rules-golden-vectors.json`](rules-golden-vectors.json) in this folder checks that.
 
-The format is being built in steps (spec #154). This page describes what exists today: **Rules on the built-in `userId` and `roles` and on any Attribute the application sends, with the full operator set, each serving one Variation or a weighted Split**.
+This is the complete format of Phase 4 (spec #154): an ordered list of **Rules** on the built-in `userId` and `roles` and on any **Attribute** the application sends, then a **Fallthrough**, each serving one Variation or a weighted **Split**. It is the only Rollout format; Phase 5's SDKs read exactly this.
 
 ## Document
 
@@ -133,7 +133,18 @@ A Split needs the Flag's salt and the user's ID. They are checked **only when a 
 
 A Rule may serve the same Variation as the Fallthrough; it still reports `TargetingMatch` and its index.
 
-On every error there is no Variation, no value and no `ruleIndex`.
+## Results
+
+| What decided | Reason | `ruleIndex` | Error code |
+|---|---|---|---|
+| A Rule serving one Variation | `TargetingMatch` | the Rule's 0-based position | `null` |
+| A Rule serving a Split | `Split` | the Rule's 0-based position | `null` |
+| The Fallthrough serving one Variation | `Default` | `null` | `null` |
+| The Fallthrough serving a Split | `Split` | `null` | `null` |
+| The Flag is off | `Disabled` | `null` | `null` |
+| Any error above | `Error` | `null` | `FlagNotFound`, `ParseError` or `TargetingKeyMissing` |
+
+On every error there is no Variation, no value and no `ruleIndex`: the application serves its own Default Value. There are no other Reasons or error codes. `ruleIndex` is a position, not an identity: adding, removing or reordering Rules changes it.
 
 ## Limits
 
@@ -154,6 +165,6 @@ The engine enforces **no size or count limits**: a reader must accept any docume
 }
 ```
 
-`context.userId`, `context.roles` and `context.attributes` may be absent; an Attribute's value may be `null` (missing). Read numbers in `rollout` and `attributes` as decimals: some vectors depend on `0.30` equalling `0.3`. `expected.variationKey`, `ruleIndex` and `errorCode` may be `null`. Evaluate `rollout` (as JSON text) for `context` and compare all four expected fields. Error messages are never part of a vector: their wording is the implementation's own.
+Two optional fields widen a vector: `evaluatedKey`, the Flag Key the application asks for when it isn't `flag.key` (the `FlagNotFound` vector), and a `rollout` of `null`, a Flag stored without a Rollout. `context.userId`, `context.roles` and `context.attributes` may be absent; an Attribute's value may be `null` (missing). Read numbers in `rollout` and `attributes` as decimals: some vectors depend on `0.30` equalling `0.3`. `expected.variationKey`, `ruleIndex` and `errorCode` may be `null`. Evaluate `rollout` (as JSON text) for `context` and compare all four expected fields. Error messages are never part of a vector: their wording is the implementation's own.
 
 The file is UTF-8 and stores non-ASCII characters literally. Add rows freely; never change an existing row's expectation without a spec change.

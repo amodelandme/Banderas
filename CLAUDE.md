@@ -45,7 +45,7 @@ Dependency direction: `Banderas.Api` → `Banderas.Domain` and `Banderas.Api` �
 - **Regex.** Prefer `[GeneratedRegex]` over `new Regex(...)`. Anchor validation regexes with `\z`, never `$`: in .NET `$` also matches before a final `\n`, so `^[a-z]+$` accepts `"on\n"` (KI-010, #155).
 - **`var`.** Only when the type is apparent from a `new` expression. Factory and validator calls get explicit types (IDE0008, fails CI).
 - **Auth.** No endpoint is anonymous except `/health/live` and `/health/ready` (`AnonymousEndpointTests`). Management controllers carry `[Authorize(Policy = AuthPolicies.…)]`; mutating actions take a `Caller` parameter (bound from the JWT) and pass it to their service (ADR-0012). The evaluate route takes an SDK Key, never a JWT (`AuthPolicies.SdkKey`), and is the only route with CORS.
-- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no targeting, SDK or Ruleset endpoints, Redis or UI yet).
+- **Scope.** Respect the "not now" guardrails in `Docs/current-state.md` (no SDK, Ruleset or OFREP endpoints, Segments, Redis or UI yet).
 
 ## Gotcha
 

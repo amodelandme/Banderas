@@ -20,7 +20,7 @@ internal sealed class ApiInfoTransformer : IOpenApiDocumentTransformer
             Version = "v1",
             Description =
                 "Azure-native, .NET-first feature flag evaluation service. "
-                + "Supports percentage rollouts, role-based targeting, and "
+                + "Supports targeting Rules on user Attributes, weighted Splits, and "
                 + "deterministic user bucketing. Includes AI-assisted flag health analysis.",
             Contact = new OpenApiContact
             {

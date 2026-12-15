@@ -49,7 +49,7 @@ public sealed class RulesGoldenVectorTests
             flag.GetProperty("salt").GetString()!,
             flag.GetProperty("isOn").GetBoolean(),
             flag.GetProperty("offVariation").GetString()!,
-            vector.GetProperty("rollout").GetRawText()
+            OptionalRawJson(vector, "rollout")
         );
         JsonElement context = vector.GetProperty("context");
         EvaluationContext evaluationContext = new(
@@ -66,7 +66,7 @@ public sealed class RulesGoldenVectorTests
 
         EvaluationDetail detail = Evaluator.Evaluate(
             new Ruleset([rulesetFlag]),
-            rulesetFlag.Key,
+            OptionalString(vector, "evaluatedKey") ?? rulesetFlag.Key,
             evaluationContext
         );
 
@@ -90,6 +90,11 @@ public sealed class RulesGoldenVectorTests
         element.TryGetProperty(property, out JsonElement value)
         && value.ValueKind == JsonValueKind.String
             ? value.GetString()
+            : null;
+
+    private static string? OptionalRawJson(JsonElement element, string property) =>
+        element.GetProperty(property) is { ValueKind: not JsonValueKind.Null } value
+            ? value.GetRawText()
             : null;
 
     private static JsonElement[] Vectors()

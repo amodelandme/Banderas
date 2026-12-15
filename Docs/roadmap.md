@@ -48,7 +48,7 @@ The plan was re-sequenced after the December 2026 architecture review. Decisions
 | 1.5 | Azure Foundation + AI Integration | ✅ Complete |
 | 2 | Model Reset & Shared Evaluation Engine | ✅ Complete |
 | 3 | Two Security Planes | ✅ Complete |
-| 4 | Targeting | Planned |
+| 4 | Targeting | ✅ Complete |
 | 5 | Delivery to Apps (SDK) | ⭐ Key milestone |
 | 6 | Insight & AI | Planned |
 | 7 | v1.0 on Azure | 🚀 Launch |
@@ -158,27 +158,34 @@ every endpoint, and `AnonymousEndpointTests` fails on any anonymous one but the 
 
 ---
 
-## 🎯 Phase 4 — Targeting
+## ✅ Phase 4 — Targeting
 
 **Before the targeting spec:** #118 (done). **Before the engine work:** KI-010, with every
 key pattern anchored by `\z` (#155).
 
 Design session: 14 December 2026. Decisions: ADR-0013; the spec issue records the rest.
 
-* [ ] One Rollout shape: ordered Rules (Conditions joined by AND, first match wins), then a
-      Fallthrough. A Rule or the Fallthrough serves a Variation or a Split
-* [ ] Attributes on the Evaluation context: string, number or boolean
-* [ ] Conditions: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
-      `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual`
-* [ ] User targeting by ID and by role, as Conditions on the built-in `userId` and `roles`
-* [ ] Weighted Splits across Variations, on the frozen Bucket (no new bucketing ADR)
-* [x] Readers reject unknown fields (ADR-0013)
-* [ ] `everyone`, `percentage` and `roles` converted to Rules by a migration, then removed
-* [ ] Health Analysis sends the model a summary of each Rollout, never Condition values
-* [ ] Language-neutral golden vectors and an SDK-author spec for Rules
+Spec #154, tickets #155–#162.
+
+* [x] Every key pattern anchored by `\z` (KI-010) — #155
+* [x] One Rollout shape: ordered Rules (Conditions joined by AND, first match wins), then a
+      Fallthrough. A Rule or the Fallthrough serves a Variation or a Split — #157
+* [x] Attributes on the Evaluation context: string, number or boolean — #159
+* [x] Conditions: `in`, `notIn`, `startsWith`, `endsWith`, `contains`, `greaterThan`,
+      `greaterThanOrEqual`, `lessThan`, `lessThanOrEqual` — #157, #159
+* [x] User targeting by ID and by role, as Conditions on the built-in `userId` and `roles` — #157
+* [x] Weighted Splits across Variations, on the frozen Bucket (no new bucketing ADR) — #158
+* [x] Readers reject unknown fields (ADR-0013) — #156
+* [x] `everyone`, `percentage` and `roles` converted to Rules by a migration, then removed — #160
+* [x] Health Analysis sends the model a summary of each Rollout, never Condition values — #161
+* [x] Language-neutral golden vectors and an SDK-author spec for Rules
+      (`Banderas.Tests/EvaluationEngine/rules-format.md`) — #157–#160, #162
+* [x] Docs sweep; engine mutation score kept at 95% or higher — #162
 
 **Done when:** rules evaluate through the shared engine and are covered by golden tests, so
-the SDK ships with the complete Ruleset format.
+the SDK ships with the complete Ruleset format. ✅ Met: `rules` is the only Rollout type,
+`rules-golden-vectors.json` pins every rule in `rules-format.md`, and Stryker scores the engine
+above 95%.
 
 ---
 
