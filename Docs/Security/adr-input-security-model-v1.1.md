@@ -209,6 +209,7 @@ revoke; each Environment holds two active keys of each kind for that reason.
 |---|---|---|
 | `stalenessThresholdDays` | Out-of-range value | 1–365 |
 | Stored Flag data sent to the model | Prompt injection | Every operator-written string through `IPromptSanitizer`, inert-data system prompt, output validation |
+| Rollout Condition values (user IDs, emails, customer names) | Personal data sent to a third-party model; unbounded prompt cost | **Rollout values never reach the model.** Only a structural summary of each parsed rollout does (`RolloutSummary`, #161): Rule order, each Condition's Attribute, operator and number of values, each serve and Split weight, the Fallthrough, and whether it is valid. An invalid rollout sends only `IsValid: false`. A Rule's summary is the same size with 5 values or 500 |
 | Repeated calls | Runaway Azure OpenAI cost | Editor or Admin only; its own rate-limit Allowance per person: a burst of 3, then one every 6 minutes |
 
 ### `GET /api/v1/audit` (#125, Admin)
@@ -462,6 +463,9 @@ Identical private static methods in both `CreateFlagRequestValidator` and
   them through `IVariationReader`, #118)
 - When Phase 1.5 introduces the AI endpoint, a new ADR must document the prompt
   injection threat model specifically
+- Rollout Condition values never reach the AI model: Health Analysis sends only a
+  structural summary of each rollout (#161). A change that sends a value, or anything
+  derived from one, changes this security boundary
 
 ---
 

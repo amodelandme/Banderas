@@ -30,11 +30,11 @@ public sealed record FlagHealthInput(
 /// <param name="IsOn">Whether the Flag is on in this Environment.</param>
 /// <param name="OffVariation">The key of the Variation served while the Flag is off.</param>
 /// <param name="Rollout">
-/// The rollout document's JSON text, after prompt sanitization only (never <c>InputSanitizer</c>).
+/// The structure of the rollout, never the document itself: no Condition value reaches the model (#161).
 /// </param>
 public sealed record EnvironmentConfigHealthInput(
     string Environment,
     bool IsOn,
     string OffVariation,
-    string Rollout
+    RolloutSummary Rollout
 );

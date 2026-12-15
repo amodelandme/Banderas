@@ -25,10 +25,10 @@ public static class FlagHealthInputBuilder
     /// </summary>
     /// <remarks>
     /// Every operator-written string goes through <paramref name="sanitizer"/>: Key, Name, description, tags,
-    /// Variation keys and values, Environment keys, Off Variations and rollout JSON. Rollout JSON gets prompt
-    /// sanitization only, never <c>InputSanitizer</c>. The Variation kind is enum-derived, not operator input.
-    /// Variation values and rollouts are JSON, so they are sanitized string by string (see
-    /// <see cref="SanitizeJson"/>).
+    /// Variation keys and values, Environment keys and Off Variations. The Variation kind is enum-derived, not
+    /// operator input. Variation values are JSON, so they are sanitized string by string (see
+    /// <see cref="SanitizeJson"/>). A rollout is never sent: only its <see cref="RolloutSummary"/>, which leaves
+    /// out every Condition value and sanitizes the Attribute names and Variation keys it keeps.
     /// </remarks>
     public static IReadOnlyList<FlagHealthInput> Build(
         IReadOnlyList<Environment> environments,
@@ -77,7 +77,11 @@ public static class FlagHealthInputBuilder
             sanitizer.Sanitize(environment.Key),
             config.IsOn,
             sanitizer.Sanitize(config.OffVariation),
-            SanitizeJson(config.Rollout, sanitizer)
+            RolloutSummary.From(
+                config.Rollout,
+                flag.Variations.Select(variation => variation.Key),
+                sanitizer
+            )
         );
     }
 
@@ -85,8 +89,7 @@ public static class FlagHealthInputBuilder
     /// Sanitizes a JSON document string by string: every string value and property name goes through the
     /// prompt sanitizer, and numbers, booleans and null stay as they are, since they can't carry text. The
     /// result is still the same JSON shape, and each string is capped on its own instead of the whole document
-    /// being cut at the sanitizer's length limit (a rollout can be four times that). Text that isn't JSON is
-    /// sanitized whole.
+    /// being cut at the sanitizer's length limit. Text that isn't JSON is sanitized whole.
     /// </summary>
     private static string SanitizeJson(string json, IPromptSanitizer sanitizer)
     {
