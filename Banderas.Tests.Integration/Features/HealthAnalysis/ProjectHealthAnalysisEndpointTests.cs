@@ -119,7 +119,7 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
                        "serve": {"variation": "on"}},
                       {"conditions": [{"attribute": "email", "operator": "endsWith", "values": ["@initech.example"]},
                                       {"attribute": "customerName", "operator": "in", "values": ["Globex Corporation"]},
-                                      {"attribute": "seats", "operator": "greaterThanOrEqual", "values": [7319]}],
+                                      {"attribute": "seats", "operator": "greaterThanOrEqual", "values": [7319.5]}],
                        "serve": {"split": [{"variation": "on", "weight": 30}, {"variation": "off", "weight": 70}]}}],
                       "fallthrough": {"variation": "off"}}}
                     """,
@@ -144,14 +144,17 @@ public sealed class ProjectHealthAnalysisEndpointTests : IntegrationTestBase
                 "qa-carol-77",
                 "initech",
                 "Globex",
-                "7319",
+                // Not a whole number: four digits alone could occur in a timestamp's fraction of a second.
+                "7319.5",
             }
         )
         {
             reached.ShouldNotContain(value, Case.Insensitive);
         }
 
-        RolloutSummary production = sent.ShouldHaveSingleItem().Environments[2].Rollout;
+        RolloutSummary production = sent.ShouldHaveSingleItem()
+            .Environments.Single(e => e.Environment == "production")
+            .Rollout;
         production.IsValid.ShouldBeTrue();
         production.Rules.Count.ShouldBe(2);
         production.Rules[0].Conditions.ShouldBe([new ConditionSummary("userId", "in", 3)]);

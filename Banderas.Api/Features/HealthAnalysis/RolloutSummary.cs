@@ -93,6 +93,10 @@ public sealed record ServeSummary(
         IReadOnlyList<SplitEntrySummary>? Split
 )
 {
+    /// <summary>
+    /// Summarizes a serve of a valid rollout, where exactly one of <see cref="Serve.Variation"/> and
+    /// <see cref="Serve.Split"/> is set (<see cref="Rollout.Parse(string?)"/> checked it).
+    /// </summary>
     internal static ServeSummary From(Serve serve, IPromptSanitizer sanitizer) =>
         serve.Split is null
             ? new(sanitizer.Sanitize(serve.Variation!), null)

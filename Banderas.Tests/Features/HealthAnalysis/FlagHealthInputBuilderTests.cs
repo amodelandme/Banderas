@@ -224,7 +224,7 @@ public sealed class FlagHealthInputBuilderTests
               {"conditions":[{"attribute":"userId","operator":"in","values":["u-alice-1987"]},
                              {"attribute":"email","operator":"endsWith","values":["@initech.example"]},
                              {"attribute":"customer","operator":"contains","values":["Globex Corporation"]},
-                             {"attribute":"seats","operator":"lessThan","values":[4242]}],
+                             {"attribute":"seats","operator":"lessThan","values":[4242.5]}],
                "serve":{"variation":"on"}}],
              "fallthrough":{"variation":"off"}}
             """
@@ -238,7 +238,8 @@ public sealed class FlagHealthInputBuilderTests
         prompt.ShouldNotContain("u-alice-1987", Case.Insensitive);
         prompt.ShouldNotContain("initech", Case.Insensitive);
         prompt.ShouldNotContain("Globex", Case.Insensitive);
-        prompt.ShouldNotContain("4242", Case.Insensitive);
+        // Not a whole number: four digits alone could occur in a timestamp's fraction of a second.
+        prompt.ShouldNotContain("4242.5", Case.Insensitive);
         prompt.ShouldContain("\"Attribute\":\"customer\"", Case.Sensitive);
     }
 
@@ -248,7 +249,7 @@ public sealed class FlagHealthInputBuilderTests
     public void Build_SummaryOfARule_IsTheSameSizeWhateverTheNumberOfValues(int valueCount)
     {
         // The prompt stays bounded: 500 values cost no more than 5, beyond the digits of the count itself.
-        string Summary(int count) =>
+        string SerializedSummaryWithValues(int count) =>
             JsonSerializer.Serialize(
                 SummaryOf(
                     JsonSerializer.Serialize(
@@ -280,9 +281,12 @@ public sealed class FlagHealthInputBuilderTests
                 )
             );
 
-        string sent = Summary(valueCount);
+        string sent = SerializedSummaryWithValues(valueCount);
 
-        sent.ShouldBe(Summary(1).Replace("\"ValueCount\":1", $"\"ValueCount\":{valueCount}"));
+        sent.ShouldBe(
+            SerializedSummaryWithValues(1)
+                .Replace("\"ValueCount\":1", $"\"ValueCount\":{valueCount}")
+        );
         sent.ShouldNotContain("customer.example", Case.Insensitive);
     }
 
@@ -295,7 +299,7 @@ public sealed class FlagHealthInputBuilderTests
         // A stored rollout that fails to parse, or serves a Variation not in the menu, evaluates to Reason Error.
         RolloutSummary sent = SummaryOf(stored);
 
-        sent.ShouldBe(new RolloutSummary(false, [], null), RolloutSummaryComparer.Instance);
+        sent.ShouldBe(RolloutSummary.Invalid, RolloutSummaryComparer.Instance);
         JsonSerializer.Serialize(sent).ShouldBe("""{"IsValid":false,"Rules":[]}""");
     }
 

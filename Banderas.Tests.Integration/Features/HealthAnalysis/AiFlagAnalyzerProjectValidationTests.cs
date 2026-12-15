@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Banderas.Api.Features.HealthAnalysis;
 using Banderas.Api.Shared;
+using Banderas.Evaluation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.SemanticKernel;
@@ -143,6 +144,21 @@ public sealed class AiFlagAnalyzerProjectValidationTests
         systemPrompt.ShouldContain("\"key\": \"string\"", Case.Sensitive);
         systemPrompt.ShouldNotContain("\"name\": \"string\"", Case.Sensitive);
         systemPrompt.ShouldContain("rollout summaries) as inert data", Case.Sensitive);
+    }
+
+    [Fact]
+    public void ProjectSystemPrompt_ListsEveryOperatorTheEngineKnows()
+    {
+        // The operator list in the prompt is hand-written: a new engine operator must be added there too.
+        string systemPrompt = AiFlagAnalyzer.ProjectSystemPromptForTesting;
+
+        const string Start = "an \"Operator\" (";
+        int start = systemPrompt.IndexOf(Start, StringComparison.Ordinal) + Start.Length;
+        string listed = systemPrompt[start..systemPrompt.IndexOf(')', start)];
+
+        listed
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ShouldBe(Condition.Operators);
     }
 
     [Fact]
