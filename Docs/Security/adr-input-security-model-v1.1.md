@@ -361,8 +361,9 @@ so a server-owned field such as the salt can't be set.
 ### 6. Structured Error Responses
 `ValidationProblemDetails` (RFC 9110 compliant) for all `400` responses, with the
 same members whichever check failed (`ProblemResponses.Validation`, KI-013); every
-other error, 401, 403 and 429 included, is a ProblemDetails of one shape
-(`type`, `title`, `status`, `detail`, `instance`), declared in OpenAPI. No
+other error, 401, 403, 429 and the framework's own 404, 405 and 415 included
+(KI-011), is a ProblemDetails of one shape (`type`, `title`, `status`, `detail`,
+`instance`); 401, 403 and 429 are declared in OpenAPI. No
 stack traces, connection strings, or entity names in HTTP responses.
 A request body the JSON parser rejects gets a generic message under the field's
 path (`AllowInputFormatterExceptionMessages = false`), because the parser's own

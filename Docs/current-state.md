@@ -102,8 +102,8 @@ Re-run after changing the engine or its tests, and update this table when the sc
 1. **Spec Phase 5 — Delivery to Apps** (`Docs/roadmap.md`; ADR-0003, ADR-0004): the Ruleset
    endpoint, the in-memory Ruleset, OFREP and the OpenFeature .NET provider. The SDK ships
    `rules-format.md` as it stands, so settle the OFREP context mapping and `formatVersion` in that
-   spec. Fix KI-011 before a generated client or SDK promises one error shape (KI-013, the
-   validator 400s' missing members, is fixed).
+   spec. Every error response now has one shape (KI-011 and KI-013 are fixed), so a generated
+   client or SDK can promise it.
 2. Small follow-up left by Phase 2 (worth a ticket): Health Analysis staleness ignores config
    edits (configs have no timestamp).
 3. Code review follow-ups (10 December 2026): #118 (one configure operation; Variations in use
@@ -120,18 +120,6 @@ Re-run after changing the engine or its tests, and update this table when the sc
 - The connection string must use the Docker Compose service name, not `localhost`. This is
   correct for the devcontainer. Don't change it.
 - **Long-term fix:** a full docker-compose devcontainer (Phase 7).
-
-### KI-011 — Framework-written client errors skip the house ProblemDetails shape
-
-- Some errors are answered by ASP.NET before an action runs, so they never reach `ProblemResponses`
-  and `.claude/rules/api.md`'s single shape. Confirmed: a request body without
-  `Content-Type: application/json` gets a 415 whose body has an RFC link as `type`, a `traceId`, and
-  no `detail` or `instance`. 405 and 406 are likely the same; not yet checked. Found in the #124 review.
-- **Impact:** low. Only a client built wrong triggers these, and its developer sees it while writing
-  the client, but a client that reads `detail` gets nothing.
-- **Fix:** first list which statuses the framework writes (`ApiBehaviorOptions.ClientErrorMapping`,
-  routing's 405), then answer each with `ProblemResponses` and test it with
-  `AssertProblemBodyAsync`. Worth doing before a generated client or SDK promises one error shape.
 
 ### KI-012 — Trusted proxies are not configured yet
 

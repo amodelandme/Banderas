@@ -203,7 +203,9 @@ Evaluator.Evaluate(Ruleset, flagKey, EvaluationContext(userId, roles) { Attribut
   an invalid request returns `400 ValidationProblemDetails` before any service code runs. Every
   validation 400 (a validator's, a `BanderasValidationException`'s, the JSON parser's) is built by
   `ProblemResponses.Validation`, so all three have the same members: `type`, `title`, `status`,
-  `detail`, `instance`, `errors` (KI-013).
+  `detail`, `instance`, `errors` (KI-013). Errors the framework raises before an action runs get the
+  same shape too (KI-011): MVC's 415 through `ProblemClientErrorFactory`, and routing's empty 404
+  and 405 through `UseProblemStatusCodePages()`, which fills in only a response with no body yet.
 - `RouteParameterGuard` checks `{project}`, `{environment}` and `{key}` against their key
   patterns (400).
 - `UseExceptionHandler`, first in the pipeline, maps exceptions to RFC 9457 ProblemDetails

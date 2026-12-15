@@ -128,6 +128,56 @@ public sealed class ErrorResponseTests : IntegrationTestBase
             .ShouldContain("$.salt");
     }
 
+    // KI-011: errors the framework answers before an action runs get the house shape too, and no traceId.
+    [Fact]
+    public async Task BodyWithoutJsonContentType_Returns415ProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.PostAsync(
+            FlagsRoute,
+            new StringContent("{}", Encoding.UTF8, "text/plain")
+        );
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.UnsupportedMediaType,
+            type: "about:blank",
+            title: "Unsupported Media Type",
+            detail: "Send the request body as JSON, with Content-Type: application/json.",
+            instance: FlagsRoute
+        );
+    }
+
+    [Fact]
+    public async Task MethodTheRouteDoesNotAccept_Returns405ProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.DeleteAsync(FlagsRoute);
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.MethodNotAllowed,
+            type: "about:blank",
+            title: "Method Not Allowed",
+            detail: "This route doesn't accept DELETE.",
+            instance: FlagsRoute
+        );
+        response.Content.Headers.Allow.ShouldBe(["GET", "POST"], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task UnknownRoute_Returns404ProblemDetailsAsync()
+    {
+        HttpResponseMessage response = await Client.GetAsync("/api/v1/no-such-route");
+
+        using JsonDocument body = await AssertProblemBodyAsync(
+            response,
+            HttpStatusCode.NotFound,
+            type: "about:blank",
+            title: "Not Found",
+            detail: "No route matches this path.",
+            instance: "/api/v1/no-such-route"
+        );
+    }
+
     [Fact]
     public async Task ValidationExceptionWithoutFieldErrors_Returns400ProblemDetailsAsync()
     {

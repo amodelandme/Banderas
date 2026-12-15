@@ -1,5 +1,7 @@
 using System.Text.Json.Serialization;
 using Banderas.Api.Infrastructure.Http.OpenApi;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Banderas.Api.Infrastructure.Http;
 
@@ -35,6 +37,11 @@ public static class HttpSetup
                         ProblemResponses.Validation(context.HttpContext, context.ModelState)
                     )
             );
+
+        // MVC's own client errors (the 415 for a body that isn't JSON) in the house shape (KI-011).
+        services.Replace(
+            ServiceDescriptor.Singleton<IClientErrorFactory, ProblemClientErrorFactory>()
+        );
 
         services.AddCorsPolicies();
         services.AddTrustedForwardedHeaders();
